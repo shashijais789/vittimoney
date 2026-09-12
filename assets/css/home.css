@@ -197,10 +197,10 @@ h1 .accent{ color:var(--accent); font-style:italic; }
 }
 
 /* ---------- MODULAR TOOL GRID ---------- */
-.grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:16px; }
+.grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-top:8px; }
 @media (max-width:1080px){ .grid{ grid-template-columns:repeat(2,1fr); } }
 @media (max-width:560px){ .grid{ grid-template-columns:1fr; } }
-@media (min-width:1600px){ .grid{ grid-template-columns:repeat(5,1fr); } }
+@media (min-width:1600px){ .grid{ grid-template-columns:repeat(4,1fr); } }
 
 .card{
   background:var(--panel);
@@ -214,8 +214,7 @@ h1 .accent{ color:var(--accent); font-style:italic; }
   transition:border-color 0.18s ease, background 0.18s ease, transform 0.18s ease;
   position:relative;
 }
-.card.live{ grid-column:span 2; box-shadow:var(--shadow); }
-@media (max-width:560px){ .card.live{ grid-column:span 1; } }
+.card.live{ box-shadow:var(--shadow); }
 .card.live:hover{ border-color:var(--border-strong); background:var(--panel-hover); transform:translateY(-2px); }
 .card.soon{ opacity:0.72; }
 .card.soon:hover{ opacity:1; border-color:var(--border-strong); }

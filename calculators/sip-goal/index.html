@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SIP Goal Planner — VittiMoney</title>
+<meta name="description" content="Work backward from a goal amount to the monthly SIP you need — or see how a fixed SIP grows. With inflation adjustment, a growth chart and month-wise breakdown.">
+<meta property="og:title" content="SIP Goal Planner — VittiMoney">
+<meta property="og:description" content="Find the monthly SIP to reach a goal, or project how a SIP grows — with inflation adjustment.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://vittimoney.com/calculators/sip-goal/">
+<meta property="og:image" content="/assets/og/og-image.png">
+<link rel="icon" type="image/svg+xml" href="../../assets/icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/css/base.css">
+<link rel="stylesheet" href="../../assets/css/calculator.css">
+</head>
+<body>
+
+<nav>
+  <div class="container nav-inner">
+    <a href="../../index.html" class="brand"><span class="brand-mark">v</span>VittiMoney</a>
+    <div class="nav-links">
+      <a href="../index.html" class="hide-sm">Tools</a>
+      <a href="../../about/index.html" class="hide-sm">About</a>
+      <div class="nav-controls">
+        <select id="globalCurrency" class="nav-currency" aria-label="Currency">
+          <option value="&#8377;">&#8377; INR</option>
+          <option value="$">$ USD</option>
+          <option value="&#163;">&#163; GBP</option>
+          <option value="&#8364;">&#8364; EUR</option>
+          <option value="&#165;">&#165; JPY</option>
+          <option value="R$">R$ BRL</option>
+        </select>
+        <div class="theme-toggle" role="group" aria-label="Theme">
+        <button id="btn-dark" aria-label="Dark mode">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z"/></svg>
+        </button>
+        <button id="btn-light" aria-label="Light mode">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        </button>
+      </div>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<main class="container">
+  <header class="page-head">
+    <p class="page-eyebrow">Calculator · SIP goal</p>
+    <h1>SIP Goal Planner</h1>
+    <p class="page-sub">Work backward from a goal amount to the monthly SIP that gets you there — or flip it and see how much a fixed SIP grows. Optional inflation adjustment included.</p>
+  </header>
+
+  <div class="app">
+    <div class="form-card">
+      <div class="form-top split">
+        <div class="segmented" role="group" aria-label="Calculation direction" id="directionSegmented">
+          <input type="radio" name="direction" id="dirGoal" checked>
+          <label for="dirGoal">Goal &#8594; SIP</label>
+          <input type="radio" name="direction" id="dirSip">
+          <label for="dirSip">SIP &#8594; Goal</label>
+        </div>
+        <div class="form-actions">
+          <button class="save-btn" id="saveBtn">Save</button>
+          <button class="calc-btn inline" id="calculate">Calculate</button>
+          <span class="save-msg" id="saveMsg">Saved!</span>
+        </div>
+      </div>
+
+      <div class="form-fields cols-4">
+        <div class="form-group input-suffix cur-suffix" data-suffix="&#8377;" id="goalGroup">
+          <label for="goal">Goal Amount</label>
+          <input type="number" id="goal" placeholder="50,00,000" min="0" step="10000" value="5000000">
+        </div>
+        <div class="form-group input-suffix cur-suffix" data-suffix="&#8377;" id="sipGroup" style="display:none">
+          <label for="sip">Monthly SIP</label>
+          <input type="number" id="sip" placeholder="10,000" min="0" step="500" value="10000">
+        </div>
+        <div class="form-group input-suffix cur-suffix" data-suffix="&#8377;">
+          <label for="corpus">Starting Corpus <span class="opt-label">optional</span></label>
+          <input type="number" id="corpus" placeholder="0" min="0" step="5000">
+        </div>
+        <div class="form-group input-suffix" data-suffix="yrs">
+          <label for="years">Time Horizon</label>
+          <input type="number" id="years" placeholder="10" min="1" max="60" step="1" value="10">
+        </div>
+        <div class="form-group input-suffix" data-suffix="%">
+          <label for="rate">Expected Return</label>
+          <input type="number" id="rate" placeholder="12" min="0" step="0.5" value="12">
+        </div>
+        <div class="form-group">
+          <label>Inflation</label>
+          <div class="segmented" role="group" aria-label="Inflation adjustment">
+            <input type="radio" name="inflation" id="inflOff" checked>
+            <label for="inflOff">Off</label>
+            <input type="radio" name="inflation" id="inflOn">
+            <label for="inflOn">On</label>
+          </div>
+        </div>
+        <div class="form-group input-suffix" data-suffix="%" id="inflGroup" style="display:none">
+          <label for="inflRate">Inflation Rate</label>
+          <input type="number" id="inflRate" placeholder="6" min="0" step="0.1" value="6">
+        </div>
+      </div>
+
+      <div class="error" id="error"></div>
+      <div class="note" id="note"></div>
+
+      <div class="results" id="results">
+        <div class="result-row">
+          <span class="result-label" id="headlineLabel">Monthly SIP Required</span>
+          <span class="result-value highlight" id="headlineVal">₹0</span>
+        </div>
+        <div class="result-row" id="extraRow" style="display:none">
+          <span class="result-label" id="extraLabel">Infl-Adjusted Goal</span>
+          <span class="result-value" id="extraVal">₹0</span>
+        </div>
+        <div class="result-row">
+          <span class="result-label">Total Invested</span>
+          <span class="result-value" id="investedResult">₹0</span>
+        </div>
+        <div class="result-row">
+          <span class="result-label">Total Growth</span>
+          <span class="result-value" id="growthResult">₹0</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="schedule-section" id="scheduleSection">
+      <div class="summary-new">
+        <div class="summary-box">
+          <div class="summary-box-title">Total Invested</div>
+          <div class="summary-row">
+            <span class="summary-label">You put in</span>
+            <span class="summary-value" id="sumInvested">₹0</span>
+          </div>
+        </div>
+        <div class="summary-box">
+          <div class="summary-box-title">Growth Earned</div>
+          <div class="summary-row">
+            <span class="summary-label">Compounding gains</span>
+            <span class="summary-value" id="sumGrowth">₹0</span>
+          </div>
+        </div>
+        <div class="summary-box">
+          <div class="summary-box-title">Final Corpus</div>
+          <div class="summary-row">
+            <span class="summary-label">At maturity</span>
+            <span class="summary-value highlight" id="sumCorpus">₹0</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="formula-box">
+        <div class="f-title">Formula used</div>
+        <div class="f-body" id="formulaText"></div>
+      </div>
+
+      <div class="chart-box" id="chartBox">
+        <div class="summary-box-title">Invested vs Growth</div>
+        <svg class="chart-svg" id="growthChart" viewBox="0 0 640 260" role="img" aria-label="Chart showing invested amount versus corpus growth over time"></svg>
+        <div class="chart-tooltip" id="chartTooltip"></div>
+        <div class="chart-legend">
+          <span class="legend-item"><span class="legend-dot corpus"></span>Corpus</span>
+          <span class="legend-item"><span class="legend-dot invested"></span>Invested</span>
+        </div>
+      </div>
+
+      <div class="schedule-header">
+        <h2>Growth Breakdown</h2>
+        <div class="schedule-header-actions">
+          <div class="segmented sm" role="group" aria-label="Table granularity">
+            <input type="radio" name="view" id="viewYear" checked>
+            <label for="viewYear">Year-wise</label>
+            <input type="radio" name="view" id="viewMonth">
+            <label for="viewMonth">Month-wise</label>
+          </div>
+          <span id="scheduleCount"></span>
+          <button id="downloadPdf">Download PDF</button>
+        </div>
+      </div>
+      <div class="schedule-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th id="periodHead">Year</th>
+              <th>Opening Balance</th>
+              <th>Monthly SIP</th>
+              <th>Invested</th>
+              <th>Growth</th>
+              <th>Closing Balance</th>
+            </tr>
+          </thead>
+          <tbody id="scheduleBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <span>vittimoney.com</span>
+    <span>© 2026 VittiMoney</span>
+  </footer>
+</main>
+
+<script src="../../assets/js/theme.js"></script>
+<script src="../../assets/js/currency.js"></script>
+<script>
+  const dirGoal = document.getElementById('dirGoal');
+  const dirSip = document.getElementById('dirSip');
+  const inflOff = document.getElementById('inflOff');
+  const inflOn = document.getElementById('inflOn');
+  const viewYear = document.getElementById('viewYear');
+  const viewMonth = document.getElementById('viewMonth');
+  const goalInput = document.getElementById('goal');
+  const sipInput = document.getElementById('sip');
+  const corpusInput = document.getElementById('corpus');
+  const yearsInput = document.getElementById('years');
+  const rateInput = document.getElementById('rate');
+  const inflInput = document.getElementById('inflRate');
+  const saveBtn = document.getElementById('saveBtn');
+  const saveMsg = document.getElementById('saveMsg');
+  const calculateBtn = document.getElementById('calculate');
+  const errorDiv = document.getElementById('error');
+  const noteDiv = document.getElementById('note');
+  const resultsDiv = document.getElementById('results');
+  const headlineLabel = document.getElementById('headlineLabel');
+  const headlineVal = document.getElementById('headlineVal');
+  const extraRow = document.getElementById('extraRow');
+  const extraLabel = document.getElementById('extraLabel');
+  const extraVal = document.getElementById('extraVal');
+  const investedResult = document.getElementById('investedResult');
+  const growthResult = document.getElementById('growthResult');
+  const scheduleSection = document.getElementById('scheduleSection');
+  const scheduleBody = document.getElementById('scheduleBody');
+  const scheduleCount = document.getElementById('scheduleCount');
+  const sumInvested = document.getElementById('sumInvested');
+  const sumGrowth = document.getElementById('sumGrowth');
+  const sumCorpus = document.getElementById('sumCorpus');
+  const formulaText = document.getElementById('formulaText');
+  const growthChart = document.getElementById('growthChart');
+  const chartBox = document.getElementById('chartBox');
+  const tooltip = document.getElementById('chartTooltip');
+
+  let currencySymbol = window.VittiCurrency ? window.VittiCurrency.symbol : '₹';
+  let monthlyRows = [];
+  let yearRows = [];
+
+  function formatMoney(n) {
+    if (n == null || isNaN(n)) n = 0;
+    const [intPart, decPart] = n.toFixed(2).split('.');
+    const last3 = intPart.slice(-3);
+    const rest = intPart.slice(0, -3);
+    if (rest) {
+      return currencySymbol + rest.replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' + last3 + '.' + decPart;
+    }
+    return currencySymbol + last3 + '.' + decPart;
+  }
+
+  function compact(n) {
+    if (n == null || isNaN(n)) n = 0;
+    const chop = v => v.toFixed(1).replace(/\.0$/, '');
+    if (currencySymbol === '₹') {
+      if (n >= 1e7) return chop(n / 1e7) + 'Cr';
+      if (n >= 1e5) return chop(n / 1e5) + 'L';
+      if (n >= 1e3) return chop(n / 1e3) + 'k';
+      return Math.round(n).toString();
+    }
+    if (n >= 1e6) return chop(n / 1e6) + 'M';
+    if (n >= 1e3) return chop(n / 1e3) + 'k';
+    return Math.round(n).toString();
+  }
+
+  function syncDirection() {
+    const goalMode = dirGoal.checked;
+    goalInput.closest('.form-group').style.display = goalMode ? '' : 'none';
+    sipInput.closest('.form-group').style.display = goalMode ? 'none' : '';
+  }
+
+  function syncInflation() {
+    inflInput.closest('.form-group').style.display = inflOn.checked ? '' : 'none';
+  }
+
+  function simulateMonthly(corpus, sip, months, monthlyRate) {
+    let balance = corpus;
+    const rows = [];
+    for (let m = 1; m <= months; m++) {
+      const opening = balance;
+      balance += sip;
+      balance *= (1 + monthlyRate);
+      rows.push({
+        month: m,
+        year: Math.ceil(m / 12),
+        opening,
+        sip,
+        invested: sip,
+        growth: balance - opening - sip,
+        closing: balance
+      });
+    }
+    return rows;
+  }
+
+  function aggregateYearly(monthRows) {
+    const rows = [];
+    for (let y = 1; y <= Math.ceil(monthRows.length / 12); y++) {
+      const chunk = monthRows.slice((y - 1) * 12, y * 12);
+      if (!chunk.length) continue;
+      const invested = chunk.reduce((s, r) => s + r.invested, 0);
+      const growth = chunk.reduce((s, r) => s + r.growth, 0);
+      rows.push({
+        year: y,
+        opening: chunk[0].opening,
+        sip: chunk[0].sip,
+        invested,
+        growth,
+        closing: chunk[chunk.length - 1].closing
+      });
+    }
+    return rows;
+  }
+
+  function fvaf(monthlyRate, months) {
+    if (monthlyRate > 0) return (Math.pow(1 + monthlyRate, months) - 1) / monthlyRate * (1 + monthlyRate);
+    return months;
+  }
+
+  function renderFormula(goalMode, goal, goalEff, corpus, monthlySip, years, rate, inflEnabled, infl, finalCorpus) {
+    const months = years * 12;
+    const i = rate / 100 / 12;
+    const F = fvaf(i, months).toFixed(2);
+    const inflTerm = inflEnabled
+      ? 'Goal × (1+inflation)^' + years
+      : 'Goal';
+    const vals = [
+      inflEnabled ? '<strong>Goal:</strong> ' + formatMoney(goal) + ' × (1+' + infl + '%)^' + years + ' = ' + formatMoney(goalEff) : null,
+      '<strong>Starting corpus:</strong> ' + formatMoney(corpus),
+      '<strong>Monthly rate i:</strong> 1 + ' + rate + '% ÷ 12 = ' + (rate / 12).toFixed(2) + '%',
+      '<strong>Months n:</strong> ' + years + ' × 12 = ' + months,
+      '<strong>FVAF:</strong> = ' + F
+    ].filter(Boolean);
+
+    if (goalMode) {
+      formulaText.innerHTML =
+        'Monthly SIP = (' + inflTerm + ' − Starting × (1+i)^n) ÷ FVAF<br>' +
+        'FVAF = ((1+i)^n − 1) ÷ i × (1+i)<br>' +
+        '<span style="color:var(--text-faint)">' + vals.join(' · ') + '</span>' +
+        '<strong class="f-result">Monthly SIP = ' + formatMoney(monthlySip) + '</strong>';
+    } else {
+      formulaText.innerHTML =
+        'Corpus = Starting × (1+i)^n + Monthly SIP × FVAF<br>' +
+        'FVAF = ((1+i)^n − 1) ÷ i × (1+i)<br>' +
+        '<span style="color:var(--text-faint)">' + vals.join(' · ') + '</span>' +
+        '<strong class="f-result">Projected Corpus = ' + formatMoney(finalCorpus) + '</strong>';
+    }
+  }
+
+  function renderChart(rows) {
+    const W = 640, H = 260, padL = 64, padR = 16, padT = 20, padB = 34;
+    const n = rows.length;
+    if (!n) { growthChart.innerHTML = ''; return; }
+
+    let cum = 0;
+    const series = rows.map(r => {
+      cum += r.invested;
+      return { year: r.year, corpus: r.closing, invested: cum };
+    });
+    const maxVal = Math.max(series[n - 1].corpus, series[n - 1].invested) * 1.06;
+
+    const x = i => n === 1
+      ? padL + (W - padL - padR) / 2
+      : padL + i * (W - padL - padR) / (n - 1);
+    const y = v => padT + (H - padT - padB) * (1 - v / maxVal);
+
+    let grid = '', ticks = '';
+    for (let t = 0; t <= 4; t++) {
+      const val = maxVal * t / 4;
+      const yy = y(val);
+      grid += '<line class="chart-grid" x1="' + padL + '" y1="' + yy + '" x2="' + (W - padR) + '" y2="' + yy + '"/>';
+      ticks += '<text class="chart-tick" x="' + (padL - 8) + '" y="' + (yy + 4) + '" text-anchor="end">' + compact(val) + '</text>';
+    }
+
+    const step = Math.max(1, Math.ceil(n / 8));
+    let xlabels = '';
+    for (let i = 0; i < n; i++) {
+      if (i % step === 0 || i === n - 1) {
+        xlabels += '<text class="chart-xlabel" x="' + x(i) + '" y="' + (H - 10) + '" text-anchor="middle">Yr ' + series[i].year + '</text>';
+      }
+    }
+
+    const corpusPts = series.map((s, i) => x(i).toFixed(1) + ',' + y(s.corpus).toFixed(1));
+    const investPts = series.map((s, i) => x(i).toFixed(1) + ',' + y(s.invested).toFixed(1)).join(' ');
+    const ps = corpusPts;
+    const areaPts = 'M' + ps[0] +
+      (ps.length > 1 ? ' L' + ps.slice(1).join(' L') : '') +
+      ' L' + x(n - 1).toFixed(1) + ',' + (H - padB) +
+      ' L' + x(0).toFixed(1) + ',' + (H - padB) + ' Z';
+
+    const points = series.map((s, i) =>
+      '<g class="chart-hit" data-vbx="' + x(i).toFixed(1) + '" data-vby="' + y(s.corpus).toFixed(1) + '"' +
+        ' data-year="' + s.year + '" data-invested="' + s.invested + '" data-corpus="' + s.corpus + '">' +
+        '<circle class="chart-hit-circle" cx="' + x(i) + '" cy="' + y(s.corpus) + '" r="16"/>' +
+        '<circle class="chart-point-invested" cx="' + x(i) + '" cy="' + y(s.invested) + '" r="3"/>' +
+        '<circle class="chart-point" cx="' + x(i) + '" cy="' + y(s.corpus) + '" r="3.5"/>' +
+      '</g>'
+    ).join('');
+
+    growthChart.innerHTML =
+      '<defs><linearGradient id="chartGrad" x1="0" y1="0" x2="0" y2="1">' +
+        '<stop offset="0%" stop-color="var(--accent)" stop-opacity="0.22"/>' +
+        '<stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/>' +
+      '</linearGradient></defs>' +
+      grid + ticks +
+      '<path class="chart-area-corpus" d="' + areaPts + '"/>' +
+      '<polyline class="chart-line-invested" points="' + investPts + '"/>' +
+      '<polyline class="chart-line-corpus" points="' + corpusPts.join(' ') + '"/>' +
+      '<line class="chart-hover-line" id="chartHoverLine" x1="0" y1="' + padT + '" x2="0" y2="' + (H - padB) + '"/>' +
+      xlabels +
+      points;
+
+    wireChartHover();
+  }
+
+  function wireChartHover() {
+    const hoverLine = growthChart.querySelector('#chartHoverLine');
+    tooltip.style.display = 'none';
+    growthChart.querySelectorAll('.chart-hit').forEach(function (g) {
+      g.addEventListener('mouseenter', function () {
+        hoverLine.setAttribute('x1', g.dataset.vbx);
+        hoverLine.setAttribute('x2', g.dataset.vbx);
+        hoverLine.style.opacity = '0.75';
+        tooltip.innerHTML =
+          '<strong>Year ' + g.dataset.year + '</strong><br>' +
+          '<span class="tt-invested">Invested ' + formatMoney(parseFloat(g.dataset.invested)) + '</span><br>' +
+          '<span class="tt-corpus">Corpus ' + formatMoney(parseFloat(g.dataset.corpus)) + '</span>';
+        tooltip.style.display = 'block';
+      });
+      g.addEventListener('mousemove', function (e) {
+        const box = chartBox.getBoundingClientRect();
+        const mx = e.clientX - box.left;
+        const my = e.clientY - box.top;
+        let tx = mx + 16;
+        let ty = my - tooltip.offsetHeight - 12;
+        if (ty < 4) ty = my + 16;
+        if (tx + tooltip.offsetWidth > box.width - 4) tx = mx - tooltip.offsetWidth - 16;
+        tooltip.style.left = Math.max(4, tx) + 'px';
+        tooltip.style.top = Math.max(4, ty) + 'px';
+      });
+      g.addEventListener('mouseleave', function () {
+        tooltip.style.display = 'none';
+        hoverLine.style.opacity = '0';
+      });
+    });
+  }
+
+  function renderTable() {
+    const monthView = viewMonth.checked;
+    const rows = monthView ? monthlyRows : yearRows;
+    document.getElementById('periodHead').textContent = monthView ? 'Month' : 'Year';
+
+    scheduleBody.innerHTML = rows.map(r =>
+      '<tr>' +
+        '<td>' + (monthView ? r.month : r.year) + '</td>' +
+        '<td>' + formatMoney(r.opening) + '</td>' +
+        '<td>' + formatMoney(r.sip) + '</td>' +
+        '<td>' + formatMoney(r.invested) + '</td>' +
+        '<td>' + formatMoney(r.growth) + '</td>' +
+        '<td>' + formatMoney(r.closing) + '</td>' +
+      '</tr>').join('');
+  }
+
+  function runCalculation() {
+    errorDiv.textContent = '';
+    noteDiv.textContent = '';
+
+    const goalMode = dirGoal.checked;
+    const goal = parseFloat(goalInput.value);
+    const sip = parseFloat(sipInput.value);
+    const corpus = parseFloat(corpusInput.value) || 0;
+    const years = parseInt(yearsInput.value, 10);
+    const rate = parseFloat(rateInput.value);
+    const inflEnabled = inflOn.checked;
+    const infl = inflEnabled ? parseFloat(inflInput.value) : 0;
+
+    if (goalMode && (!goal || goal <= 0)) {
+      errorDiv.textContent = 'Please enter a goal amount.';
+      return;
+    }
+    if (!goalMode && (!sip || sip <= 0)) {
+      errorDiv.textContent = 'Please enter a monthly SIP amount.';
+      return;
+    }
+    if (isNaN(corpus) || corpus < 0) {
+      errorDiv.textContent = 'Starting corpus cannot be negative.';
+      return;
+    }
+    if (!years || years < 1) {
+      errorDiv.textContent = 'Please enter a valid time horizon.';
+      return;
+    }
+    if (years > 60) {
+      errorDiv.textContent = 'Time horizon is capped at 60 years.';
+      return;
+    }
+    if (rate == null || rate < 0) {
+      errorDiv.textContent = 'Please enter a valid expected return.';
+      return;
+    }
+    if (inflEnabled && (infl == null || infl < 0)) {
+      errorDiv.textContent = 'Please enter a valid inflation rate.';
+      return;
+    }
+
+    const months = years * 12;
+    const monthlyRate = rate / 100 / 12;
+    const inflFactor = inflEnabled ? Math.pow(1 + infl / 100, years) : null;
+    const goalEff = goalMode && inflFactor ? goal * inflFactor : (goalMode ? goal : null);
+
+    let monthlySip;
+
+    if (goalMode) {
+      const F = fvaf(monthlyRate, months);
+      const corpusFv = corpus * Math.pow(1 + monthlyRate, months);
+      let required = (goalEff - corpusFv) / F;
+      if (required < 0) {
+        required = 0;
+        noteDiv.textContent = 'Your starting corpus already grows past this goal — no further SIP needed.';
+      }
+      monthlySip = Math.ceil(required);
+      headlineLabel.textContent = 'Monthly SIP Required';
+      headlineVal.textContent = formatMoney(monthlySip);
+      extraLabel.textContent = inflEnabled ? 'Infl-Adjusted Goal' : 'Goal Amount';
+      extraVal.textContent = formatMoney(goalEff);
+      extraRow.style.display = '';
+      scheduleCount.textContent = years + ' years · SIP to reach goal';
+    } else {
+      monthlySip = sip;
+      headlineLabel.textContent = 'Projected Corpus';
+      if (inflEnabled) {
+        extraLabel.textContent = "Today's Value";
+        extraVal.textContent = '';
+        extraRow.style.display = '';
+      } else {
+        extraRow.style.display = 'none';
+      }
+      scheduleCount.textContent = years + ' years · fixed monthly SIP';
+    }
+
+    monthlyRows = simulateMonthly(corpus, monthlySip, months, monthlyRate);
+    yearRows = aggregateYearly(monthlyRows);
+    const finalCorpus = monthlyRows.length ? monthlyRows[monthlyRows.length - 1].closing : corpus;
+    const totalInvested = corpus + monthlySip * months;
+
+    if (!goalMode && inflEnabled) {
+      extraVal.textContent = formatMoney(finalCorpus / inflFactor);
+    }
+
+    investedResult.textContent = formatMoney(totalInvested);
+    growthResult.textContent = formatMoney(finalCorpus - totalInvested);
+    sumInvested.textContent = formatMoney(totalInvested);
+    sumGrowth.textContent = formatMoney(finalCorpus - totalInvested);
+    sumCorpus.textContent = formatMoney(finalCorpus);
+
+    renderFormula(goalMode, goal, goalEff, corpus, monthlySip, years, rate, inflEnabled, infl, finalCorpus);
+    renderChart(yearRows);
+    renderTable();
+
+    resultsDiv.classList.add('show');
+    scheduleSection.classList.add('show');
+    saveToStorage();
+  }
+
+  function saveToStorage() {
+    const data = {
+      direction: dirGoal.checked ? 'goal' : 'sip',
+      goal: goalInput.value,
+      sip: sipInput.value,
+      corpus: corpusInput.value,
+      years: yearsInput.value,
+      rate: rateInput.value,
+      inflation: inflOn.checked ? 'on' : 'off',
+      inflRate: inflInput.value
+    };
+    localStorage.setItem('sipCalc', JSON.stringify(data));
+  }
+
+  function showSaved() {
+    saveMsg.classList.add('show');
+    setTimeout(() => saveMsg.classList.remove('show'), 2000);
+  }
+
+  function updateCurrencySuffixes() {
+    document.querySelectorAll('.input-suffix.cur-suffix').forEach(el => {
+      el.dataset.suffix = currencySymbol;
+    });
+  }
+
+  if (window.VittiCurrency) {
+    window.VittiCurrency.onChange(function () {
+      currencySymbol = window.VittiCurrency.symbol;
+      updateCurrencySuffixes();
+      recompute();
+    });
+  }
+  updateCurrencySuffixes();
+
+  function loadFromStorage() {
+    const raw = localStorage.getItem('sipCalc');
+    if (!raw) return false;
+    try {
+      const d = JSON.parse(raw);
+      if (d.goal) goalInput.value = d.goal;
+      if (d.sip) sipInput.value = d.sip;
+      if (d.corpus) corpusInput.value = d.corpus;
+      if (d.years) yearsInput.value = d.years;
+      if (d.rate) rateInput.value = d.rate;
+      if (d.inflation === 'on') inflOn.checked = true;
+      else inflOff.checked = true;
+      if (d.inflRate) inflInput.value = d.inflRate;
+      if (d.direction === 'sip') dirSip.checked = true;
+      else dirGoal.checked = true;
+      syncDirection();
+      syncInflation();
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function recompute() {
+    if (resultsDiv.classList.contains('show')) runCalculation();
+  }
+
+  dirGoal.addEventListener('change', () => { syncDirection(); recompute(); });
+  dirSip.addEventListener('change', () => { syncDirection(); recompute(); });
+  inflOn.addEventListener('change', () => { syncInflation(); recompute(); });
+  inflOff.addEventListener('change', () => { syncInflation(); recompute(); });
+  viewYear.addEventListener('change', () => { renderTable(); updateCountSuffix(); });
+  viewMonth.addEventListener('change', () => { renderTable(); updateCountSuffix(); });
+  calculateBtn.addEventListener('click', runCalculation);
+  saveBtn.addEventListener('click', () => { saveToStorage(); showSaved(); });
+
+  function updateCountSuffix() {
+    if (!scheduleSection.classList.contains('show')) return;
+    const goalMode = dirGoal.checked;
+    scheduleCount.textContent = yearRows.length + ' years · ' +
+      (viewMonth.checked ? 'month-wise rows' : (goalMode ? 'SIP to reach goal' : 'fixed monthly SIP'));
+  }
+
+  if (!loadFromStorage()) {
+    syncDirection();
+    syncInflation();
+  }
+
+  document.getElementById('downloadPdf').addEventListener('click', () => {
+    const existing = document.querySelector('.print-only');
+    if (existing) existing.remove();
+
+    const wrap = document.querySelector('.schedule-wrap');
+    wrap.style.maxHeight = 'none';
+    wrap.style.overflow = 'visible';
+
+    const printContainer = document.getElementById('scheduleSection').cloneNode(true);
+    printContainer.classList.add('print-only');
+
+    const formSummary = document.createElement('div');
+    formSummary.style.cssText = 'padding:0 0 16px 0;font-family:sans-serif;font-size:13px;color:#333';
+    const goalModeNow = dirGoal.checked;
+    const directionLabel = goalModeNow ? 'Goal Amount' : 'Monthly SIP';
+    const directionValue = goalModeNow ? goalInput.value : sipInput.value;
+    formSummary.innerHTML = `
+      <div style="display:flex;gap:24px;flex-wrap:wrap;margin-bottom:12px">
+        <div><strong>${headlineLabel.textContent}:</strong> ${headlineVal.textContent}</div>
+        <div><strong>${directionLabel}:</strong> ${formatMoney(parseFloat(directionValue))}</div>
+        <div><strong>Starting Corpus:</strong> ${formatMoney(parseFloat(corpusInput.value) || 0)}</div>
+        <div><strong>Horizon:</strong> ${yearsInput.value} yrs</div>
+        <div><strong>Expected Return:</strong> ${rateInput.value}%</div>
+        ${inflOn.checked ? '<div><strong>Inflation:</strong> ' + inflInput.value + '%</div>' : ''}
+      </div>
+    `;
+    printContainer.prepend(formSummary);
+
+    document.body.appendChild(printContainer);
+
+    setTimeout(() => {
+      window.print();
+      document.body.removeChild(printContainer);
+      wrap.style.maxHeight = '';
+      wrap.style.overflow = '';
+    }, 100);
+  });
+</script>
+</body>
+</html>
