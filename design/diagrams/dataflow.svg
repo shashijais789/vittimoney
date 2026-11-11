@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="320" viewBox="0 0 860 320" role="img">
+<title>VittiMoney — Calculator Runtime Data Flow</title>
+<rect width="860" height="320" rx="14" fill="#FFFFFF" stroke="#E8E8E6"/>
+<style>.t{font-family:Inter,sans-serif} .m{font-family:JetBrains Mono,monospace}</style>
+<text x="24" y="28" class="m" font-size="11" font-weight="600" letter-spacing="0.08em" fill="#9C7A3C">CALCULATOR RUNTIME — ALL IN-BROWSER · NO BACKEND</text>
+
+<!-- steps -->
+<g>
+  <!-- 1 -->
+  <rect x="24" y="44" width="118" height="74" rx="10" fill="#FFFFFF" stroke="#D9D9D6"/>
+  <circle cx="83" cy="62" r="12" fill="#0A0B0D"/><text x="83" y="66" text-anchor="middle" class="t" font-size="11" font-weight="700" fill="#FFFFFF">1</text>
+  <text x="83" y="88" text-anchor="middle" class="t" font-size="11" font-weight="700" fill="#14161A">Fill Form</text>
+  <text x="83" y="100" text-anchor="middle" class="m" font-size="9" fill="#66696F">.form-fields</text>
+  <text x="83" y="110" text-anchor="middle" class="m" font-size="9" fill="#66696F">.segmented · suffix</text>
+
+  <!-- 2 -->
+  <rect x="156" y="44" width="118" height="74" rx="10" fill="#FFFFFF" stroke="#D9D9D6"/>
+  <circle cx="215" cy="62" r="12" fill="#0A0B0D"/><text x="215" y="66" text-anchor="middle" class="t" font-size="11" font-weight="700" fill="#FFFFFF">2</text>
+  <text x="215" y="88" text-anchor="middle" class="t" font-size="11" font-weight="700" fill="#14161A">Validate</text>
+  <text x="215" y="100" text-anchor="middle" class="m" font-size="9" fill="#66696F">.error message</text>
+  <text x="215" y="110" text-anchor="middle" class="m" font-size="9" fill="#66696F">guard EMI</text>
+
+  <!-- 3 -->
+  <rect x="288" y="44" width="118" height="74" rx="10" fill="#FFF8EB" stroke="#E8C88A"/>
+  <circle cx="347" cy="62" r="12" fill="#C9A15A"/><text x="347" y="66" text-anchor="middle" class="t" font-size="11" font-weight="700" fill="#0A0B0D">3</text>
+  <text x="347" y="88" text-anchor="middle" class="t" font-size="11" font-weight="700" fill="#7A5A1A">Calculate</text>
+  <text x="347" y="100" text-anchor="middle" class="m" font-size="9" fill="#8B7350">runCalculation()</text>
+  <text x="347" y="110" text-anchor="middle" class="m" font-size="9" fill="#8B7350">EMI / slabs / FV</text>
+
+  <!-- 4 -->
+  <rect x="420" y="44" width="118" height="74" rx="10" fill="#FFFFFF" stroke="#D9D9D6"/>
+  <circle cx="479" cy="62" r="12" fill="#0A0B0D"/><text x="479" y="66" text-anchor="middle" class="t" font-size="11" font-weight="700" fill="#FFFFFF">4</text>
+  <text x="479" y="88" text-anchor="middle" class="t" font-size="11" font-weight="700" fill="#14161A">Render</text>
+  <text x="479" y="100" text-anchor="middle" class="m" font-size="9" fill="#66696F">.results · table</text>
+  <text x="479" y="110" text-anchor="middle" class="m" font-size="9" fill="#66696F">.chart-box SVG</text>
+
+  <!-- 5 -->
+  <rect x="552" y="44" width="118" height="74" rx="10" fill="#EDF6F0" stroke="#B5D8C2"/>
+  <circle cx="611" cy="62" r="12" fill="#2C9760"/><text x="611" y="66" text-anchor="middle" class="t" font-size="11" font-weight="700" fill="#FFFFFF">5</text>
+  <text x="611" y="88" text-anchor="middle" class="t" font-size="11" font-weight="700" fill="#1E4A2E">Persist</text>
+  <text x="611" y="100" text-anchor="middle" class="m" font-size="9" fill="#5A7A66">localStorage</text>
+  <text x="611" y="110" text-anchor="middle" class="m" font-size="9" fill="#5A7A66">&lt;tool&gt;Calc key</text>
+
+  <!-- 6 -->
+  <rect x="684" y="44" width="152" height="74" rx="10" fill="#FFFFFF" stroke="#D9D9D6"/>
+  <circle cx="760" cy="62" r="12" fill="#0A0B0D"/><text x="760" y="66" text-anchor="middle" class="t" font-size="11" font-weight="700" fill="#FFFFFF">6</text>
+  <text x="760" y="88" text-anchor="middle" class="t" font-size="11" font-weight="700" fill="#14161A">Export PDF</text>
+  <text x="760" y="100" text-anchor="middle" class="m" font-size="9" fill="#66696F">clone → .print-only</text>
+  <text x="760" y="110" text-anchor="middle" class="m" font-size="9" fill="#66696F">window.print()</text>
+</g>
+
+<!-- arrows -->
+<g stroke="#9AA0A8" stroke-width="1.2" fill="none" marker-end="url(#a2)">
+  <defs><marker id="a2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#9AA0A8"/></marker></defs>
+  <line x1="142" y1="81" x2="156" y2="81"/>
+  <line x1="274" y1="81" x2="288" y2="81"/>
+  <line x1="406" y1="81" x2="420" y2="81"/>
+  <line x1="538" y1="81" x2="552" y2="81"/>
+  <line x1="670" y1="81" x2="684" y2="81"/>
+</g>
+
+<!-- loop -->
+<g>
+  <rect x="24" y="132" width="812" height="58" rx="10" fill="#FFF8EB" stroke="#E8E8E6" stroke-dasharray="5 4"/>
+  <text x="40" y="152" class="m" font-size="10" font-weight="600" fill="#9C7A3C">↻ LIVE UPDATE LOOP</text>
+  <text x="40" y="170" class="m" font-size="10" fill="#8B7350">Edit prepayment / rate change / currency (₹ → $) → syncCurrencySuffix() → recalculate → re-render schedule &amp; chart — no page reload</text>
+  <text x="40" y="182" class="m" font-size="9.5" fill="#9AA0A8">localStorage restores on next visit · events: + Add Event → rebuilds → runCalculation()</text>
+</g>
+
+<!-- storage keys -->
+<g>
+  <rect x="24" y="204" width="812" height="96" rx="10" fill="#F6F6F4" stroke="#E8E8E6"/>
+  <text x="36" y="224" class="m" font-size="10" font-weight="600" letter-spacing="0.06em" fill="#14161A">localStorage KEYS — per calculator (no backend, never leaves browser)</text>
+
+  <g>
+    <rect x="36" y="232" width="150" height="54" rx="8" fill="#FFFFFF" stroke="#E8E8E6"/>
+    <text x="111" y="250" text-anchor="middle" class="m" font-size="10" font-weight="700" fill="#2C9760">loanCalc</text>
+    <text x="111" y="262" text-anchor="middle" class="m" font-size="9" fill="#66696F">home-loan</text>
+    <text x="111" y="272" text-anchor="middle" class="m" font-size="8.5" fill="#9AA0A8">amount · rate · events</text>
+  </g>
+  <g>
+    <rect x="196" y="232" width="150" height="54" rx="8" fill="#FFFFFF" stroke="#E8E8E6"/>
+    <text x="271" y="250" text-anchor="middle" class="m" font-size="10" font-weight="700" fill="#2C9760">ppfCalc</text>
+    <text x="271" y="262" text-anchor="middle" class="m" font-size="9" fill="#66696F">ppf</text>
+    <text x="271" y="272" text-anchor="middle" class="m" font-size="8.5" fill="#9AA0A8">freq · contrib · yrs</text>
+  </g>
+  <g>
+    <rect x="356" y="232" width="150" height="54" rx="8" fill="#FFFFFF" stroke="#E8E8E6"/>
+    <text x="431" y="250" text-anchor="middle" class="m" font-size="10" font-weight="700" fill="#2C9760">sipCalc</text>
+    <text x="431" y="262" text-anchor="middle" class="m" font-size="9" fill="#66696F">sip-goal</text>
+    <text x="431" y="272" text-anchor="middle" class="m" font-size="8.5" fill="#9AA0A8">goal/sip · infl.</text>
+  </g>
+  <g>
+    <rect x="516" y="232" width="150" height="54" rx="8" fill="#FFFFFF" stroke="#E8E8E6"/>
+    <text x="591" y="250" text-anchor="middle" class="m" font-size="10" font-weight="700" fill="#2C9760">incomeTaxCalc</text>
+    <text x="591" y="262" text-anchor="middle" class="m" font-size="9" fill="#66696F">income-tax</text>
+    <text x="591" y="272" text-anchor="middle" class="m" font-size="8.5" fill="#9AA0A8">salary · HRA · ded.</text>
+  </g>
+  <g>
+    <rect x="676" y="232" width="150" height="54" rx="8" fill="#FFFFFF" stroke="#E8E8E6"/>
+    <text x="751" y="250" text-anchor="middle" class="m" font-size="10" font-weight="700" fill="#2C9760">otherLoanCalc</text>
+    <text x="751" y="262" text-anchor="middle" class="m" font-size="9" fill="#66696F">other-loan</text>
+    <text x="751" y="272" text-anchor="middle" class="m" font-size="8.5" fill="#9AA0A8">type · yrs+mos</text>
+  </g>
+</g>
+</svg>

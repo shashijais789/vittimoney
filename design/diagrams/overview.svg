@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="280" viewBox="0 0 860 280" role="img">
+<title>VittiMoney — System Overview</title>
+<rect width="860" height="280" rx="14" fill="#FFFFFF" stroke="#E8E8E6"/>
+<style>
+  .t{font-family:Inter,sans-serif}
+  .mono{font-family:JetBrains Mono,monospace}
+</style>
+<!-- title -->
+<text x="24" y="28" class="t" font-size="11" font-weight="600" letter-spacing="0.08em" fill="#9C7A3C">SYSTEM OVERVIEW — ZERO-BUILD STATIC SITE</text>
+<!-- boxes -->
+<g>
+  <rect x="24" y="44" width="150" height="68" rx="10" fill="#0A0B0D" stroke="#0A0B0D"/>
+  <text x="99" y="68" text-anchor="middle" class="t" font-size="13" font-weight="600" fill="#FFFFFF">User Browser</text>
+  <text x="99" y="86" text-anchor="middle" class="mono" font-size="10" fill="#9AA0A8">vittimoney.com</text>
+
+  <rect x="194" y="44" width="150" height="68" rx="10" fill="#FFFFFF" stroke="#D9D9D6"/>
+  <text x="269" y="62" text-anchor="middle" class="t" font-size="11" font-weight="700" fill="#0A0B0D">GitHub Pages</text>
+  <text x="269" y="78" text-anchor="middle" class="mono" font-size="9.5" fill="#66696F">main / root · CNAME</text>
+  <text x="269" y="92" text-anchor="middle" class="mono" font-size="9.5" fill="#66696F">A 185.199.108-111</text>
+
+  <rect x="364" y="44" width="150" height="68" rx="10" fill="#FFFFFF" stroke="#D9D9D6"/>
+  <text x="439" y="62" text-anchor="middle" class="t" font-size="11" font-weight="700" fill="#0A0B0D">Static HTML</text>
+  <text x="439" y="78" text-anchor="middle" class="mono" font-size="9.5" fill="#66696F">5 calculators +</text>
+  <text x="439" y="92" text-anchor="middle" class="mono" font-size="9.5" fill="#66696F">index / tools / about</text>
+
+  <rect x="534" y="44" width="150" height="68" rx="10" fill="#FFF8EB" stroke="#E8C88A"/>
+  <text x="609" y="62" text-anchor="middle" class="t" font-size="11" font-weight="700" fill="#7A5A1A">CSS + JS</text>
+  <text x="609" y="78" text-anchor="middle" class="mono" font-size="9.5" fill="#8B7350">base.css → page CSS</text>
+  <text x="609" y="92" text-anchor="middle" class="mono" font-size="9.5" fill="#8B7350">theme.js + currency.js</text>
+
+  <rect x="704" y="44" width="132" height="68" rx="10" fill="#EDF6F0" stroke="#B5D8C2"/>
+  <text x="770" y="62" text-anchor="middle" class="t" font-size="11" font-weight="700" fill="#1E4A2E">Browser Only</text>
+  <text x="770" y="78" text-anchor="middle" class="mono" font-size="9.5" fill="#5A7A66">localStorage</text>
+  <text x="770" y="92" text-anchor="middle" class="mono" font-size="9.5" fill="#5A7A66">window.print() → PDF</text>
+</g>
+<!-- arrows -->
+<g stroke="#9AA0A8" stroke-width="1.2" fill="none" marker-end="url(#arr)">
+  <defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#9AA0A8"/></marker></defs>
+  <line x1="174" y1="78" x2="194" y2="78"/>
+  <line x1="344" y1="78" x2="364" y2="78"/>
+  <line x1="514" y1="78" x2="534" y2="78"/>
+  <line x1="684" y1="78" x2="704" y2="78"/>
+</g>
+<!-- bottom detail -->
+<g>
+  <rect x="24" y="132" width="812" height="1" fill="#E8E8E6"/>
+  <text x="24" y="152" class="mono" font-size="10" fill="#9AA0A8">NO BACKEND · NO TRACKING · ALL CALCULATIONS IN-BROWSER</text>
+  <g>
+    <rect x="24" y="162" width="256" height="96" rx="10" fill="#F6F6F4" stroke="#E8E8E6"/>
+    <text x="36" y="182" class="mono" font-size="10" font-weight="600" letter-spacing="0.06em" fill="#9C7A3C">ASSETS</text>
+    <text x="36" y="200" class="t" font-size="11" fill="#14161A">assets/css/base.css <tspan fill="#9AA0A8">always first</tspan></text>
+    <text x="36" y="216" class="t" font-size="11" fill="#14161A">assets/js/theme.js + currency.js</text>
+    <text x="36" y="232" class="t" font-size="11" fill="#14161A">assets/icon.svg · og-image.png</text>
+    <text x="36" y="248" class="mono" font-size="10" fill="#66696F">sitemap.xml · robots.txt · CNAME</text>
+  </g>
+  <g>
+    <rect x="294" y="162" width="270" height="96" rx="10" fill="#F6F6F4" stroke="#E8E8E6"/>
+    <text x="306" y="182" class="mono" font-size="10" font-weight="600" letter-spacing="0.06em" fill="#9C7A3C">PAGES</text>
+    <text x="306" y="200" class="t" font-size="11" fill="#14161A">index.html <tspan fill="#9AA0A8">— hero + KPIs + Tool grid</tspan></text>
+    <text x="306" y="216" class="t" font-size="11" fill="#14161A">tools/index.html <tspan fill="#9AA0A8">— hub (5 live)</tspan></text>
+    <text x="306" y="232" class="t" font-size="11" fill="#14161A">calculators/&lt;tool&gt;/index.html <tspan fill="#9AA0A8">×5</tspan></text>
+    <text x="306" y="248" class="mono" font-size="10" fill="#66696F">about · disclaimer · privacy · terms · 404</text>
+  </g>
+  <g>
+    <rect x="578" y="162" width="258" height="96" rx="10" fill="#F6F6F4" stroke="#E8E8E6"/>
+    <text x="590" y="182" class="mono" font-size="10" font-weight="600" letter-spacing="0.06em" fill="#2C9760">CALCULATORS</text>
+    <text x="590" y="200" class="t" font-size="11" fill="#14161A">home-loan · ppf · sip-goal</text>
+    <text x="590" y="216" class="t" font-size="11" fill="#14161A">income-tax · other-loan</text>
+    <text x="590" y="232" class="mono" font-size="10" fill="#66696F">presets · schedules · SVG charts</text>
+    <text x="590" y="248" class="mono" font-size="10" fill="#2C9760">● 5 live · INR ₹ default → $ £ € ¥ R$</text>
+  </g>
+</g>
+</svg>

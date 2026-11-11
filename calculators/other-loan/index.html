@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Other Loan Calculator — VittiMoney</title>
+<meta name="description" content="EMI for any loan — personal, car, education, two-wheeler, gold or any other. Monthly breakdown, total interest and PDF export.">
+<meta property="og:title" content="Other Loan Calculator — VittiMoney">
+<meta property="og:description" content="EMI for any loan — personal, car, education, two-wheeler, gold or any other.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://vittimoney.com/calculators/other-loan/">
+<meta property="og:image" content="/assets/og/og-image.png">
+<link rel="icon" type="image/svg+xml" href="../../assets/icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/css/base.css">
+<link rel="stylesheet" href="../../assets/css/calculator.css">
+</head>
+<body>
+
+<nav>
+  <div class="container nav-inner">
+    <a href="../../index.html" class="brand"><span class="brand-mark">v</span>VittiMoney</a>
+    <div class="nav-links">
+      <a href="../../tools/index.html" class="hide-sm">Tools</a>
+      <a href="../../about/index.html" class="hide-sm">About</a>
+      <div class="nav-controls">
+        <select id="globalCurrency" class="nav-currency" aria-label="Currency">
+          <option value="&#8377;">&#8377; INR</option>
+          <option value="$">$ USD</option>
+          <option value="&#163;">&#163; GBP</option>
+          <option value="&#8364;">&#8364; EUR</option>
+          <option value="&#165;">&#165; JPY</option>
+          <option value="R$">R$ BRL</option>
+        </select>
+        <div class="theme-toggle" role="group" aria-label="Theme">
+        <button id="btn-dark" aria-label="Dark mode">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z"/></svg>
+        </button>
+        <button id="btn-light" aria-label="Light mode">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        </button>
+      </div>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<main class="container">
+  <header class="page-head">
+    <p class="page-eyebrow">Calculator · Any loan</p>
+    <h1>Other Loan Calculator</h1>
+    <p class="page-sub">EMI for any loan — personal, car, education, two-wheeler, gold. Pick a type for realistic defaults, then tweak the numbers.</p>
+  </header>
+
+  <div class="app">
+    <div class="form-card">
+      <div class="form-top">
+        <div class="form-actions">
+          <button class="save-btn" id="saveBtn">Save</button>
+          <button class="calc-btn inline" id="calculate">Calculate</button>
+          <span class="save-msg" id="saveMsg">Saved!</span>
+        </div>
+      </div>
+
+      <div class="form-fields cols-4">
+        <div class="form-group">
+          <label for="loantype">Loan Type</label>
+          <select id="loantype">
+            <option value="personal">Personal</option>
+            <option value="car">Car</option>
+            <option value="education">Education</option>
+            <option value="twowheeler">Two-wheeler</option>
+            <option value="gold">Gold</option>
+            <option value="other">Other</option>
+          </select>
+        </div>
+        <div class="form-group input-suffix cur-suffix" data-suffix="&#8377;">
+          <label for="amount">Loan Amount</label>
+          <input type="number" id="amount" placeholder="5,00,000" min="0" step="1000" value="500000">
+        </div>
+        <div class="form-group input-suffix" data-suffix="%">
+          <label for="rate">Annual Interest Rate</label>
+          <input type="number" id="rate" placeholder="11" step="0.1" min="0" value="11">
+        </div>
+        <div class="form-group input-suffix" data-suffix="yrs">
+          <label for="years">Tenure <span class="opt-label">years</span></label>
+          <input type="number" id="years" placeholder="5" min="0" max="50" value="5">
+        </div>
+        <div class="form-group input-suffix" data-suffix="mths">
+          <label for="months">Tenure <span class="opt-label">months</span></label>
+          <input type="number" id="months" placeholder="0" min="0" max="11" value="0">
+        </div>
+        <div class="form-group">
+          <label for="startDate">First EMI Date</label>
+          <input type="date" id="startDate">
+        </div>
+      </div>
+
+      <div class="note">Rates shown are typical starting points for each loan type — set them from your actual offer.</div>
+
+      <div class="error" id="error"></div>
+
+      <div class="results" id="results">
+        <div class="result-row">
+          <span class="result-label">Monthly EMI</span>
+          <span class="result-value highlight" id="monthly">&#8377;0</span>
+        </div>
+        <div class="result-row">
+          <span class="result-label">Total Payment</span>
+          <span class="result-value" id="total">&#8377;0</span>
+        </div>
+        <div class="result-row">
+          <span class="result-label">Total Interest</span>
+          <span class="result-value" id="interest">&#8377;0</span>
+        </div>
+        <div class="result-row">
+          <span class="result-label">Last EMI Date</span>
+          <span class="result-value result-date" id="lastDate">—</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="schedule-section" id="scheduleSection">
+      <div class="summary-new">
+        <div class="summary-box">
+          <div class="summary-box-title">Loan Overview</div>
+          <div class="summary-row">
+            <span class="summary-label">Principal</span>
+            <span class="summary-value" id="sumPrincipal">&#8377;0</span>
+          </div>
+          <div class="summary-row">
+            <span class="summary-label">Total Payment</span>
+            <span class="summary-value" id="sumTotalPayment">&#8377;0</span>
+          </div>
+          <div class="summary-row">
+            <span class="summary-label">Total Interest</span>
+            <span class="summary-value" id="sumTotalInterest">&#8377;0</span>
+          </div>
+          <div class="summary-row">
+            <span class="summary-label">Interest / Principal</span>
+            <span class="summary-value" id="sumRatio">—</span>
+          </div>
+        </div>
+        <div class="summary-box">
+          <div class="summary-box-title">Repayment</div>
+          <div class="summary-row">
+            <span class="summary-label">Monthly EMI</span>
+            <span class="summary-value highlight" id="sumEmi">&#8377;0</span>
+          </div>
+          <div class="summary-row">
+            <span class="summary-label">First EMI Date</span>
+            <span class="summary-value" id="sumFirstDate">—</span>
+          </div>
+          <div class="summary-row">
+            <span class="summary-label">Last EMI Date</span>
+            <span class="summary-value highlight" id="sumLastDate">—</span>
+          </div>
+          <div class="summary-row">
+            <span class="summary-label">EMIs</span>
+            <span class="summary-value" id="sumEmis">0</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="schedule-header">
+        <h2>Month-wise Breakdown</h2>
+        <div class="schedule-header-actions">
+          <span id="scheduleCount"></span>
+          <button id="downloadPdf">Download PDF</button>
+        </div>
+      </div>
+      <div class="schedule-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Due Date</th>
+              <th>EMI</th>
+              <th>Principal</th>
+              <th>Interest</th>
+              <th>Balance</th>
+            </tr>
+          </thead>
+          <tbody id="scheduleBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <span>vittimoney.com</span>
+    <span>© 2026 VittiMoney</span>
+  </footer>
+</main>
+
+<script src="../../assets/js/theme.js"></script>
+<script src="../../assets/js/currency.js"></script>
+<script>
+const PRESETS = {
+  personal:  { rate: 11,    maxYears: 5,  amountPh: '5,00,000' },
+  car:       { rate: 9,     maxYears: 7,  amountPh: '8,00,000' },
+  education: { rate: 8.8,   maxYears: 15, amountPh: '10,00,000' },
+  twowheeler:{ rate: 11.5,  maxYears: 4,  amountPh: '1,00,000' },
+  gold:      { rate: 8.5,   maxYears: 3,  amountPh: '1,00,000' },
+  other:     { rate: 10,    maxYears: 10, amountPh: '1,00,000' }
+};
+
+const amountInput = document.getElementById('amount');
+const rateInput = document.getElementById('rate');
+const yearsInput = document.getElementById('years');
+const monthsInput = document.getElementById('months');
+const typeSelect = document.getElementById('loantype');
+const startDateInput = document.getElementById('startDate');
+const calculateBtn = document.getElementById('calculate');
+const resultsDiv = document.getElementById('results');
+const errorDiv = document.getElementById('error');
+const monthlyEl = document.getElementById('monthly');
+const totalEl = document.getElementById('total');
+const interestEl = document.getElementById('interest');
+const lastDateEl = document.getElementById('lastDate');
+const scheduleSection = document.getElementById('scheduleSection');
+const scheduleBody = document.getElementById('scheduleBody');
+const scheduleCount = document.getElementById('scheduleCount');
+const saveBtn = document.getElementById('saveBtn');
+const saveMsg = document.getElementById('saveMsg');
+
+let currencySymbol = window.VittiCurrency ? window.VittiCurrency.symbol : '\u20B9';
+
+function syncCurrencySuffix() {
+  document.querySelectorAll('.input-suffix[data-suffix]').forEach(el => {
+    if (['$', 'R$', '\u00A5', '\u00A3', '\u20AC', '\u20B9'].includes(el.dataset.suffix)) {
+      el.dataset.suffix = currencySymbol;
+    }
+  });
+}
+
+if (window.VittiCurrency) {
+  window.VittiCurrency.onChange(function () {
+    currencySymbol = window.VittiCurrency.symbol;
+    syncCurrencySuffix();
+    if (scheduleSection.classList.contains('show')) runCalculation();
+  });
+}
+syncCurrencySuffix();
+
+function showSaved() {
+  saveMsg.classList.add('show');
+  setTimeout(() => saveMsg.classList.remove('show'), 2000);
+}
+
+function formatMoney(n) {
+  if (n == null || isNaN(n)) n = 0;
+  const [intPart, decPart] = n.toFixed(2).split('.');
+  const last3 = intPart.slice(-3);
+  const rest = intPart.slice(0, -3);
+  if (rest) {
+    return currencySymbol + rest.replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' + last3 + '.' + decPart;
+  }
+  return currencySymbol + last3 + '.' + decPart;
+}
+
+function formatDate(date) {
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return date.getDate() + ' ' + months[date.getMonth()] + ' ' + date.getFullYear();
+}
+
+function addMonths(date, n) {
+  const d = new Date(date);
+  d.setMonth(d.getMonth() + n);
+  return d;
+}
+
+function totalMonths() {
+  return (parseFloat(yearsInput.value) || 0) * 12 + (parseFloat(monthsInput.value) || 0);
+}
+
+function calculateEMI(principal, annualRate, n) {
+  const monthlyRate = annualRate / 100 / 12;
+  if (monthlyRate === 0) return principal / n;
+  return principal * monthlyRate * Math.pow(1 + monthlyRate, n) / (Math.pow(1 + monthlyRate, n) - 1);
+}
+
+function applyPreset() {
+  const p = PRESETS[typeSelect.value] || PRESETS.other;
+  rateInput.value = p.rate;
+  amountInput.placeholder = p.amountPh;
+  yearsInput.max = p.maxYears;
+  const y = parseFloat(yearsInput.value) || 0;
+  if (y > p.maxYears) yearsInput.value = p.maxYears;
+}
+
+typeSelect.addEventListener('change', applyPreset);
+
+function saveToStorage() {
+  const data = {
+    type: typeSelect.value,
+    amount: amountInput.value,
+    rate: rateInput.value,
+    years: yearsInput.value,
+    months: monthsInput.value,
+    startDate: startDateInput.value
+  };
+  localStorage.setItem('otherLoanCalc', JSON.stringify(data));
+}
+
+function runCalculation() {
+  errorDiv.textContent = '';
+  const principal = parseFloat(amountInput.value);
+  const annualRate = parseFloat(rateInput.value);
+  const n = totalMonths();
+  const startDateVal = startDateInput.value;
+
+  if (!principal || principal <= 0) {
+    errorDiv.textContent = 'Please enter a valid loan amount.';
+    return;
+  }
+  if (annualRate == null || annualRate < 0) {
+    errorDiv.textContent = 'Please enter a valid interest rate.';
+    return;
+  }
+  if (!n || n <= 0) {
+    errorDiv.textContent = 'Please enter a valid tenure.';
+    return;
+  }
+  if (!startDateVal) {
+    errorDiv.textContent = 'Please select a start date.';
+    return;
+  }
+
+  const startDate = new Date(startDateVal + 'T00:00:00');
+  const emi = calculateEMI(principal, annualRate, n);
+  const totalPaid = emi * n;
+  const totalInterest = totalPaid - principal;
+
+  monthlyEl.textContent = formatMoney(emi);
+  totalEl.textContent = formatMoney(totalPaid);
+  interestEl.textContent = formatMoney(totalInterest);
+  lastDateEl.textContent = formatDate(addMonths(startDate, n - 1));
+  resultsDiv.classList.add('show');
+
+  const rows = [];
+  let balance = principal;
+  const monthlyRate = annualRate / 100 / 12;
+  for (let i = 1; i <= n; i++) {
+    const interest = balance * monthlyRate;
+    let principalPart = emi - interest;
+    if (principalPart > balance) principalPart = balance;
+    if (principalPart < 0) principalPart = 0;
+    balance -= principalPart;
+    if (balance < 0) balance = 0;
+    rows.push({ emi, principal: principalPart, interest });
+  }
+  rows[rows.length - 1].emi = rows[rows.length - 1].principal + rows[rows.length - 1].interest;
+
+  scheduleBody.innerHTML = rows.map((r, idx) => `
+    <tr class="${idx === rows.length - 1 ? 'paid' : ''}">
+      <td>${idx + 1}</td>
+      <td>${formatDate(addMonths(startDate, idx))}</td>
+      <td>${formatMoney(r.emi)}</td>
+      <td>${formatMoney(r.principal)}</td>
+      <td>${formatMoney(r.interest)}</td>
+      <td>${idx === rows.length - 1 ? '0' : formatMoney(principal - rows.slice(0, idx + 1).reduce((s, x) => s + x.principal, 0))}</td>
+    </tr>`).join('');
+
+  scheduleCount.textContent = n + ' months';
+  document.getElementById('sumPrincipal').textContent = formatMoney(principal);
+  document.getElementById('sumTotalPayment').textContent = formatMoney(totalPaid);
+  document.getElementById('sumTotalInterest').textContent = formatMoney(totalInterest);
+  document.getElementById('sumRatio').textContent = (totalInterest / principal * 100).toFixed(1) + '%';
+  document.getElementById('sumEmi').textContent = formatMoney(emi);
+  document.getElementById('sumFirstDate').textContent = formatDate(startDate);
+  document.getElementById('sumLastDate').textContent = formatDate(addMonths(startDate, n - 1));
+  document.getElementById('sumEmis').textContent = n;
+  scheduleSection.classList.add('show');
+
+  saveToStorage();
+}
+
+calculateBtn.addEventListener('click', runCalculation);
+
+saveBtn.addEventListener('click', () => {
+  saveToStorage();
+  showSaved();
+});
+
+function loadFromStorage() {
+  const raw = localStorage.getItem('otherLoanCalc');
+  if (!raw) return false;
+  try {
+    const d = JSON.parse(raw);
+    if (d.type) typeSelect.value = d.type;
+    applyPreset();
+    if (d.amount) amountInput.value = d.amount;
+    if (d.rate) rateInput.value = d.rate;
+    if (d.years) yearsInput.value = d.years;
+    if (d.months !== undefined) monthsInput.value = d.months;
+    if (d.startDate) startDateInput.value = d.startDate;
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+if (!loadFromStorage()) {
+  startDateInput.value = new Date().toISOString().slice(0, 10);
+}
+
+document.getElementById('downloadPdf').addEventListener('click', () => {
+  const existing = document.querySelector('.print-only');
+  if (existing) existing.remove();
+
+  const wrap = document.querySelector('.schedule-wrap');
+  wrap.style.maxHeight = 'none';
+  wrap.style.overflow = 'visible';
+
+  const printContainer = document.getElementById('scheduleSection').cloneNode(true);
+  printContainer.classList.add('print-only');
+
+  const formSummary = document.createElement('div');
+  formSummary.style.cssText = 'padding:0 0 16px 0;font-family:sans-serif;font-size:13px;color:#333';
+  formSummary.innerHTML = `
+    <div style="display:flex;gap:24px;flex-wrap:wrap;margin-bottom:12px">
+      <div><strong>Loan Type:</strong> ${typeSelect.options[typeSelect.selectedIndex].text}</div>
+      <div><strong>Loan Amount:</strong> ${formatMoney(parseFloat(amountInput.value))}</div>
+      <div><strong>Rate:</strong> ${rateInput.value}%</div>
+      <div><strong>Term:</strong> ${yearsInput.value} yrs ${monthsInput.value} mths</div>
+      <div><strong>First EMI Date:</strong> ${formatDate(new Date(startDateInput.value + 'T00:00:00'))}</div>
+      <div><strong>EMI:</strong> ${monthlyEl.textContent}</div>
+    </div>`;
+  printContainer.prepend(formSummary);
+
+  document.body.appendChild(printContainer);
+
+  setTimeout(() => {
+    window.print();
+    document.body.removeChild(printContainer);
+    wrap.style.maxHeight = '';
+    wrap.style.overflow = '';
+  }, 100);
+});
+</script>
+</body>
+</html>

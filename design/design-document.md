@@ -8,9 +8,9 @@ Static, multi-page site on GitHub Pages. Custom domain `vittimoney.com`. No buil
 ### 1. Entry Points
 - `index.html` — Homepage (landing page with KPIs + calculator grid)
 - `about/index.html` — About page (principles, work, contact)
-- `calculators/index.html` — Calculators hub page
+- `tools/index.html` — Tools hub page (`calculators/index.html` redirects here)
 - `calculators/<tool>/index.html` — Individual calculator pages
-  - Currently: `home-loan`, `ppf`, `sip-goal`, `income-tax`
+  - Currently: `home-loan`, `ppf`, `sip-goal`, `income-tax`, `fire-number`
 - `disclaimer.html`, `terms.html`, `privacy.html`, `404.html`
 
 ### 2. Common Layout (every page)
@@ -36,7 +36,7 @@ Static, multi-page site on GitHub Pages. Custom domain `vittimoney.com`. No buil
 
 ### 3. Shared Navigation (base.css)
 - `.brand` — `<a class="brand"><span class="brand-mark">v</span>VittiMoney</a>` → `index.html`
-- `.nav-links` — Tools → `calculators/index.html`, About → `about/index.html`
+- `.nav-links` — Tools → `tools/index.html`, About → `about/index.html`
 - `.nav-currency` — select with INR/USD/GBP/EUR/BRL options
 - `.theme-toggle` — dark/light buttons with `data-theme` on `<html>`
 
@@ -54,7 +54,7 @@ Static, multi-page site on GitHub Pages. Custom domain `vittimoney.com`. No buil
 - `home.css` — homepage hero, KPIs, tool grid
 - `calculator.css` — shared form/schedule/chart primitives used by ALL calculators
 - `about.css` — about page layout
-- `tools.css` — calculators hub card grid
+- `tools.css` — tools hub card grid
 - `legal.css` — disclaimer/terms/privacy pages
 
 ### 6. Calculator Structure (each tool)
@@ -85,10 +85,17 @@ calculators/<name>/index.html
 ### 8. Calculator Tools (current)
 
 **Home Loan Calculator** (`calculators/home-loan/index.html`)
-- Full amortisation schedule with prepayments, rate changes
+- Full amortisation schedule with prepayments, monthly top-ups and rate changes
+- Monthly top-up: an extra amount paid every EMI from a chosen start date (optional end date; blank = till the loan ends), straight to principal
 - Download PDF of schedule
-- Fixed EMI optional, events (+/rate change/prepayment)
-- Summary boxes: EMIs paid, principal, interest, prepayments
+- Fixed EMI optional, events (+/rate change/prepayment/top-up)
+- Summary boxes: EMIs paid, principal, interest, prepayments, top-ups; remaining EMIs (with years/months), principal left, interest left
+- "You saved" banner (green): EMIs saved, total amount saved, time saved vs the original schedule
+- Repayment progress bar in the Till Date box (total principal repaid incl. top-ups)
+- "Original plan vs your plan" comparison table (EMIs, final EMI date, interest, total payment, interest per ₹1) shown whenever events exist
+- Loan facts cards: interest per ₹1 borrowed, next EMI principal/interest split, current monthly outflow, average interest per day
+- "What if" banner: extra ₹1,000/month from the next EMI, with interest saved and EMIs cut
+- Saved inputs and events are recalculated automatically on page load, so the last result reappears after a refresh (no need to press Calculate again)
 
 **PPF Calculator** (`calculators/ppf/index.html`)
 - Monthly or yearly deposit frequency
@@ -111,6 +118,13 @@ calculators/<name>/index.html
 - Comparison table, bar chart with hover breakdown, PDF download
 - Self-employed toggle (no standard deduction, deductions excluded)
 
+**Other Loan Calculator** (`calculators/other-loan/index.html`)
+- Any loan — personal, car, education, two-wheeler, gold, other
+- Loan type presets auto-set typical rate + max tenure, editable after
+- Tenure as years + months (handles sub-year loans)
+- EMI, total payment, total interest, interest-to-principal ratio
+- Month-wise amortization + PDF download
+
 ### 9. Currency Handling
 - Default INR (₹) everywhere
 - Currency selector in nav `.nav-currency`
@@ -124,6 +138,7 @@ calculators/<name>/index.html
   - `ppfCalc` → freq, contribution, years, rate
   - `sipCalc` → direction, goal, sip, corpus, years, rate, inflation
   - `incomeTaxCalc` → employment, city, salary breakdown, HRA exemption, deductions
+  - `otherLoanCalc` → type, amount, rate, years, months, startDate
 - **Calculations entirely in browser** — no data sent anywhere
 - **PDF download** via `window.print()` of cloned schedule section
 - **No tracking/analytics** — nothing leaves the browser
@@ -146,7 +161,7 @@ calculators/<name>/index.html
 - **Brand**: always "VittiMoney" exact casing
 - **Logo**: `<a class="brand"><span class="brand-mark">v</span>VittiMoney</a>` → `index.html`
 - **Links**: relative paths (`assets/...`, never `/assets/...`)
-- **Nav consistency**: Tools → `calculators/index.html`, About → `about/index.html`
+- **Nav consistency**: Tools → `tools/index.html`, About → `about/index.html`
 - **Currency**: INR default, calculators allow others
 - **No external tracking/analytics**
 - **OG tags** on every page: og:title, og:description, og:type, og:url, og:image
@@ -157,7 +172,7 @@ calculators/<name>/index.html
 - [ ] DNS for `vittimoney.com`: A records or CNAME
 - [ ] After deploy: verify all pages resolve
 - [ ] Verify OG previews on WhatsApp/Twitter
-- [ ] Next tools: Personal Loan EMI
+- [ ] Next tools: (roadmap open)
 - [ ] Keep nav consistent on every new page
 - [ ] New calculator = own folder + page CSS using `base.css` tokens + `calculator.css` primitives
 
@@ -167,8 +182,10 @@ vittimoney/
 ├─ index.html                          ← homepage
 ├─ about/
 │  └─ index.html                       ← about page
+├─ tools/
+│  └─ index.html                       ← hub page (grouped: Calculators + Planner)
 ├─ calculators/
-│  ├─ index.html                       ← hub page (3 live + 2 soon cards)
+│  ├─ index.html                       ← redirect stub → /tools/
 │  ├─ home-loan/
 │  │  └─ index.html                    ← home loan calculator
 │  ├─ ppf/
@@ -202,8 +219,8 @@ vittimoney/
 3. **Load these 2 scripts**: `../../assets/js/theme.js`, `../../assets/js/currency.js`
 4. **Reuse these primitives**: `.page-head`, `.form-card`, `.form-group`, `.input-suffix`, `.segmented`, `.calc-btn`, `.save-btn`, `.schedule-section`, `.chart-box`
 5. **Navigation links** from child calculator:
-   - Up: `../../index.html` (home) or `../index.html` (hub)
-   - Tools hub: `../index.html`
+   - Up: `../../index.html` (home) or `../../tools/index.html` (hub)
+   - Tools hub: `../../tools/index.html`
    - About: `../../about/index.html`
 6. **Currency**: use `.nav-currency` from shared nav, or inline `.form-group input-suffix`
 7. **localStorage key**: `<tool>Calc` (e.g., `taxRegimeCalc`, `personalLoanCalc`)

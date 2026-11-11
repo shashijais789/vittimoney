@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FIRE Number Calculator — VittiMoney</title>
+<meta name="description" content="Find your FIRE number — the corpus you need to retire early and live off investments. Coast FIRE, Barista FIRE, years to FIRE and monthly SIP required, with inflation and withdrawal-rate scenarios.">
+<meta property="og:title" content="FIRE Number Calculator — VittiMoney">
+<meta property="og:description" content="How much do you need to never work again? FIRE number with Coast, Barista, Lean/Standard/Fat scenarios and years-to-FIRE.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://vittimoney.com/calculators/fire-number/">
+<meta property="og:image" content="/assets/og/og-image.png">
+<link rel="icon" type="image/svg+xml" href="../../assets/icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/css/base.css">
+<link rel="stylesheet" href="../../assets/css/calculator.css">
+</head>
+<body>
+
+<nav>
+  <div class="container nav-inner">
+    <a href="../../index.html" class="brand"><span class="brand-mark">v</span>VittiMoney</a>
+    <div class="nav-links">
+      <a href="../../tools/index.html" class="hide-sm">Tools</a>
+      <a href="../../about/index.html" class="hide-sm">About</a>
+      <div class="nav-controls">
+        <select id="globalCurrency" class="nav-currency" aria-label="Currency">
+          <option value="&#8377;">&#8377; INR</option>
+          <option value="$">$ USD</option>
+          <option value="&#163;">&#163; GBP</option>
+          <option value="&#8364;">&#8364; EUR</option>
+          <option value="&#165;">&#165; JPY</option>
+          <option value="R$">R$ BRL</option>
+        </select>
+        <div class="theme-toggle" role="group" aria-label="Theme">
+        <button id="btn-dark" aria-label="Dark mode">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z"/></svg>
+        </button>
+        <button id="btn-light" aria-label="Light mode">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        </button>
+      </div>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<main class="container">
+  <header class="page-head">
+    <p class="page-eyebrow">Calculator · FIRE number</p>
+    <h1>FIRE Number Calculator</h1>
+    <p class="page-sub">How big a corpus do you need to never work for money again? Works out your FIRE number from your spending, then shows the monthly SIP to get there, your Coast and Barista variants, and how many years away you are.</p>
+  </header>
+
+  <div class="app">
+    <div class="form-card">
+      <div class="form-top split">
+        <div class="segmented" role="group" aria-label="Lifestyle" id="lifestyleSegmented">
+          <input type="radio" name="lifestyle" id="lsLean">
+          <label for="lsLean">Lean</label>
+          <input type="radio" name="lifestyle" id="lsStd" checked>
+          <label for="lsStd">Standard</label>
+          <input type="radio" name="lifestyle" id="lsFat">
+          <label for="lsFat">Fat</label>
+        </div>
+        <div class="segmented" role="group" aria-label="Safe withdrawal rate" id="swrSegmented">
+          <input type="radio" name="swr" id="swr30">
+          <label for="swr30">3.0%</label>
+          <input type="radio" name="swr" id="swr325">
+          <label for="swr325">3.25%</label>
+          <input type="radio" name="swr" id="swr40" checked>
+          <label for="swr40">4.0%</label>
+        </div>
+        <div class="form-actions">
+          <button class="save-btn" id="saveBtn">Save</button>
+          <button class="calc-btn inline" id="calculate">Calculate</button>
+          <span class="save-msg" id="saveMsg">Saved!</span>
+        </div>
+      </div>
+
+      <div class="form-fields cols-4">
+        <div class="form-group input-suffix" data-suffix="yrs">
+          <label for="curAge">Current Age</label>
+          <input type="number" id="curAge" placeholder="30" min="1" max="90" step="1" value="30">
+        </div>
+        <div class="form-group input-suffix" data-suffix="yrs">
+          <label for="retAge">Retire At Age</label>
+          <input type="number" id="retAge" placeholder="45" min="2" max="100" step="1" value="45">
+        </div>
+        <div class="form-group input-suffix cur-suffix" data-suffix="&#8377;">
+          <label for="expenses">Monthly Expenses</label>
+          <input type="number" id="expenses" placeholder="50,000" min="0" step="1000" value="50000">
+        </div>
+        <div class="form-group input-suffix cur-suffix" data-suffix="&#8377;">
+          <label for="sip">Monthly Investment <span class="opt-label">optional</span></label>
+          <input type="number" id="sip" placeholder="0" min="0" step="500" value="20000">
+        </div>
+        <div class="form-group input-suffix cur-suffix" data-suffix="&#8377;">
+          <label for="corpus">Current Corpus <span class="opt-label">optional</span></label>
+          <input type="number" id="corpus" placeholder="0" min="0" step="10000" value="0">
+        </div>
+        <div class="form-group input-suffix cur-suffix" data-suffix="&#8377;">
+          <label for="partTime">Part-time Income <span class="opt-label">retirement, optional</span></label>
+          <input type="number" id="partTime" placeholder="0" min="0" step="1000" value="0">
+        </div>
+        <div class="form-group input-suffix" data-suffix="%">
+          <label for="infl">Inflation</label>
+          <input type="number" id="infl" placeholder="6" min="0" step="0.1" value="6">
+        </div>
+        <div class="form-group input-suffix" data-suffix="%">
+          <label for="rate">Expected Return</label>
+          <input type="number" id="rate" placeholder="12" min="0" step="0.5" value="12">
+        </div>
+      </div>
+
+      <div class="error" id="error"></div>
+      <div class="note" id="note"></div>
+
+      <div class="results" id="results">
+        <div class="result-row">
+          <span class="result-label" id="headlineLabel">FIRE Number (at retirement)</span>
+          <span class="result-value highlight" id="headlineVal">₹0</span>
+        </div>
+        <div class="result-row">
+          <span class="result-label">FIRE Number (today's money)</span>
+          <span class="result-value" id="fireTodayVal">₹0</span>
+        </div>
+        <div class="result-row">
+          <span class="result-label">Coast FIRE (need today)</span>
+          <span class="result-value" id="coastVal">₹0</span>
+        </div>
+        <div class="result-row" id="baristaRow" style="display:none">
+          <span class="result-label">Barista FIRE (at retirement)</span>
+          <span class="result-value" id="baristaVal">₹0</span>
+        </div>
+        <div class="result-row">
+          <span class="result-label">Monthly SIP Required</span>
+          <span class="result-value" id="sipReqVal">₹0</span>
+        </div>
+        <div class="result-row">
+          <span class="result-label">Years to FIRE (at current pace)</span>
+          <span class="result-value" id="yearsToFireVal">—</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="schedule-section" id="scheduleSection">
+      <div class="insights" id="scenarioInsights">
+        <div class="insight-grid" id="swrGrid"></div>
+        <div style="height:12px"></div>
+        <div class="insight-grid" id="lifeGrid"></div>
+      </div>
+
+      <div class="summary-new">
+        <div class="summary-box">
+          <div class="summary-box-title">Annual Expenses</div>
+          <div class="summary-row">
+            <span class="summary-label">Today</span>
+            <span class="summary-value" id="sumExpToday">₹0</span>
+          </div>
+          <div class="summary-row">
+            <span class="summary-label">At retirement</span>
+            <span class="summary-value" id="sumExpRet">₹0</span>
+          </div>
+        </div>
+        <div class="summary-box">
+          <div class="summary-box-title">Target Corpus</div>
+          <div class="summary-row">
+            <span class="summary-label">FIRE number</span>
+            <span class="summary-value highlight" id="sumFire">₹0</span>
+          </div>
+          <div class="summary-row">
+            <span class="summary-label">Safe withdrawal</span>
+            <span class="summary-value" id="sumSwr">4.0%</span>
+          </div>
+        </div>
+        <div class="summary-box">
+          <div class="summary-box-title">Progress</div>
+          <div class="summary-row">
+            <span class="summary-label">Current corpus</span>
+            <span class="summary-value" id="sumCorpus">₹0</span>
+          </div>
+          <div class="summary-row">
+            <span class="summary-label">% of FIRE</span>
+            <span class="summary-value" id="sumPct">0%</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="formula-box">
+        <div class="f-title">Formula used</div>
+        <div class="f-body" id="formulaText"></div>
+      </div>
+
+      <div class="chart-box" id="chartBox">
+        <div class="summary-box-title">Corpus vs FIRE target</div>
+        <svg class="chart-svg" id="growthChart" viewBox="0 0 640 260" role="img" aria-label="Chart showing corpus growth versus FIRE target over time"></svg>
+        <div class="chart-tooltip" id="chartTooltip"></div>
+        <div class="chart-legend">
+          <span class="legend-item"><span class="legend-dot corpus"></span>Corpus</span>
+          <span class="legend-item"><span class="legend-dot invested" style="background:var(--text-muted)"></span>Target</span>
+        </div>
+      </div>
+
+      <div class="schedule-header">
+        <h2>Growth Projection</h2>
+        <div class="schedule-header-actions">
+          <div class="segmented sm" role="group" aria-label="Table granularity">
+            <input type="radio" name="view" id="viewYear" checked>
+            <label for="viewYear">Year-wise</label>
+            <input type="radio" name="view" id="viewMonth">
+            <label for="viewMonth">Month-wise</label>
+          </div>
+          <span id="scheduleCount"></span>
+          <button id="downloadPdf">Download PDF</button>
+        </div>
+      </div>
+      <div class="schedule-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th id="periodHead">Year</th>
+              <th>Age</th>
+              <th>Opening</th>
+              <th>Invested</th>
+              <th>Growth</th>
+              <th>Closing</th>
+              <th>% of FIRE</th>
+            </tr>
+          </thead>
+          <tbody id="scheduleBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <span>vittimoney.com</span>
+    <span>© 2026 VittiMoney</span>
+  </footer>
+</main>
+
+<script src="../../assets/js/theme.js"></script>
+<script src="../../assets/js/currency.js"></script>
+<script>
+  const lsLean = document.getElementById('lsLean');
+  const lsStd = document.getElementById('lsStd');
+  const lsFat = document.getElementById('lsFat');
+  const swr30 = document.getElementById('swr30');
+  const swr325 = document.getElementById('swr325');
+  const swr40 = document.getElementById('swr40');
+  const viewYear = document.getElementById('viewYear');
+  const viewMonth = document.getElementById('viewMonth');
+
+  const curAgeInput = document.getElementById('curAge');
+  const retAgeInput = document.getElementById('retAge');
+  const expensesInput = document.getElementById('expenses');
+  const sipInput = document.getElementById('sip');
+  const corpusInput = document.getElementById('corpus');
+  const partTimeInput = document.getElementById('partTime');
+  const inflInput = document.getElementById('infl');
+  const rateInput = document.getElementById('rate');
+
+  const saveBtn = document.getElementById('saveBtn');
+  const saveMsg = document.getElementById('saveMsg');
+  const calculateBtn = document.getElementById('calculate');
+  const errorDiv = document.getElementById('error');
+  const noteDiv = document.getElementById('note');
+  const resultsDiv = document.getElementById('results');
+
+  const headlineVal = document.getElementById('headlineVal');
+  const fireTodayVal = document.getElementById('fireTodayVal');
+  const coastVal = document.getElementById('coastVal');
+  const baristaRow = document.getElementById('baristaRow');
+  const baristaVal = document.getElementById('baristaVal');
+  const sipReqVal = document.getElementById('sipReqVal');
+  const yearsToFireVal = document.getElementById('yearsToFireVal');
+
+  const sumExpToday = document.getElementById('sumExpToday');
+  const sumExpRet = document.getElementById('sumExpRet');
+  const sumFire = document.getElementById('sumFire');
+  const sumSwr = document.getElementById('sumSwr');
+  const sumCorpus = document.getElementById('sumCorpus');
+  const sumPct = document.getElementById('sumPct');
+
+  const scheduleSection = document.getElementById('scheduleSection');
+  const scheduleBody = document.getElementById('scheduleBody');
+  const scheduleCount = document.getElementById('scheduleCount');
+  const formulaText = document.getElementById('formulaText');
+  const growthChart = document.getElementById('growthChart');
+  const chartBox = document.getElementById('chartBox');
+  const tooltip = document.getElementById('chartTooltip');
+  const swrGrid = document.getElementById('swrGrid');
+  const lifeGrid = document.getElementById('lifeGrid');
+
+  let currencySymbol = window.VittiCurrency ? window.VittiCurrency.symbol : '₹';
+  let monthlyRows = [];
+  let yearRows = [];
+  let lastTarget = 0;
+
+  const LIFESTYLE_MULT = { lean: 0.7, standard: 1.0, fat: 1.5 };
+  function lifestyleKey() {
+    if (lsLean.checked) return 'lean';
+    if (lsFat.checked) return 'fat';
+    return 'standard';
+  }
+  function swrValue() {
+    if (swr30.checked) return 3.0;
+    if (swr325.checked) return 3.25;
+    return 4.0;
+  }
+
+  function formatMoney(n) {
+    if (n == null || isNaN(n)) n = 0;
+    const [intPart, decPart] = Math.abs(n).toFixed(2).split('.');
+    const last3 = intPart.slice(-3);
+    const rest = intPart.slice(0, -3);
+    const sign = n < 0 ? '-' : '';
+    if (rest) {
+      return sign + currencySymbol + rest.replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' + last3 + '.' + decPart;
+    }
+    return sign + currencySymbol + last3 + '.' + decPart;
+  }
+  function compact(n) {
+    if (n == null || isNaN(n)) n = 0;
+    const chop = v => v.toFixed(1).replace(/\.0$/, '');
+    if (currencySymbol === '₹') {
+      if (n >= 1e7) return chop(n / 1e7) + 'Cr';
+      if (n >= 1e5) return chop(n / 1e5) + 'L';
+      if (n >= 1e3) return chop(n / 1e3) + 'k';
+      return Math.round(n).toString();
+    }
+    if (n >= 1e6) return chop(n / 1e6) + 'M';
+    if (n >= 1e3) return chop(n / 1e3) + 'k';
+    return Math.round(n).toString();
+  }
+
+  function fvaf(monthlyRate, months) {
+    if (monthlyRate > 0) return (Math.pow(1 + monthlyRate, months) - 1) / monthlyRate * (1 + monthlyRate);
+    return months;
+  }
+
+  function simulateMonthly(corpus, sip, months, monthlyRate, startAge) {
+    let balance = corpus;
+    const rows = [];
+    for (let m = 1; m <= months; m++) {
+      const opening = balance;
+      balance += sip;
+      balance *= (1 + monthlyRate);
+      const age = startAge + (m - 1) / 12;
+      rows.push({
+        month: m,
+        year: Math.ceil(m / 12),
+        age: age,
+        opening,
+        sip,
+        invested: sip,
+        growth: balance - opening - sip,
+        closing: balance
+      });
+    }
+    return rows;
+  }
+
+  function aggregateYearly(monthRows, startAge) {
+    const rows = [];
+    const totalYears = Math.ceil(monthRows.length / 12);
+    for (let y = 1; y <= totalYears; y++) {
+      const chunk = monthRows.slice((y - 1) * 12, y * 12);
+      if (!chunk.length) continue;
+      const invested = chunk.reduce((s, r) => s + r.invested, 0);
+      const growth = chunk.reduce((s, r) => s + r.growth, 0);
+      rows.push({
+        year: y,
+        age: startAge + (y - 1),
+        opening: chunk[0].opening,
+        invested,
+        growth,
+        closing: chunk[chunk.length - 1].closing
+      });
+    }
+    return rows;
+  }
+
+  function yearsToFire(corpus, sip, monthlyRate, target) {
+    if (corpus >= target) return 0;
+    if (sip <= 0 && corpus < target) {
+      // only growth
+      if (monthlyRate <= 0) return Infinity;
+    }
+    let balance = corpus;
+    for (let m = 1; m <= 1200; m++) {
+      balance += sip;
+      balance *= (1 + monthlyRate);
+      if (balance >= target) return m / 12;
+    }
+    return Infinity;
+  }
+
+  function renderChart(rows, target) {
+    const W = 640, H = 260, padL = 64, padR = 16, padT = 20, padB = 34;
+    const n = rows.length;
+    if (!n) { growthChart.innerHTML = ''; return; }
+
+    const series = rows.map(r => ({ year: r.year, corpus: r.closing }));
+    const maxVal = Math.max(target, series[n - 1].corpus, 1) * 1.08;
+
+    const x = i => n === 1 ? padL + (W - padL - padR) / 2 : padL + i * (W - padL - padR) / (n - 1);
+    const y = v => padT + (H - padT - padB) * (1 - v / maxVal);
+
+    let grid = '', ticks = '';
+    for (let t = 0; t <= 4; t++) {
+      const val = maxVal * t / 4;
+      const yy = y(val);
+      grid += '<line class="chart-grid" x1="' + padL + '" y1="' + yy + '" x2="' + (W - padR) + '" y2="' + yy + '"/>';
+      ticks += '<text class="chart-tick" x="' + (padL - 8) + '" y="' + (yy + 4) + '" text-anchor="end">' + compact(val) + '</text>';
+    }
+
+    const step = Math.max(1, Math.ceil(n / 8));
+    let xlabels = '';
+    for (let i = 0; i < n; i++) {
+      if (i % step === 0 || i === n - 1) {
+        xlabels += '<text class="chart-xlabel" x="' + x(i) + '" y="' + (H - 10) + '" text-anchor="middle">Yr ' + series[i].year + '</text>';
+      }
+    }
+
+    const corpusPts = series.map((s, i) => x(i).toFixed(1) + ',' + y(s.corpus).toFixed(1));
+    const areaPts = 'M' + corpusPts[0] +
+      (corpusPts.length > 1 ? ' L' + corpusPts.slice(1).join(' L') : '') +
+      ' L' + x(n - 1).toFixed(1) + ',' + (H - padB) +
+      ' L' + x(0).toFixed(1) + ',' + (H - padB) + ' Z';
+
+    // target horizontal line
+    const ty = y(target);
+    const targetLine = '<line x1="' + padL + '" y1="' + ty.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + ty.toFixed(1) + '" stroke="var(--text-muted)" stroke-width="1.6" stroke-dasharray="6 4"/>';
+    const targetLabel = '<text class="chart-tick" x="' + (W - padR) + '" y="' + (ty - 6).toFixed(1) + '" text-anchor="end">Target</text>';
+
+    // crossing marker
+    let crossMarker = '';
+    for (let i = 0; i < n; i++) {
+      if (series[i].corpus >= target) {
+        crossMarker = '<circle cx="' + x(i) + '" cy="' + y(series[i].corpus) + '" r="5" fill="var(--live-dot)"/>' +
+          '<text class="chart-xlabel" x="' + x(i) + '" y="' + (y(series[i].corpus) - 10) + '" text-anchor="middle" fill="var(--live-dot)">FIRE</text>';
+        break;
+      }
+    }
+
+    const points = series.map((s, i) =>
+      '<g class="chart-hit" data-vbx="' + x(i).toFixed(1) + '" data-vby="' + y(s.corpus).toFixed(1) + '"' +
+        ' data-year="' + s.year + '" data-corpus="' + s.corpus + '" data-pct="' + (target > 0 ? (s.corpus / target * 100) : 0).toFixed(1) + '">' +
+        '<circle class="chart-hit-circle" cx="' + x(i) + '" cy="' + y(s.corpus) + '" r="16"/>' +
+        '<circle class="chart-point" cx="' + x(i) + '" cy="' + y(s.corpus) + '" r="3.5"/>' +
+      '</g>'
+    ).join('');
+
+    growthChart.innerHTML =
+      '<defs><linearGradient id="chartGrad" x1="0" y1="0" x2="0" y2="1">' +
+        '<stop offset="0%" stop-color="var(--accent)" stop-opacity="0.22"/>' +
+        '<stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/>' +
+      '</linearGradient></defs>' +
+      grid + ticks +
+      '<path class="chart-area-corpus" d="' + areaPts + '"/>' +
+      '<polyline class="chart-line-corpus" points="' + corpusPts.join(' ') + '"/>' +
+      targetLine + targetLabel +
+      crossMarker + xlabels + points;
+
+    wireChartHover();
+  }
+
+  function wireChartHover() {
+    const hoverLine = null;
+    growthChart.querySelectorAll('.chart-hit').forEach(function (g) {
+      g.addEventListener('mouseenter', function () {
+        tooltip.innerHTML =
+          '<strong>Year ' + g.dataset.year + '</strong><br>' +
+          '<span class="tt-corpus">Corpus ' + formatMoney(parseFloat(g.dataset.corpus)) + '</span><br>' +
+          '<span class="tt-invested">' + g.dataset.pct + '% of FIRE</span>';
+        tooltip.style.display = 'block';
+      });
+      g.addEventListener('mousemove', function (e) {
+        const box = chartBox.getBoundingClientRect();
+        const mx = e.clientX - box.left;
+        const my = e.clientY - box.top;
+        let tx = mx + 16;
+        let ty = my - tooltip.offsetHeight - 12;
+        if (ty < 4) ty = my + 16;
+        if (tx + tooltip.offsetWidth > box.width - 4) tx = mx - tooltip.offsetWidth - 16;
+        tooltip.style.left = Math.max(4, tx) + 'px';
+        tooltip.style.top = Math.max(4, ty) + 'px';
+      });
+      g.addEventListener('mouseleave', function () {
+        tooltip.style.display = 'none';
+      });
+    });
+  }
+
+  function buildTable() {
+    const monthView = viewMonth.checked;
+    const rows = monthView ? monthlyRows : yearRows;
+    document.getElementById('periodHead').textContent = monthView ? 'Month' : 'Year';
+    const curAge = parseFloat(curAgeInput.value) || 0;
+    scheduleBody.innerHTML = rows.map(r => {
+      const age = monthView ? (curAge + (r.month - 1) / 12) : r.age;
+      const pct = lastTarget > 0 ? (r.closing / lastTarget * 100) : 0;
+      return '<tr>' +
+        '<td>' + (monthView ? r.month : r.year) + '</td>' +
+        '<td>' + age.toFixed(1) + '</td>' +
+        '<td>' + formatMoney(r.opening) + '</td>' +
+        '<td>' + formatMoney(r.invested) + '</td>' +
+        '<td>' + formatMoney(r.growth) + '</td>' +
+        '<td>' + formatMoney(r.closing) + '</td>' +
+        '<td>' + pct.toFixed(1) + '%</td>' +
+      '</tr>';
+    }).join('');
+  }
+
+  function insightCard(label, value, sub, accent) {
+    return '<div class="insight-card' + (accent ? ' insight-card-accent' : '') + '">' +
+      '<span class="insight-label">' + label + '</span>' +
+      '<span class="insight-value">' + value + '</span>' +
+      (sub ? '<span class="insight-sub">' + sub + '</span>' : '') +
+    '</div>';
+  }
+
+  function renderInsights(inflatedAnnual, swr, monthlyExpenses, yearsToRetirement, inflFactor) {
+    // SWR sensitivity
+    const swrs = [3.0, 3.25, 4.0];
+    swrGrid.innerHTML = swrs.map(s => {
+      const t = inflatedAnnual / (s / 100);
+      const accent = (Math.abs(s - swrValue()) < 0.001);
+      return insightCard(s.toFixed(2).replace(/\.00$/, '') + '% withdrawal', formatMoney(t),
+        'FIRE number at ' + s + '% SWR', accent);
+    }).join('');
+
+    // Lifestyle scenarios
+    const mults = [{ k: 'lean', m: 0.7 }, { k: 'standard', m: 1.0 }, { k: 'fat', m: 1.5 }];
+    const labels = { lean: 'Lean', standard: 'Standard', fat: 'Fat' };
+    lifeGrid.innerHTML = mults.map(({ k, m }) => {
+      const ann = monthlyExpenses * 12 * m;
+      const inflAnn = ann * inflFactor;
+      const t = inflAnn / (swrValue() / 100);
+      const accent = (k === lifestyleKey());
+      return insightCard(labels[k] + ' FIRE', formatMoney(t),
+        (m * 100).toFixed(0) + '% of base expenses', accent);
+    }).join('');
+  }
+
+  function runCalculation() {
+    errorDiv.textContent = '';
+    noteDiv.textContent = '';
+
+    const curAge = parseFloat(curAgeInput.value);
+    const retAge = parseFloat(retAgeInput.value);
+    const expenses = parseFloat(expensesInput.value);
+    const sip = parseFloat(sipInput.value) || 0;
+    const corpus = parseFloat(corpusInput.value) || 0;
+    const partTime = parseFloat(partTimeInput.value) || 0;
+    const infl = parseFloat(inflInput.value);
+    const rate = parseFloat(rateInput.value);
+    const ls = lifestyleKey();
+    const mult = LIFESTYLE_MULT[ls];
+    const swr = swrValue() / 100;
+
+    if (!curAge || curAge < 1) { errorDiv.textContent = 'Please enter a valid current age.'; return; }
+    if (!retAge || retAge <= curAge) { errorDiv.textContent = 'Retirement age must be greater than current age.'; return; }
+    if (retAge > 100) { errorDiv.textContent = 'Retirement age is capped at 100.'; return; }
+    if (!expenses || expenses <= 0) { errorDiv.textContent = 'Please enter your monthly expenses.'; return; }
+    if (isNaN(corpus) || corpus < 0) { errorDiv.textContent = 'Starting corpus cannot be negative.'; return; }
+    if (isNaN(sip) || sip < 0) { errorDiv.textContent = 'Monthly investment cannot be negative.'; return; }
+    if (isNaN(partTime) || partTime < 0) { errorDiv.textContent = 'Part-time income cannot be negative.'; return; }
+    if (isNaN(infl) || infl < 0) { errorDiv.textContent = 'Please enter a valid inflation rate.'; return; }
+    if (isNaN(rate) || rate < 0) { errorDiv.textContent = 'Please enter a valid expected return.'; return; }
+    if (swr <= 0) { errorDiv.textContent = 'Withdrawal rate must be greater than zero.'; return; }
+
+    const yearsToRetirement = retAge - curAge;
+    const months = yearsToRetirement * 12;
+    const monthlyRate = rate / 100 / 12;
+    const inflFactor = Math.pow(1 + infl / 100, yearsToRetirement);
+
+    const annualExpenses = expenses * 12 * mult;
+    const inflatedAnnual = annualExpenses * inflFactor;
+    const fireToday = annualExpenses / swr;
+    const fireRet = inflatedAnnual / swr;
+
+    const partTimeAnnualInflated = partTime * 12 * inflFactor;
+    const baristaRet = Math.max(0, (inflatedAnnual - partTimeAnnualInflated) / swr);
+
+    const coastToday = fireRet / Math.pow(1 + rate / 100, yearsToRetirement);
+
+    // monthly SIP required
+    let sipReq = 0;
+    const corpusFv = corpus * Math.pow(1 + monthlyRate, months);
+    const F = fvaf(monthlyRate, months);
+    let required = (fireRet - corpusFv) / F;
+    if (required < 0) { required = 0; noteDiv.textContent = 'Your current corpus already covers your FIRE number — no further savings needed.'; }
+    sipReq = Math.ceil(required);
+
+    // years to fire at current pace
+    const ytf = yearsToFire(corpus, sip, monthlyRate, fireRet);
+
+    lastTarget = fireRet;
+
+    // simulate
+    monthlyRows = simulateMonthly(corpus, sip, months, monthlyRate, curAge);
+    yearRows = aggregateYearly(monthlyRows, curAge);
+
+    // update results
+    headlineVal.textContent = formatMoney(fireRet);
+    fireTodayVal.textContent = formatMoney(fireToday);
+    coastVal.textContent = formatMoney(coastToday);
+    if (partTime > 0) {
+      baristaRow.style.display = '';
+      baristaVal.textContent = formatMoney(baristaRet);
+    } else {
+      baristaRow.style.display = 'none';
+    }
+    sipReqVal.textContent = formatMoney(sipReq);
+    if (ytf === Infinity) {
+      yearsToFireVal.textContent = 'Not reachable';
+    } else if (ytf === 0) {
+      yearsToFireVal.textContent = 'Already there';
+    } else {
+      const y = Math.floor(ytf);
+      const m = Math.round((ytf - y) * 12);
+      yearsToFireVal.textContent = y + ' yrs' + (m > 0 ? ' ' + m + ' mo' : '');
+    }
+
+    // summary
+    sumExpToday.textContent = formatMoney(annualExpenses);
+    sumExpRet.textContent = formatMoney(inflatedAnnual);
+    sumFire.textContent = formatMoney(fireRet);
+    sumSwr.textContent = swrValue().toFixed(2).replace(/\.00$/, '') + '%';
+    sumCorpus.textContent = formatMoney(corpus);
+    const pct = fireRet > 0 ? (corpus / fireRet * 100) : 0;
+    sumPct.textContent = pct.toFixed(1) + '%';
+
+    // formula
+    const Fstr = fvaf(monthlyRate, months).toFixed(2);
+    formulaText.innerHTML =
+      'Annual expenses = Monthly × 12 × lifestyle multiplier<br>' +
+      'Inflated annual (at retirement) = Annual × (1+inflation)^years<br>' +
+      'FIRE number = Inflated annual ÷ withdrawal rate<br>' +
+      'Coast FIRE = FIRE number ÷ (1+return)^years<br>' +
+      (partTime > 0 ? 'Barista FIRE = (Inflated annual − part-time annual) ÷ withdrawal rate<br>' : '') +
+      'Monthly SIP needed = (FIRE − corpus × (1+i)^n) ÷ FVAF<br>' +
+      '<span style="color:var(--text-faint)">' +
+        '<strong>Years to retirement:</strong> ' + yearsToRetirement +
+        ' · <strong>Monthly rate i:</strong> ' + (rate / 12).toFixed(3) + '%' +
+        ' · <strong>FVAF:</strong> ' + Fstr +
+        ' · <strong>Inflation factor:</strong> ' + inflFactor.toFixed(3) +
+      '</span>' +
+      '<strong class="f-result">FIRE number = ' + formatMoney(fireRet) + '</strong>';
+
+    renderInsights(inflatedAnnual, swrValue(), expenses, yearsToRetirement, inflFactor);
+    renderChart(yearRows, fireRet);
+    buildTable();
+
+    resultsDiv.classList.add('show');
+    scheduleSection.classList.add('show');
+    scheduleCount.textContent = yearsToRetirement + ' years · projection to retirement';
+    saveToStorage();
+  }
+
+  function saveToStorage() {
+    const data = {
+      curAge: curAgeInput.value,
+      retAge: retAgeInput.value,
+      expenses: expensesInput.value,
+      sip: sipInput.value,
+      corpus: corpusInput.value,
+      partTime: partTimeInput.value,
+      infl: inflInput.value,
+      rate: rateInput.value,
+      lifestyle: lifestyleKey(),
+      swr: swrValue()
+    };
+    localStorage.setItem('fireCalc', JSON.stringify(data));
+  }
+
+  function showSaved() {
+    saveMsg.classList.add('show');
+    setTimeout(() => saveMsg.classList.remove('show'), 2000);
+  }
+
+  function updateCurrencySuffixes() {
+    document.querySelectorAll('.input-suffix.cur-suffix').forEach(el => {
+      el.dataset.suffix = currencySymbol;
+    });
+  }
+
+  if (window.VittiCurrency) {
+    window.VittiCurrency.onChange(function () {
+      currencySymbol = window.VittiCurrency.symbol;
+      updateCurrencySuffixes();
+      recompute();
+    });
+  }
+  updateCurrencySuffixes();
+
+  function loadFromStorage() {
+    const raw = localStorage.getItem('fireCalc');
+    if (!raw) return false;
+    try {
+      const d = JSON.parse(raw);
+      if (d.curAge) curAgeInput.value = d.curAge;
+      if (d.retAge) retAgeInput.value = d.retAge;
+      if (d.expenses) expensesInput.value = d.expenses;
+      if (d.sip) sipInput.value = d.sip;
+      if (d.corpus) corpusInput.value = d.corpus;
+      if (d.partTime) partTimeInput.value = d.partTime;
+      if (d.infl) inflInput.value = d.infl;
+      if (d.rate) rateInput.value = d.rate;
+      if (d.lifestyle === 'lean') lsLean.checked = true;
+      else if (d.lifestyle === 'fat') lsFat.checked = true;
+      else lsStd.checked = true;
+      if (d.swr === 3.0) swr30.checked = true;
+      else if (d.swr === 3.25) swr325.checked = true;
+      else swr40.checked = true;
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function recompute() {
+    if (resultsDiv.classList.contains('show')) runCalculation();
+  }
+
+  lsLean.addEventListener('change', () => { recompute(); });
+  lsStd.addEventListener('change', () => { recompute(); });
+  lsFat.addEventListener('change', () => { recompute(); });
+  swr30.addEventListener('change', () => { recompute(); });
+  swr325.addEventListener('change', () => { recompute(); });
+  swr40.addEventListener('change', () => { recompute(); });
+  viewYear.addEventListener('change', () => { buildTable(); });
+  viewMonth.addEventListener('change', () => { buildTable(); });
+  calculateBtn.addEventListener('click', runCalculation);
+  saveBtn.addEventListener('click', () => { saveToStorage(); showSaved(); });
+
+  if (!loadFromStorage()) {
+    // defaults already set
+  }
+
+  document.getElementById('downloadPdf').addEventListener('click', () => {
+    const existing = document.querySelector('.print-only');
+    if (existing) existing.remove();
+
+    const wrap = document.querySelector('.schedule-wrap');
+    wrap.style.maxHeight = 'none';
+    wrap.style.overflow = 'visible';
+
+    const printContainer = document.getElementById('scheduleSection').cloneNode(true);
+    printContainer.classList.add('print-only');
+
+    const formSummary = document.createElement('div');
+    formSummary.style.cssText = 'padding:0 0 16px 0;font-family:sans-serif;font-size:13px;color:#333';
+    formSummary.innerHTML = `
+      <div style="display:flex;gap:24px;flex-wrap:wrap;margin-bottom:12px">
+        <div><strong>FIRE number (at retirement):</strong> ${headlineVal.textContent}</div>
+        <div><strong>FIRE number (today):</strong> ${fireTodayVal.textContent}</div>
+        <div><strong>Coast FIRE:</strong> ${coastVal.textContent}</div>
+        <div><strong>Monthly SIP required:</strong> ${sipReqVal.textContent}</div>
+        <div><strong>Current age:</strong> ${curAgeInput.value}</div>
+        <div><strong>Retire at:</strong> ${retAgeInput.value}</div>
+        <div><strong>Monthly expenses:</strong> ${formatMoney(parseFloat(expensesInput.value))}</div>
+        <div><strong>Inflation:</strong> ${inflInput.value}%</div>
+        <div><strong>Return:</strong> ${rateInput.value}%</div>
+        <div><strong>Withdrawal rate:</strong> ${swrValue()}%</div>
+      </div>
+    `;
+    printContainer.prepend(formSummary);
+
+    document.body.appendChild(printContainer);
+
+    setTimeout(() => {
+      window.print();
+      document.body.removeChild(printContainer);
+      wrap.style.maxHeight = '';
+      wrap.style.overflow = '';
+    }, 100);
+  });
+</script>
+</body>
+</html>

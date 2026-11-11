@@ -99,11 +99,12 @@
 /* ---------- FORM FIELDS ---------- */
 .form-fields{ display:grid; gap:16px; grid-template-columns:repeat(5,1fr); margin-bottom:18px; }
 .form-fields.cols-4{ grid-template-columns:repeat(4,1fr); }
+.form-fields.cols-3{ grid-template-columns:repeat(3,1fr); }
 .gross-cell{ grid-column:1/-1; }
 .gross-cell input{ font-weight:600; }
-@media (max-width:1000px){ .form-fields, .form-fields.cols-4{ grid-template-columns:1fr 1fr 1fr; } }
-@media (max-width:768px){ .form-fields, .form-fields.cols-4{ grid-template-columns:1fr 1fr; } }
-@media (max-width:480px){ .form-fields, .form-fields.cols-4{ grid-template-columns:1fr; } }
+@media (max-width:1000px){ .form-fields, .form-fields.cols-4, .form-fields.cols-3{ grid-template-columns:1fr 1fr 1fr; } }
+@media (max-width:768px){ .form-fields, .form-fields.cols-4, .form-fields.cols-3{ grid-template-columns:1fr 1fr; } }
+@media (max-width:480px){ .form-fields, .form-fields.cols-4, .form-fields.cols-3{ grid-template-columns:1fr; } }
 
 /* segmented toggle (deposit frequency, etc.) */
 .segmented{
@@ -164,9 +165,12 @@ select{ cursor:pointer; }
 }
 
 /* ---------- EVENTS LAYOUT ---------- */
-.events-layout{ display:flex; gap:24px; align-items:flex-start; }
+.events-layout{ display:flex; gap:24px; align-items:stretch; }
 .events-layout .events-col{ flex:1; min-width:0; }
-.events-layout .calc-col{ width:300px; flex-shrink:0; }
+.events-layout .calc-col{ width:300px; flex-shrink:0; display:flex; flex-direction:column; }
+.events-layout .calc-col .error{ margin-top:0; }
+.events-layout .calc-col .error:not(:empty){ margin-bottom:10px; }
+.events-layout .calc-col .results{ margin-top:0; flex:1; }
 
 .section-label{
   font-family:var(--font-mono);
@@ -179,10 +183,11 @@ select{ cursor:pointer; }
 }
 
 .event-entry{ display:flex; gap:8px; align-items:center; margin-bottom:8px; flex-wrap:wrap; }
-.event-entry select.event-type{ width:140px; padding:8px 10px; font-size:13px; flex-shrink:0; cursor:pointer; }
+.event-entry select.event-type{ width:176px; padding:8px 10px; font-size:13px; flex-shrink:0; cursor:pointer; }
 .event-entry input[type="date"]{ width:150px; padding:8px 10px; font-size:13px; flex-shrink:0; }
-.event-entry input[type="number"]{ flex:1; padding:8px 10px; font-size:13px; }
-.event-entry .danger{ flex-shrink:0; align-self:flex-start; }
+.event-entry input[type="number"]{ flex:0 0 120px; padding:8px 10px; font-size:13px; }
+.event-entry .event-to{ font-size:12px; color:var(--text-faint); flex-shrink:0; }
+.event-entry .danger{ flex-shrink:0; align-self:flex-start; margin-left:auto; }
 
 /* ---------- BUTTONS ---------- */
 .outline{
@@ -314,6 +319,130 @@ select{ cursor:pointer; }
 .summary-value{ font-size:14px; font-weight:700; color:var(--text); font-variant-numeric:tabular-nums; white-space:nowrap; overflow-wrap:normal; }
 .summary-total{ border-top:1px solid var(--border); padding-top:10px; margin-top:6px; }
 .summary-total .summary-label{ font-weight:600; color:var(--text); }
+#sumEmisLeft{ white-space:normal; text-align:right; }
+
+/* ---------- SAVINGS (achievement banner) ---------- */
+.savings-card{
+  border:1px solid color-mix(in srgb, var(--saved) 35%, transparent);
+  background:color-mix(in srgb, var(--saved) 8%, transparent);
+  border-radius:var(--radius-sm);
+  padding:14px 18px;
+  margin-bottom:18px;
+}
+.savings-head{ display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
+.savings-title{
+  font-family:var(--font-mono);
+  font-size:11px;
+  font-weight:600;
+  letter-spacing:0.1em;
+  text-transform:uppercase;
+  color:var(--saved);
+}
+.savings-note{ font-size:12px; color:var(--text-muted); }
+.savings-stats{ display:grid; grid-template-columns:repeat(3,1fr); gap:14px; }
+.savings-stat{ display:flex; flex-direction:column; gap:2px; min-width:0; }
+.savings-value{
+  font-family:var(--font-mono);
+  font-size:17px;
+  font-weight:700;
+  color:var(--saved);
+  font-variant-numeric:tabular-nums;
+  overflow-wrap:anywhere;
+}
+.savings-label{ font-size:12px; color:var(--text-muted); }
+@media (max-width:560px){
+  .savings-stats{ grid-template-columns:1fr; gap:10px; }
+}
+
+/* ---------- PROGRESS BAR (Till Date) ---------- */
+.progress-wrap{ margin-bottom:14px; }
+.progress-bar{
+  height:6px;
+  border-radius:999px;
+  background:var(--panel-hover);
+  border:1px solid var(--border);
+  overflow:hidden;
+}
+.progress-bar span{
+  display:block;
+  height:100%;
+  width:0;
+  border-radius:999px;
+  background:var(--accent);
+  transition:width 0.45s ease;
+}
+.progress-meta{
+  display:flex;
+  justify-content:space-between;
+  gap:8px;
+  margin-top:6px;
+  font-family:var(--font-mono);
+  font-size:10.5px;
+  color:var(--text-faint);
+  font-variant-numeric:tabular-nums;
+}
+
+/* ---------- PLAN COMPARISON ---------- */
+.plan-compare{ margin-bottom:26px; }
+.plan-compare .cmp-table td:last-child{ font-weight:600; }
+.cmp-none{ color:var(--text-faint); font-weight:400; }
+
+/* ---------- LOAN FACTS (insight cards) ---------- */
+.insights{ margin-bottom:26px; }
+.insight-grid{
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:12px;
+}
+@media (max-width:1100px){
+  .insight-grid{ grid-template-columns:repeat(2,1fr); }
+}
+@media (max-width:520px){
+  .insight-grid{ grid-template-columns:1fr; }
+}
+.insight-card{
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+  min-width:0;
+  background:var(--bg);
+  border:1px solid var(--border);
+  border-radius:var(--radius-sm);
+  padding:14px 16px;
+}
+.insight-label{
+  font-family:var(--font-mono);
+  font-size:10.5px;
+  font-weight:500;
+  letter-spacing:0.07em;
+  text-transform:uppercase;
+  color:var(--text-muted);
+}
+.insight-value{
+  font-family:var(--font-mono);
+  font-size:18px;
+  font-weight:700;
+  color:var(--text);
+  font-variant-numeric:tabular-nums;
+  overflow-wrap:anywhere;
+}
+.insight-sub{ font-size:12px; line-height:1.45; color:var(--text-faint); }
+.insight-card-accent{
+  margin-top:12px;
+  flex-direction:row;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:6px 18px;
+  border-color:color-mix(in srgb, var(--saved) 35%, transparent);
+  background:color-mix(in srgb, var(--saved) 7%, transparent);
+}
+.insight-card-accent .insight-sub{ margin-left:auto; }
+.insight-card-accent .insight-label,
+.insight-card-accent .insight-value{ color:var(--saved); }
+@media (max-width:560px){
+  .insight-card-accent{ flex-direction:column; align-items:flex-start; }
+  .insight-card-accent .insight-sub{ margin-left:0; }
+}
 
 /* ---------- EVENTS SUMMARY ---------- */
 .events-summary{ margin-bottom:22px; }
@@ -376,6 +505,8 @@ select{ cursor:pointer; }
 .schedule-wrap tr.active td:nth-child(2){ font-weight:700; color:var(--accent); }
 .schedule-wrap tr.prepay td{ background:color-mix(in srgb, var(--accent) 14%, transparent) !important; }
 .schedule-wrap tr.prepay td:nth-child(2){ font-weight:600; color:var(--accent); }
+.schedule-wrap tr.topup td{ background:color-mix(in srgb, var(--topup) 13%, transparent) !important; }
+.schedule-wrap tr.topup td:nth-child(2){ font-weight:600; color:var(--topup); }
 .schedule-wrap tr.rate-change td{ background:color-mix(in srgb, #D98B4A 12%, transparent) !important; }
 .schedule-wrap tr.rate-change td:nth-child(2){ font-weight:600; color:#D98B4A; }
 
@@ -504,6 +635,8 @@ select{ cursor:pointer; }
   .calc-btn{ width:100% !important; max-width:none; }
   .event-entry{ gap:6px; }
   .event-entry input[type="date"], .event-entry select.event-type{ width:100%; }
+  .event-entry input[type="number"]{ flex:1 1 100%; width:100%; }
+  .event-entry .event-to{ display:none !important; }
   .events-col .section-label{ margin-bottom:8px; }
   input, select{ font-size:16px; }
 }
@@ -522,6 +655,7 @@ select{ cursor:pointer; }
     --accent:#9C7A3C;
     --accent-soft:rgba(156,122,60,0.10);
     --live-dot:#2C9760;
+    --saved:#2C9760;
     --shadow:none;
   }
   body > *:not(.print-only){ display:none !important; }
@@ -529,4 +663,7 @@ select{ cursor:pointer; }
   .print-only .schedule-wrap{ max-height:none !important; overflow:visible !important; border:none !important; }
   .print-only table{ font-size:10px !important; }
   .print-only .summary-box, .print-only .schedule-wrap table, .print-only .schedule-wrap th{ background:#fff !important; border-color:#ddd !important; }
+  .print-only .savings-card{ background:#fff !important; border-color:#ddd !important; }
+  .print-only .insight-card, .print-only .cmp-wrap{ background:#fff !important; border-color:#ddd !important; }
+  .print-only .insight-card-accent{ background:#fff !important; }
 }

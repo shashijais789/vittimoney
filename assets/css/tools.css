@@ -1,6 +1,6 @@
 /* ==========================================================================
    vitti — tools.css
-   Styles for the calculators hub page (/calculators/). Load after base.css.
+   Styles for the tools hub page (/tools/). Load after base.css.
    ========================================================================== */
 
 .page-head{ padding:72px 0 36px; }
@@ -30,6 +30,16 @@
   color:var(--text-muted);
   max-width:60ch;
 }
+
+.group-head{
+  margin:36px 0 4px;
+  font-family:var(--font-display);
+  font-weight:600;
+  font-size:22px;
+  letter-spacing:-0.01em;
+  color:var(--text);
+}
+.group-head:first-of-type{ margin-top:8px; }
 
 .grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-top:8px; }
 @media (max-width:1080px){ .grid{ grid-template-columns:repeat(2,1fr); } }

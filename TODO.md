@@ -11,10 +11,8 @@ ACL lock blocked unlink/rename on old `index.html`, `calculators/home-loan/index
 - [ ] Verify OG previews on WhatsApp/Twitter (og:image only works once live on the domain)
 
 ## 🔜 Next tools (marked "Soon" on the site)
-- [ ] Tax Regime Comparison — `calculators/tax-regime/index.html`
-- [ ] SIP Goal Planner — `calculators/sip-planner/index.html`
-- [ ] Personal Loan EMI — `calculators/personal-loan/index.html`
+- (none — all five tools live. Roadmap ideas welcome.)
 
 ## 🧰 Maintain
-- [ ] Keep nav "Tools" → `calculators/index.html` and "About" → `about/index.html` consistent on every new page
+- [ ] Keep nav "Tools" → `tools/index.html` and "About" → `about/index.html` consistent on every new page
 - [ ] New calculator = own folder + page CSS using the shared `base.css` tokens and `calculator.css` primitives

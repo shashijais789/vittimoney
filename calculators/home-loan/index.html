@@ -23,7 +23,7 @@
   <div class="container nav-inner">
     <a href="../../index.html" class="brand"><span class="brand-mark">v</span>VittiMoney</a>
     <div class="nav-links">
-      <a href="../index.html" class="hide-sm">Tools</a>
+      <a href="../../tools/index.html" class="hide-sm">Tools</a>
       <a href="../../about/index.html" class="hide-sm">About</a>
       <div class="nav-controls">
         <select id="globalCurrency" class="nav-currency" aria-label="Currency">
@@ -51,7 +51,7 @@
   <header class="page-head">
     <p class="page-eyebrow">Calculator · Home loan</p>
     <h1>Home Loan Calculator</h1>
-    <p class="page-sub">Work out your EMI with prepayments, rate changes and a full month-by-month breakdown.</p>
+    <p class="page-sub">Work out your EMI with prepayments, monthly top-ups, rate changes and a full month-by-month breakdown.</p>
   </header>
 
   <div class="app">
@@ -64,7 +64,7 @@
         </div>
       </div>
 
-      <div class="form-fields cols-4">
+      <div class="form-fields cols-3">
         <div class="form-group input-suffix" data-suffix="&#8377;">
           <label for="amount">Loan Amount</label>
           <input type="number" id="amount" placeholder="50,00,000" min="0" value="10000000">
@@ -89,7 +89,7 @@
 
       <div class="events-layout">
         <div class="events-col">
-          <div class="section-label">Events</div>
+          <div class="section-label">Events <span class="opt-label">— prepayment, monthly top-up (start + optional end) or rate change</span></div>
           <div id="eventList"></div>
           <button class="outline" id="addEvent">+ Add Event</button>
         </div>
@@ -118,11 +118,38 @@
     </div>
 
     <div class="schedule-section" id="scheduleSection">
+      <div class="savings-card" id="savingsCard" style="display:none">
+        <div class="savings-head">
+          <span class="savings-title">You saved</span>
+          <span class="savings-note">against your original schedule</span>
+        </div>
+        <div class="savings-stats">
+          <div class="savings-stat">
+            <span class="savings-value" id="savedEmis">0 EMIs</span>
+            <span class="savings-label">EMIs saved</span>
+          </div>
+          <div class="savings-stat">
+            <span class="savings-value" id="savedAmount">₹0</span>
+            <span class="savings-label">Total amount saved</span>
+          </div>
+          <div class="savings-stat">
+            <span class="savings-value" id="savedDuration">0 months</span>
+            <span class="savings-label">Time saved</span>
+          </div>
+        </div>
+      </div>
       <div class="summary-new">
         <div class="summary-box">
           <div class="summary-box-title">
             Till Date
             <span class="info-icon" title="Count of EMIs paid till date">i</span>
+          </div>
+          <div class="progress-wrap">
+            <div class="progress-bar"><span id="progressFill"></span></div>
+            <div class="progress-meta">
+              <span id="progressPct">0% repaid</span>
+              <span id="progressAmt">₹0 of ₹0</span>
+            </div>
           </div>
           <div class="summary-row">
             <span class="summary-label">EMIs Paid</span>
@@ -144,6 +171,10 @@
             <span class="summary-label">Pre-payments</span>
             <span class="summary-value" id="sumPrepayments">₹0</span>
           </div>
+          <div class="summary-row">
+            <span class="summary-label">Monthly Top-ups</span>
+            <span class="summary-value" id="sumTopups">₹0</span>
+          </div>
           <div class="summary-row summary-total">
             <span class="summary-label">Total Principal Paid</span>
             <span class="summary-value" id="sumTotalPrincipalPaid">₹0</span>
@@ -160,9 +191,61 @@
             <span class="summary-value" id="sumLeft">₹0</span>
           </div>
           <div class="summary-row">
+            <span class="summary-label">Interest Left</span>
+            <span class="summary-value" id="sumInterestLeft">₹0</span>
+          </div>
+          <div class="summary-row">
             <span class="summary-label">Effective Last EMI Date</span>
             <span class="summary-value highlight" id="sumLastEmiDate">—</span>
           </div>
+        </div>
+      </div>
+
+      <div class="plan-compare" id="planCompare" style="display:none">
+        <div class="section-label">Original plan <span class="opt-label">vs your plan</span></div>
+        <div class="cmp-wrap">
+          <table class="cmp-table">
+            <thead>
+              <tr>
+                <th>Metric</th>
+                <th>Original</th>
+                <th>Your plan</th>
+                <th>Change</th>
+              </tr>
+            </thead>
+            <tbody id="planCompareBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="insights" id="insights">
+        <div class="section-label">Loan facts <span class="opt-label">— what the numbers say</span></div>
+        <div class="insight-grid">
+          <div class="insight-card">
+            <span class="insight-label" id="factRatioLabel">Interest per ₹1 borrowed</span>
+            <span class="insight-value" id="factRatio">—</span>
+            <span class="insight-sub" id="factRatioSub">—</span>
+          </div>
+          <div class="insight-card">
+            <span class="insight-label">Next EMI split</span>
+            <span class="insight-value" id="factNextEmi">—</span>
+            <span class="insight-sub" id="factNextEmiSub">—</span>
+          </div>
+          <div class="insight-card">
+            <span class="insight-label">Monthly outflow today</span>
+            <span class="insight-value" id="factOutflow">—</span>
+            <span class="insight-sub" id="factOutflowSub">—</span>
+          </div>
+          <div class="insight-card">
+            <span class="insight-label">Interest per day</span>
+            <span class="insight-value" id="factDaily">—</span>
+            <span class="insight-sub" id="factDailySub">—</span>
+          </div>
+        </div>
+        <div class="insight-card insight-card-accent" id="factBoostCard">
+          <span class="insight-label" id="factBoostLabel">Add ₹1,000/month</span>
+          <span class="insight-value" id="factBoost">—</span>
+          <span class="insight-sub" id="factBoostSub">—</span>
         </div>
       </div>
 
@@ -203,6 +286,7 @@
               <th>Principal</th>
               <th>Interest</th>
               <th>Prepay</th>
+              <th>Top-up</th>
               <th>Balance</th>
             </tr>
           </thead>
@@ -270,28 +354,42 @@
       setTimeout(() => saveMsg.classList.remove('show'), 2000);
     }
 
-    function createEventEntry(type, dateVal, valueVal) {
+    function createEventEntry(type, dateVal, valueVal, endDateVal) {
       const div = document.createElement('div');
       div.className = 'event-entry';
       const isRate = type === 'rate';
+      const isTopup = type === 'topup';
+      const valPlaceholder = isRate ? 'Rate %' : (isTopup ? 'Monthly amount' : 'Amount');
       div.innerHTML = `
         <select class="event-type">
           <option value="prepay" ${type === 'prepay' ? 'selected' : ''}>Prepayment</option>
+          <option value="topup" ${isTopup ? 'selected' : ''}>Monthly Top-up</option>
           <option value="rate" ${isRate ? 'selected' : ''}>Rate Change</option>
         </select>
-        <input type="date" class="event-date" value="${dateVal || ''}">
-        <input type="number" class="event-value" placeholder="${isRate ? 'Rate %' : 'Amount'}" min="0" step="${isRate ? '0.05' : '0.01'}" value="${valueVal || ''}">
+        <input type="date" class="event-date" value="${dateVal || ''}" title="${isTopup ? 'Top-up start date' : 'Effective date'}">
+        <input type="number" class="event-value" placeholder="${valPlaceholder}" min="0" step="${isRate ? '0.05' : '0.01'}" value="${valueVal || ''}">
+        <span class="event-to" style="display:${isTopup ? '' : 'none'}">to</span>
+        <input type="date" class="event-end" value="${endDateVal || ''}" title="End date (optional) — leave blank to continue till the loan ends" aria-label="Top-up end date (optional)" style="display:${isTopup ? '' : 'none'}">
         <button class="danger">&times;</button>
       `;
       div.querySelector('.event-type').addEventListener('change', function() {
         const valInput = div.querySelector('.event-value');
+        const endInput = div.querySelector('.event-end');
         if (this.value === 'rate') {
           valInput.placeholder = 'Rate %';
           valInput.step = '0.05';
+        } else if (this.value === 'topup') {
+          valInput.placeholder = 'Monthly amount';
+          valInput.step = '0.01';
         } else {
           valInput.placeholder = 'Amount';
           valInput.step = '0.01';
         }
+        endInput.style.display = this.value === 'topup' ? '' : 'none';
+        const toLabel = div.querySelector('.event-to');
+        if (toLabel) toLabel.style.display = this.value === 'topup' ? '' : 'none';
+        if (this.value !== 'topup') endInput.value = '';
+        div.querySelector('.event-date').title = this.value === 'topup' ? 'Top-up start date' : 'Effective date';
         rebuildEvents();
         if (scheduleSection.classList.contains('show')) runCalculation();
       });
@@ -307,7 +405,9 @@
         });
       });
       eventList.appendChild(div);
-      events.push({ type, date: dateVal || '', value: valueVal || '' });
+      const ev = { type, date: dateVal || '', value: valueVal || '' };
+      if (isTopup) ev.endDate = endDateVal || '';
+      events.push(ev);
     }
 
     function rebuildEvents() {
@@ -317,8 +417,12 @@
         const type = e.querySelector('.event-type').value;
         const date = e.querySelector('.event-date').value;
         const value = parseFloat(e.querySelector('.event-value').value);
+        const endEl = e.querySelector('.event-end');
+        const endDate = endEl ? endEl.value : '';
         if (date && !isNaN(value) && value > 0) {
-          events.push({ type, date, value });
+          const ev = { type, date, value };
+          if (type === 'topup' && endDate) ev.endDate = endDate;
+          events.push(ev);
         }
       });
     }
@@ -334,6 +438,21 @@
         return currencySymbol + rest.replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' + last3 + '.' + decPart;
       }
       return currencySymbol + last3 + '.' + decPart;
+    }
+
+    function formatMoney0(n) {
+      if (n == null || isNaN(n)) n = 0;
+      const rounded = Math.round(n);
+      const abs = Math.abs(rounded);
+      const intPart = String(abs);
+      const last3 = intPart.slice(-3);
+      const rest = intPart.slice(0, -3);
+      const grouped = (rest ? rest.replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' : '') + last3;
+      return (rounded < 0 ? '−' : '') + currencySymbol + grouped;
+    }
+
+    function ymd(date) {
+      return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
     }
 
     function calculateEMI(principal, annualRate, years) {
@@ -354,7 +473,17 @@
       return date.getDate() + ' ' + months[date.getMonth()] + ' ' + date.getFullYear();
     }
 
-    function buildSchedule(principal, annualRate, years, startDate, prepays, rates, fixedEmi) {
+    function formatMonths(months) {
+      const total = Math.max(0, Math.round(months));
+      const y = Math.floor(total / 12);
+      const m = total % 12;
+      const parts = [];
+      if (y) parts.push(y + (y === 1 ? ' year' : ' years'));
+      if (m) parts.push(m + (m === 1 ? ' month' : ' months'));
+      return parts.length ? parts.join(' ') : '0 months';
+    }
+
+    function buildSchedule(principal, annualRate, years, startDate, prepays, rates, topups, fixedEmi) {
       const calculatedEmi = calculateEMI(principal, annualRate, years);
       const emi = fixedEmi > calculatedEmi ? fixedEmi : calculatedEmi;
       const maxMonths = 600;
@@ -368,6 +497,14 @@
         const key = d.getFullYear() + '-' + d.getMonth();
         prepayMap[key] = (prepayMap[key] || 0) + p.amount;
       });
+
+      const sortedTopups = [...topups]
+        .map(t => ({
+          amount: t.amount,
+          d: new Date(t.date + 'T00:00:00'),
+          endD: t.endDate ? new Date(t.endDate + 'T00:00:00') : null
+        }))
+        .sort((a, b) => a.d - b.d);
 
       const sortedRates = [...rates].sort((a, b) => new Date(a.date) - new Date(b.date));
       let rateIdx = 0;
@@ -392,11 +529,22 @@
         if (principalPart < 0) principalPart = 0;
         balance -= principalPart;
 
-        const prepayAmt = prepayMap[key] || 0;
+        let prepayAmt = prepayMap[key] || 0;
+        if (prepayAmt > balance) prepayAmt = balance;
         if (prepayAmt > 0) balance -= prepayAmt;
-        if (balance < 0) balance = 0;
 
-        rows.push({ month: i, dueDate, rate: currentRate, emi, principal: principalPart, interest, prepay: prepayAmt, balance });
+        let topupAmt = 0;
+        sortedTopups.forEach(t => {
+          if (t.d <= dueDate && (!t.endD || dueDate <= t.endD)) topupAmt += t.amount;
+        });
+        if (topupAmt > balance) topupAmt = balance;
+        if (topupAmt > 0) balance -= topupAmt;
+
+        if (balance < 0) balance = 0;
+        if (balance < 0.01) balance = 0;
+
+        const thisEmi = principalPart + interest;
+        rows.push({ month: i, dueDate, rate: currentRate, emi: thisEmi, principal: principalPart, interest, prepay: prepayAmt, topup: topupAmt, balance });
         if (balance <= 0) break;
       }
       return rows;
@@ -408,13 +556,14 @@
       return today.getDate() >= startDay ? diffMonths + 1 : diffMonths;
     }
 
-    function computeEventImpacts(principal, annualRate, years, startDate, prepays, rates, fixedEmi) {
+    function computeEventImpacts(principal, annualRate, years, startDate, prepays, rates, topups, fixedEmi) {
       const timeline = [];
       prepays.forEach((p, i) => timeline.push({ type: 'prepay', idx: i, date: new Date(p.date + 'T00:00:00') }));
+      topups.forEach((t, i) => timeline.push({ type: 'topup', idx: i, date: new Date(t.date + 'T00:00:00') }));
       rates.forEach((r, i) => timeline.push({ type: 'rate', idx: i, date: new Date(r.date + 'T00:00:00') }));
       timeline.sort((a, b) => a.date - b.date);
 
-      const baseSchedule = buildSchedule(principal, annualRate, years, startDate, [], [], fixedEmi);
+      const baseSchedule = buildSchedule(principal, annualRate, years, startDate, [], [], [], fixedEmi);
       function schedStats(s) {
         return {
           interest: s.reduce((sum, r) => sum + r.interest, 0),
@@ -423,17 +572,18 @@
         };
       }
 
-      const cumPrepays = [], cumRates = [];
-      const stepResults = [{ prepays: [], rates: [], stats: schedStats(baseSchedule) }];
+      const cumPrepays = [], cumRates = [], cumTopups = [];
+      const stepResults = [{ prepays: [], rates: [], topups: [], stats: schedStats(baseSchedule) }];
 
       for (const event of timeline) {
         if (event.type === 'prepay') cumPrepays.push(prepays[event.idx]);
+        else if (event.type === 'topup') cumTopups.push(topups[event.idx]);
         else cumRates.push(rates[event.idx]);
-        const sched = buildSchedule(principal, annualRate, years, startDate, [...cumPrepays], [...cumRates], fixedEmi);
+        const sched = buildSchedule(principal, annualRate, years, startDate, [...cumPrepays], [...cumRates], [...cumTopups], fixedEmi);
         stepResults.push({ stats: schedStats(sched) });
       }
 
-      const impacts = { prepay: [], rate: [] };
+      const impacts = { prepay: [], topup: [], rate: [] };
       for (let step = 1; step < stepResults.length; step++) {
         const event = timeline[step - 1];
         const prev = stepResults[step - 1].stats;
@@ -456,11 +606,14 @@
       }
 
       const rows = [];
-      let pi = 0, ri = 0;
+      let pi = 0, ri = 0, ti = 0;
       validEvents.forEach(ev => {
         if (ev.type === 'prepay' && impacts.prepay[pi]) {
           rows.push({ ...ev, impact: impacts.prepay[pi] });
           pi++;
+        } else if (ev.type === 'topup' && impacts.topup[ti]) {
+          rows.push({ ...ev, impact: impacts.topup[ti] });
+          ti++;
         } else if (ev.type === 'rate' && impacts.rate[ri]) {
           rows.push({ ...ev, impact: impacts.rate[ri] });
           ri++;
@@ -471,7 +624,19 @@
 
       tbody.innerHTML = rows.map(r => {
         const isPrepay = r.type === 'prepay';
-        const detail = isPrepay ? formatMoney(r.value) : r.value + '%';
+        const isTopup = r.type === 'topup';
+        let detail, label;
+        if (isTopup) {
+          const endTxt = r.endDate ? ' · to ' + formatDate(new Date(r.endDate + 'T00:00:00')) : ' · till loan end';
+          detail = formatMoney(r.value) + ' / month' + endTxt;
+          label = 'Monthly Top-up';
+        } else if (isPrepay) {
+          detail = formatMoney(r.value);
+          label = 'Prepayment';
+        } else {
+          detail = r.value + '%';
+          label = 'Rate Change';
+        }
         const m = r.impact.marginal;
         const c = r.impact.cumulative;
 
@@ -499,7 +664,7 @@
           cumulative.push('<span class="' + cls + '">' + sym + ' ' + Math.abs(c.emiReduced) + ' EMI</span>');
         }
         return '<tr>' +
-          '<td style="font-weight:600">' + (isPrepay ? 'Prepayment' : 'Rate Change') + '</td>' +
+          '<td style="font-weight:600">' + label + '</td>' +
           '<td>' + formatDate(new Date(r.date + 'T00:00:00')) + '</td>' +
           '<td>' + detail + '</td>' +
           '<td>' + (perEvent.join(' · ') || '—') + '</td>' +
@@ -561,37 +726,62 @@
       }
 
       const emi = fixedEmi > calculatedEmi ? fixedEmi : calculatedEmi;
-      const totalPaid = emi * years * 12;
-      const totalInterest = totalPaid - principal;
+
+      const validEvents = events.filter(e => e.date && e.value > 0);
+      const validPrepayments = validEvents.filter(e => e.type === 'prepay').map(e => ({ date: e.date, amount: e.value }));
+      const validTopups = validEvents.filter(e => e.type === 'topup').map(e => ({ date: e.date, endDate: e.endDate, amount: e.value }));
+      const validRates = validEvents.filter(e => e.type === 'rate').map(e => ({ date: e.date, rate: e.value }));
+
+      const data = buildSchedule(principal, annualRate, years, startDate, validPrepayments, validRates, validTopups, fixedEmi);
+
+      const totalInterest = data.reduce((sum, r) => sum + r.interest, 0);
+      const totalEmi = data.reduce((sum, r) => sum + r.emi, 0);
+      const totalExtras = data.reduce((sum, r) => sum + r.prepay + r.topup, 0);
+      const totalPayment = totalEmi + totalExtras;
 
       monthlyEl.textContent = formatMoney(emi);
-      totalEl.textContent = formatMoney(totalPaid);
+      totalEl.textContent = formatMoney(totalPayment);
       interestEl.textContent = formatMoney(totalInterest);
+
       resultsDiv.classList.add('show');
 
       saveToStorage();
 
-      const validEvents = events.filter(e => e.date && e.value > 0);
-      const validPrepayments = validEvents.filter(e => e.type === 'prepay').map(e => ({ date: e.date, amount: e.value }));
-      const validRates = validEvents.filter(e => e.type === 'rate').map(e => ({ date: e.date, rate: e.value }));
-      const data = buildSchedule(principal, annualRate, years, startDate, validPrepayments, validRates, fixedEmi);
-      renderSchedule(data, paidMonths, validPrepayments.length > 0, validRates.length > 0, principal);
+      renderSchedule(data, paidMonths, validPrepayments.length > 0, validRates.length > 0, validTopups.length > 0, principal);
       scheduleSection.classList.add('show');
 
-      const baseSchedule = buildSchedule(principal, annualRate, years, startDate, [], [], fixedEmi);
+      const baseSchedule = buildSchedule(principal, annualRate, years, startDate, [], [], [], fixedEmi);
       const originalEnd = baseSchedule.length > 0 ? baseSchedule[baseSchedule.length - 1].dueDate : startDate;
       document.getElementById('originalEndDate').textContent = formatDate(originalEnd);
 
-      const hasAnyEvents = validPrepayments.length > 0 || validRates.length > 0;
+      const hasAnyEvents = validPrepayments.length > 0 || validRates.length > 0 || validTopups.length > 0;
+
+      const baseInterest = baseSchedule.reduce((s, r) => s + r.interest, 0);
+      const emisSaved = Math.max(0, baseSchedule.length - data.length);
+      const amountSaved = Math.max(0, baseInterest - totalInterest);
+      const savingsCard = document.getElementById('savingsCard');
+      if (hasAnyEvents && (emisSaved > 0 || amountSaved > 1)) {
+        document.getElementById('savedEmis').textContent = emisSaved;
+        document.getElementById('savedAmount').textContent = formatMoney0(amountSaved);
+        document.getElementById('savedDuration').textContent = formatMonths(emisSaved);
+        savingsCard.style.display = '';
+      } else {
+        savingsCard.style.display = 'none';
+      }
+
       if (hasAnyEvents) {
-        const impacts = computeEventImpacts(principal, annualRate, years, startDate, validPrepayments, validRates, fixedEmi);
+        const impacts = computeEventImpacts(principal, annualRate, years, startDate, validPrepayments, validRates, validTopups, fixedEmi);
         renderEventsSummary(validEvents, impacts);
       } else {
         document.getElementById('eventsSummary').style.display = 'none';
       }
+
+      renderPlanCompare(baseSchedule, baseInterest, data, totalInterest, totalPayment, hasAnyEvents);
+      renderInsights(data, paidMonths, principal, totalInterest);
+      renderBoost(data, paidMonths, principal, annualRate, years, startDate, validPrepayments, validRates, validTopups, fixedEmi, totalInterest);
     }
 
-    function renderSchedule(rows, paidMonths, hasPrepay, hasRateChanges, principal) {
+    function renderSchedule(rows, paidMonths, hasPrepay, hasRateChanges, hasTopup, principal) {
       let emiPaid = 0, interestPaid = 0;
       let currentBalance = 0;
       let prevRate = rows.length > 0 ? rows[0].rate : null;
@@ -600,6 +790,7 @@
         const isPaid = idx < paidMonths;
         const isCurrent = idx === paidMonths;
         const hasPrepayThis = r.prepay > 0;
+        const hasTopupThis = r.topup > 0;
         const rateChanged = r.rate !== prevRate;
         if (rateChanged) prevRate = r.rate;
         if (isPaid) {
@@ -609,6 +800,7 @@
         if (idx === paidMonths - 1) currentBalance = r.balance;
         let cls = isPaid ? 'paid' : isCurrent ? 'active' : '';
         if (hasPrepayThis) cls = (cls ? cls + ' ' : '') + 'prepay';
+        if (hasTopupThis) cls = (cls ? cls + ' ' : '') + 'topup';
         if (rateChanged && idx > 0) cls = (cls ? cls + ' ' : '') + 'rate-change';
         return `
         <tr class="${cls}">
@@ -619,6 +811,7 @@
           <td>${formatMoney(r.principal)}</td>
           <td>${formatMoney(r.interest)}</td>
           <td>${hasPrepayThis ? formatMoney(r.prepay) : '-'}</td>
+          <td>${hasTopupThis ? formatMoney(r.topup) : '-'}</td>
           <td>${formatMoney(r.balance)}</td>
         </tr>`;
       }).join('');
@@ -627,21 +820,145 @@
       else if (paidMonths > rows.length) currentBalance = 0;
 
       const totalPrepayInPaid = rows.slice(0, paidMonths).reduce((s, r) => s + r.prepay, 0);
-      const principalPaid = principal - currentBalance - totalPrepayInPaid;
-      const totalPrincipalPaid = principalPaid + totalPrepayInPaid;
+      const totalTopupInPaid = rows.slice(0, paidMonths).reduce((s, r) => s + r.topup, 0);
+      const principalPaid = principal - currentBalance - totalPrepayInPaid - totalTopupInPaid;
+      const totalPrincipalPaid = principalPaid + totalPrepayInPaid + totalTopupInPaid;
 
-      const extras = (hasPrepay ? ' with prepayments' : '') + (hasRateChanges ? ' with rate changes' : '');
+      const extras = (hasPrepay ? ' with prepayments' : '') + (hasTopup ? ' with monthly top-ups' : '') + (hasRateChanges ? ' with rate changes' : '');
       scheduleCount.textContent = rows.length + ' months' + extras;
       document.getElementById('sumEmisPaid').textContent = paidMonths;
       document.getElementById('sumTotalEmi').textContent = formatMoney(emiPaid);
       document.getElementById('sumPrincipalPaid').textContent = formatMoney(principalPaid);
       document.getElementById('sumInterestPaid').textContent = formatMoney(interestPaid);
       document.getElementById('sumPrepayments').textContent = formatMoney(totalPrepayInPaid);
+      document.getElementById('sumTopups').textContent = formatMoney(totalTopupInPaid);
       document.getElementById('sumTotalPrincipalPaid').textContent = formatMoney(totalPrincipalPaid);
+      const repaidPct = principal > 0 ? Math.min(100, (totalPrincipalPaid / principal) * 100) : 0;
+      document.getElementById('progressFill').style.width = repaidPct.toFixed(1) + '%';
+      document.getElementById('progressPct').textContent = Math.round(repaidPct) + '% repaid';
+      document.getElementById('progressAmt').textContent = formatMoney0(totalPrincipalPaid) + ' of ' + formatMoney0(principal);
       sumLeft.textContent = formatMoney(currentBalance);
-      sumEmisLeft.textContent = rows.length - paidMonths;
+      const emisLeft = Math.max(0, rows.length - paidMonths);
+      const interestLeft = rows.slice(paidMonths).reduce((s, r) => s + r.interest, 0);
+      sumEmisLeft.textContent = emisLeft > 0 ? emisLeft + ' (' + formatMonths(emisLeft) + ')' : '0';
+      document.getElementById('sumInterestLeft').textContent = formatMoney(interestLeft);
       const lastEmiDate = rows.length > 0 ? rows[rows.length - 1].dueDate : null;
       document.getElementById('sumLastEmiDate').textContent = lastEmiDate ? formatDate(lastEmiDate) : '—';
+    }
+
+    function monthsBetween(a, b) {
+      return (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth());
+    }
+
+    function deltaMoney(diff, fmt) {
+      if (Math.abs(diff) < 0.005) return '<span class="cmp-none">—</span>';
+      const cls = diff < 0 ? 'saved' : 'cost';
+      const arrow = diff < 0 ? '↓' : '↑';
+      return '<span class="' + cls + '">' + arrow + ' ' + (fmt || formatMoney0)(Math.abs(diff)) + '</span>';
+    }
+
+    function deltaMonths(diff) {
+      if (diff === 0) return '<span class="cmp-none">—</span>';
+      const cls = diff < 0 ? 'saved' : 'cost';
+      const arrow = diff < 0 ? '↓' : '↑';
+      return '<span class="' + cls + '">' + arrow + ' ' + Math.abs(diff) + (Math.abs(diff) === 1 ? ' EMI' : ' EMIs') + '</span>';
+    }
+
+    function deltaDuration(diff) {
+      if (diff === 0) return '<span class="cmp-none">—</span>';
+      const cls = diff < 0 ? 'saved' : 'cost';
+      const arrow = diff < 0 ? '↓' : '↑';
+      return '<span class="' + cls + '">' + arrow + ' ' + formatMonths(Math.abs(diff)) + '</span>';
+    }
+
+    function renderPlanCompare(baseRows, baseInterest, rows, totalInterest, totalPayment, show) {
+      const container = document.getElementById('planCompare');
+      const tbody = document.getElementById('planCompareBody');
+      if (!show || baseRows.length === 0 || rows.length === 0) {
+        container.style.display = 'none';
+        return;
+      }
+
+      const baseEmi = baseRows[0].emi;
+      const planEmi = rows[0].emi;
+      const baseMonths = baseRows.length;
+      const planMonths = rows.length;
+      const baseLast = baseRows[baseRows.length - 1].dueDate;
+      const planLast = rows[rows.length - 1].dueDate;
+      const basePaid = baseRows.reduce((s, r) => s + r.emi + r.prepay + r.topup, 0);
+      const planPaid = totalPayment;
+      const baseRatio = baseInterest / Math.max(1, baseRows.reduce((s, r) => s + r.principal, 0));
+      const planRatio = totalInterest / Math.max(1, rows.reduce((s, r) => s + r.principal, 0));
+
+      const emiDiff = planEmi - baseEmi;
+      const costRows = [
+        { label: 'Monthly EMI', base: formatMoney(baseEmi), plan: formatMoney(planEmi), change: deltaMoney(emiDiff) },
+        { label: 'Number of EMIs', base: baseMonths + ' (' + formatMonths(baseMonths) + ')', plan: planMonths + ' (' + formatMonths(planMonths) + ')', change: deltaMonths(planMonths - baseMonths) },
+        { label: 'Final EMI date', base: formatDate(baseLast), plan: formatDate(planLast), change: deltaDuration(monthsBetween(planLast, baseLast) * -1) },
+        { label: 'Total interest', base: formatMoney0(baseInterest), plan: formatMoney0(totalInterest), change: deltaMoney(totalInterest - baseInterest) },
+        { label: 'Total payment', base: formatMoney0(basePaid), plan: formatMoney0(planPaid), change: deltaMoney(planPaid - basePaid) },
+        { label: 'Interest per ' + currencySymbol + '1 borrowed', base: formatMoney(baseRatio), plan: formatMoney(planRatio), change: deltaMoney(planRatio - baseRatio, formatMoney) },
+      ];
+
+      tbody.innerHTML = costRows.map(r =>
+        '<tr><td>' + r.label + '</td><td>' + r.base + '</td><td>' + r.plan + '</td><td>' + r.change + '</td></tr>'
+      ).join('');
+      container.style.display = '';
+    }
+
+    function renderInsights(rows, paidMonths, principal, totalInterest) {
+      if (!rows.length) return;
+      const ratio = principal > 0 ? totalInterest / principal : 0;
+      document.getElementById('factRatioLabel').textContent = 'Interest per ' + currencySymbol + '1 borrowed';
+      document.getElementById('factRatio').textContent = formatMoney(ratio);
+      document.getElementById('factRatioSub').textContent = 'Total interest = ' + Math.round(ratio * 100) + '% of the amount borrowed';
+
+      const idx = Math.min(Math.max(0, paidMonths), rows.length - 1);
+      const next = rows[idx];
+
+      const principalShare = next.emi > 0 ? (next.principal / next.emi) * 100 : 0;
+      document.getElementById('factNextEmi').textContent = Math.round(principalShare) + '% principal';
+      document.getElementById('factNextEmiSub').textContent =
+        formatMoney0(next.principal) + ' principal + ' + formatMoney0(next.interest) + ' interest';
+
+      document.getElementById('factOutflow').textContent = formatMoney0(next.emi + next.topup) + ' /month';
+      document.getElementById('factOutflowSub').textContent = next.topup > 0
+        ? 'EMI ' + formatMoney0(next.emi) + ' + top-up ' + formatMoney0(next.topup)
+        : 'EMI only · no top-up running';
+
+      const days = Math.max(1, rows.length * 30.4375);
+      document.getElementById('factDaily').textContent = formatMoney0(totalInterest / days) + ' /day';
+      document.getElementById('factDailySub').textContent = 'Interest averaged over ' + formatMonths(rows.length);
+    }
+
+    function renderBoost(rows, paidMonths, principal, annualRate, years, startDate, prepays, rates, topups, fixedEmi, totalInterest) {
+      const card = document.getElementById('factBoostCard');
+      const remaining = rows.length - paidMonths;
+      if (remaining <= 0) {
+        card.style.display = 'none';
+        return;
+      }
+      card.style.display = '';
+
+      const extra = 1000;
+      const nextDate = rows[Math.min(paidMonths, rows.length - 1)].dueDate;
+      const boosted = buildSchedule(
+        principal, annualRate, years, startDate,
+        prepays, rates,
+        [...topups, { date: ymd(nextDate), amount: extra }],
+        fixedEmi
+      );
+      const boostedInterest = boosted.reduce((s, r) => s + r.interest, 0);
+      const interestSaved = Math.max(0, totalInterest - boostedInterest);
+      const earlier = Math.max(0, rows.length - boosted.length);
+
+      document.getElementById('factBoostLabel').textContent = 'What if you added ' + formatMoney0(extra) + '/month';
+      document.getElementById('factBoost').textContent = interestSaved > 0 ? formatMoney0(interestSaved) + ' saved' : 'No change';
+      document.getElementById('factBoostSub').textContent = earlier > 0
+        ? 'Loan ends ' + earlier + (earlier === 1 ? ' EMI' : ' EMIs') + ' sooner (' + formatMonths(earlier) + ')'
+        : 'Interest saved over the remaining term';
+
+      card.style.display = '';
     }
 
     calculateBtn.addEventListener('click', runCalculation);
@@ -665,7 +982,7 @@
         if (data.events && data.events.length) {
           eventList.innerHTML = '';
           events = [];
-          data.events.forEach(e => createEventEntry(e.type || 'prepay', e.date, e.value));
+          data.events.forEach(e => createEventEntry(e.type || 'prepay', e.date, e.value, e.endDate));
         } else if (data.prepayments && data.prepayments.length) {
           eventList.innerHTML = '';
           events = [];
@@ -682,6 +999,12 @@
 
     if (!loadFromStorage()) {
       startDateInput.value = '2024-04-05';
+    }
+
+    // Restore the last result on refresh: recalculate straight from the saved
+    // (or default) values so the schedule and summaries are always on screen.
+    if (amountInput.value && rateInput.value && yearsInput.value && startDateInput.value) {
+      runCalculation();
     }
 
     document.getElementById('downloadPdf').addEventListener('click', () => {
@@ -701,10 +1024,15 @@
       const validEvts = events.filter(e => e.date && e.value > 0);
       if (validEvts.length) {
         const prepayEvts = validEvts.filter(e => e.type === 'prepay');
+        const topupEvts = validEvts.filter(e => e.type === 'topup');
         const rateEvts = validEvts.filter(e => e.type === 'rate');
         if (prepayEvts.length) {
           eventsHtml += '<div style="margin-top:6px"><strong>Prepayments:</strong> ' +
             prepayEvts.map(e => formatDate(new Date(e.date + 'T00:00:00')) + ' - ' + formatMoney(e.value)).join(' | ') + '</div>';
+        }
+        if (topupEvts.length) {
+          eventsHtml += '<div style="margin-top:6px"><strong>Monthly Top-ups:</strong> ' +
+            topupEvts.map(e => formatMoney(e.value) + '/month from ' + formatDate(new Date(e.date + 'T00:00:00')) + (e.endDate ? ' to ' + formatDate(new Date(e.endDate + 'T00:00:00')) : ' till loan end')).join(' | ') + '</div>';
         }
         if (rateEvts.length) {
           eventsHtml += '<div style="margin-top:6px"><strong>Rate Changes:</strong> ' +

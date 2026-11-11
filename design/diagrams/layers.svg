@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="360" viewBox="0 0 860 360" role="img">
+<title>VittiMoney — Layered Frontend Architecture</title>
+<rect width="860" height="360" rx="14" fill="#FFFFFF" stroke="#E8E8E6"/>
+<style>.t{font-family:Inter,sans-serif} .m{font-family:JetBrains Mono,monospace}</style>
+<text x="24" y="28" class="m" font-size="11" font-weight="600" letter-spacing="0.08em" fill="#9C7A3C">LAYERED FRONTEND — CSS ALWAYS FIRST, THEN JS</text>
+
+<!-- Layer 1: Tokens -->
+<g>
+  <rect x="24" y="40" width="170" height="72" rx="10" fill="#0A0B0D"/>
+  <text x="109" y="62" text-anchor="middle" class="m" font-size="10" font-weight="600" letter-spacing="0.06em" fill="#C9A15A">LAYER 01</text>
+  <text x="109" y="80" text-anchor="middle" class="t" font-size="12" font-weight="700" fill="#FFFFFF">Design Tokens</text>
+  <text x="109" y="96" text-anchor="middle" class="m" font-size="10" fill="#9AA0A8">base.css :root</text>
+</g>
+<g>
+  <rect x="210" y="40" width="630" height="72" rx="10" fill="#FFF8EB" stroke="#E8C88A"/>
+  <text x="228" y="62" class="t" font-size="11" font-weight="600" fill="#7A5A1A">--bg --panel --text --accent --border --radius --shadow --ease</text>
+  <text x="228" y="80" class="m" font-size="10" fill="#8B7350">Inter (display/body) + JetBrains Mono (figures) · dark #0A0B0D → light #F6F6F4</text>
+  <text x="228" y="98" class="m" font-size="10" fill="#8B7350">Primitives: .container .nav .brand .btn .theme-toggle .nav-currency  footer  ·  .page-head .form-card .chart-box</text>
+</g>
+
+<!-- arrow -->
+<g stroke="#C9A15A" stroke-width="1.2" fill="none"><line x1="430" y1="112" x2="430" y2="128"/><polygon points="430,132 425,122 435,122" fill="#C9A15A"/></g>
+
+<!-- Layer 2: Page CSS -->
+<g>
+  <rect x="24" y="134" width="170" height="72" rx="10" fill="#131519"/>
+  <text x="109" y="156" text-anchor="middle" class="m" font-size="10" font-weight="600" letter-spacing="0.06em" fill="#C9A15A">LAYER 02</text>
+  <text x="109" y="174" text-anchor="middle" class="t" font-size="12" font-weight="700" fill="#FFFFFF">Page CSS</text>
+  <text x="109" y="190" text-anchor="middle" class="m" font-size="10" fill="#9AA0A8">after base.css</text>
+</g>
+<g>
+  <rect x="210" y="134" width="150" height="72" rx="10" fill="#FFFFFF" stroke="#D9D9D6"/>
+  <text x="285" y="158" text-anchor="middle" class="t" font-size="11" font-weight="700" fill="#14161A">home.css</text>
+  <text x="285" y="174" text-anchor="middle" class="m" font-size="9.5" fill="#66696F">hero · dash</text>
+  <text x="285" y="188" text-anchor="middle" class="m" font-size="9.5" fill="#66696F">KPIs · .grid</text>
+
+  <rect x="372" y="134" width="150" height="72" rx="10" fill="#FFFFFF" stroke="#D9D9D6"/>
+  <text x="447" y="158" text-anchor="middle" class="t" font-size="11" font-weight="700" fill="#14161A">tools.css</text>
+  <text x="447" y="174" text-anchor="middle" class="m" font-size="9.5" fill="#66696F">.grid 3→2→1</text>
+  <text x="447" y="188" text-anchor="middle" class="m" font-size="9.5" fill="#66696F">.card live blink</text>
+
+  <rect x="534" y="134" width="150" height="72" rx="10" fill="#FFFFFF" stroke="#C9A15A" stroke-width="1.4"/>
+  <text x="609" y="158" text-anchor="middle" class="t" font-size="11" font-weight="700" fill="#14161A">calculator.css</text>
+  <text x="609" y="174" text-anchor="middle" class="m" font-size="9.5" fill="#66696F">forms · results</text>
+  <text x="609" y="188" text-anchor="middle" class="m" font-size="9.5" fill="#66696F">schedule · chart</text>
+
+  <rect x="696" y="134" width="144" height="72" rx="10" fill="#FFFFFF" stroke="#D9D9D6"/>
+  <text x="768" y="158" text-anchor="middle" class="t" font-size="11" font-weight="700" fill="#14161A">about · legal</text>
+  <text x="768" y="174" text-anchor="middle" class="m" font-size="9.5" fill="#66696F">about.css</text>
+  <text x="768" y="188" text-anchor="middle" class="m" font-size="9.5" fill="#66696F">legal.css</text>
+</g>
+
+<g stroke="#C9A15A" stroke-width="1.2" fill="none"><line x1="430" y1="206" x2="430" y2="222"/><polygon points="430,226 425,216 435,216" fill="#C9A15A"/></g>
+
+<!-- Layer 3: JS -->
+<g>
+  <rect x="24" y="228" width="170" height="72" rx="10" fill="#131519"/>
+  <text x="109" y="250" text-anchor="middle" class="m" font-size="10" font-weight="600" letter-spacing="0.06em" fill="#C9A15A">LAYER 03</text>
+  <text x="109" y="268" text-anchor="middle" class="t" font-size="12" font-weight="700" fill="#FFFFFF">JavaScript</text>
+  <text x="109" y="284" text-anchor="middle" class="m" font-size="10" fill="#9AA0A8">vanilla · no build</text>
+</g>
+<g>
+  <rect x="210" y="228" width="200" height="72" rx="10" fill="#FFFFFF" stroke="#D9D9D6"/>
+  <text x="310" y="250" text-anchor="middle" class="t" font-size="11" font-weight="700" fill="#14161A">theme.js — every page</text>
+  <text x="310" y="266" text-anchor="middle" class="m" font-size="9.5" fill="#66696F">data-theme on &lt;html&gt;</text>
+  <text x="310" y="280" text-anchor="middle" class="m" font-size="9.5" fill="#66696F">vitti-theme → localStorage</text>
+
+  <rect x="422" y="228" width="200" height="72" rx="10" fill="#FFFFFF" stroke="#D9D9D6"/>
+  <text x="522" y="250" text-anchor="middle" class="t" font-size="11" font-weight="700" fill="#14161A">currency.js — global</text>
+  <text x="522" y="266" text-anchor="middle" class="m" font-size="9.5" fill="#66696F">VittiCurrency.onChange()</text>
+  <text x="522" y="280" text-anchor="middle" class="m" font-size="9.5" fill="#66696F">₹ $ £ € ¥ R$ · data-suffix</text>
+
+  <rect x="634" y="228" width="206" height="72" rx="10" fill="#EDF6F0" stroke="#B5D8C2"/>
+  <text x="737" y="250" text-anchor="middle" class="t" font-size="11" font-weight="700" fill="#1E4A2E">inline &lt;script&gt; — per tool</text>
+  <text x="737" y="266" text-anchor="middle" class="m" font-size="9.5" fill="#5A7A66">validate → calc → render</text>
+  <text x="737" y="280" text-anchor="middle" class="m" font-size="9.5" fill="#5A7A66">saveToStorage() · print</text>
+</g>
+
+<g stroke="#C9A15A" stroke-width="1.2" fill="none" stroke-dasharray="4 4"><line x1="430" y1="300" x2="430" y2="322"/><polygon points="430,326 425,316 435,316" fill="#C9A15A"/></g>
+<text x="444" y="318" class="m" font-size="9" fill="#9C7A3C">uses tokens → renders → .results .schedule-wrap .chart-box</text>
+
+<!-- bottom bar -->
+<g>
+  <rect x="24" y="332" width="816" height="16" rx="8" fill="#0A0B0D"/>
+  <text x="430" y="343" text-anchor="middle" class="m" font-size="9.5" fill="#9AA0A8">Relative links only · <tspan fill="#C9A15A">assets/…</tspan> never /assets/… · <tspan fill="#FFFFFF">file://</tspan> and <tspan fill="#FFFFFF">vittimoney.com</tspan> both work</text>
+</g>
+</svg>

@@ -19,6 +19,8 @@
   --accent:#C9A15A;
   --accent-soft:rgba(201,161,90,0.12);
   --live-dot:#4FB07A;
+  --topup:#5B9BD5;
+  --saved:#4FB07A;
 
   /* ---- shape / elevation ---- */
   --radius-sm:8px;
@@ -47,6 +49,8 @@ html[data-theme="light"]{
   --accent:#9C7A3C;
   --accent-soft:rgba(156,122,60,0.10);
   --live-dot:#2C9760;
+  --topup:#2F6FB0;
+  --saved:#2C9760;
   --shadow:0 1px 2px rgba(20,22,26,0.04), 0 12px 28px rgba(20,22,26,0.06);
 }
 
