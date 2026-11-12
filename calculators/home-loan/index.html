@@ -85,6 +85,13 @@
           <label for="fixedEmi">Fixed EMI <span class="opt-label">optional</span></label>
           <input type="number" id="fixedEmi" placeholder="Auto" min="0" step="0.01">
         </div>
+        <div class="form-group">
+          <label for="rateMode">On Rate Change</label>
+          <select id="rateMode" title="A fixed EMI always keeps the EMI and adjusts tenure">
+            <option value="emi">Keep EMI · adjust tenure</option>
+            <option value="tenure">Keep tenure · adjust EMI</option>
+          </select>
+        </div>
       </div>
 
       <div class="events-layout">
@@ -310,6 +317,7 @@
     const yearsInput = document.getElementById('years');
     const startDateInput = document.getElementById('startDate');
     const fixedEmiInput = document.getElementById('fixedEmi');
+    const rateModeInput = document.getElementById('rateMode');
     const calculateBtn = document.getElementById('calculate');
     const resultsDiv = document.getElementById('results');
     const errorDiv = document.getElementById('error');
@@ -319,9 +327,6 @@
     const scheduleSection = document.getElementById('scheduleSection');
     const scheduleBody = document.getElementById('scheduleBody');
     const scheduleCount = document.getElementById('scheduleCount');
-    const sumEmi = document.getElementById('sumEmi');
-    const sumPrincipal = document.getElementById('sumPrincipal');
-    const sumInterest = document.getElementById('sumInterest');
     const sumLeft = document.getElementById('sumLeft');
     const sumEmisLeft = document.getElementById('sumEmisLeft');
     const saveBtn = document.getElementById('saveBtn');
@@ -455,11 +460,16 @@
       return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
     }
 
-    function calculateEMI(principal, annualRate, years) {
+    function emiForMonths(principal, annualRate, months) {
       const monthlyRate = annualRate / 100 / 12;
-      const n = years * 12;
+      const n = months;
+      if (n <= 0) return 0;
       if (monthlyRate === 0) return principal / n;
       return principal * monthlyRate * Math.pow(1 + monthlyRate, n) / (Math.pow(1 + monthlyRate, n) - 1);
+    }
+
+    function calculateEMI(principal, annualRate, years) {
+      return emiForMonths(principal, annualRate, years * 12);
     }
 
     function addMonths(date, n) {
@@ -483,9 +493,13 @@
       return parts.length ? parts.join(' ') : '0 months';
     }
 
-    function buildSchedule(principal, annualRate, years, startDate, prepays, rates, topups, fixedEmi) {
+    function buildSchedule(principal, annualRate, years, startDate, prepays, rates, topups, fixedEmi, rateMode) {
       const calculatedEmi = calculateEMI(principal, annualRate, years);
-      const emi = fixedEmi > calculatedEmi ? fixedEmi : calculatedEmi;
+      const fixedEmiSet = fixedEmi > 0;
+      let emi = fixedEmiSet && fixedEmi > calculatedEmi ? fixedEmi : calculatedEmi;
+      // A fixed EMI is an explicit "pay this every month" instruction, so it always
+      // wins: rate changes then only move the payoff date, never the EMI.
+      const keepTenure = rateMode === 'tenure' && !fixedEmiSet;
       const maxMonths = 600;
       const rows = [];
       let balance = principal;
@@ -509,17 +523,32 @@
       const sortedRates = [...rates].sort((a, b) => new Date(a.date) - new Date(b.date));
       let rateIdx = 0;
 
+      // "Keep tenure" reference: the schedule this loan would have had with no rate
+      // changes at all. Its length is the payoff date a rate change must preserve.
+      const tenureRef = keepTenure && sortedRates.length
+        ? buildSchedule(principal, annualRate, years, startDate, prepays, [], topups, fixedEmi, 'emi')
+        : null;
+
       for (let i = 1; i <= maxMonths; i++) {
         if (balance <= 0) break;
         const dueDate = addMonths(startDate, i - 1);
         const key = dueDate.getFullYear() + '-' + dueDate.getMonth();
 
+        let rateChanged = false;
         while (rateIdx < sortedRates.length) {
           const rDate = new Date(sortedRates[rateIdx].date + 'T00:00:00');
           if (rDate <= dueDate) {
             currentRate = sortedRates[rateIdx].rate;
             rateIdx++;
+            rateChanged = true;
           } else break;
+        }
+
+        // Re-amortise the opening balance over the EMIs this loan still had left, so
+        // the payoff date stays put and the EMI absorbs the rate change instead.
+        if (rateChanged && keepTenure && tenureRef) {
+          const monthsLeft = tenureRef.length - (i - 1);
+          if (monthsLeft > 0) emi = emiForMonths(balance, currentRate, monthsLeft);
         }
 
         const monthlyRate = currentRate / 100 / 12;
@@ -556,14 +585,14 @@
       return today.getDate() >= startDay ? diffMonths + 1 : diffMonths;
     }
 
-    function computeEventImpacts(principal, annualRate, years, startDate, prepays, rates, topups, fixedEmi) {
+    function computeEventImpacts(principal, annualRate, years, startDate, prepays, rates, topups, fixedEmi, rateMode) {
       const timeline = [];
       prepays.forEach((p, i) => timeline.push({ type: 'prepay', idx: i, date: new Date(p.date + 'T00:00:00') }));
       topups.forEach((t, i) => timeline.push({ type: 'topup', idx: i, date: new Date(t.date + 'T00:00:00') }));
       rates.forEach((r, i) => timeline.push({ type: 'rate', idx: i, date: new Date(r.date + 'T00:00:00') }));
       timeline.sort((a, b) => a.date - b.date);
 
-      const baseSchedule = buildSchedule(principal, annualRate, years, startDate, [], [], [], fixedEmi);
+      const baseSchedule = buildSchedule(principal, annualRate, years, startDate, [], [], [], fixedEmi, rateMode);
       function schedStats(s) {
         return {
           interest: s.reduce((sum, r) => sum + r.interest, 0),
@@ -579,7 +608,7 @@
         if (event.type === 'prepay') cumPrepays.push(prepays[event.idx]);
         else if (event.type === 'topup') cumTopups.push(topups[event.idx]);
         else cumRates.push(rates[event.idx]);
-        const sched = buildSchedule(principal, annualRate, years, startDate, [...cumPrepays], [...cumRates], [...cumTopups], fixedEmi);
+        const sched = buildSchedule(principal, annualRate, years, startDate, [...cumPrepays], [...cumRates], [...cumTopups], fixedEmi, rateMode);
         stepResults.push({ stats: schedStats(sched) });
       }
 
@@ -684,6 +713,7 @@
         years: yearsInput.value,
         startDate: startDateInput.value,
         fixedEmi: fixedEmiInput.value,
+        rateMode: rateModeInput.value,
         events: events.filter(e => e.date && e.value > 0)
       };
       localStorage.setItem('loanCalc', JSON.stringify(data));
@@ -726,20 +756,31 @@
       }
 
       const emi = fixedEmi > calculatedEmi ? fixedEmi : calculatedEmi;
+      const rateMode = rateModeInput.value === 'tenure' ? 'tenure' : 'emi';
 
       const validEvents = events.filter(e => e.date && e.value > 0);
       const validPrepayments = validEvents.filter(e => e.type === 'prepay').map(e => ({ date: e.date, amount: e.value }));
       const validTopups = validEvents.filter(e => e.type === 'topup').map(e => ({ date: e.date, endDate: e.endDate, amount: e.value }));
       const validRates = validEvents.filter(e => e.type === 'rate').map(e => ({ date: e.date, rate: e.value }));
 
-      const data = buildSchedule(principal, annualRate, years, startDate, validPrepayments, validRates, validTopups, fixedEmi);
+      const data = buildSchedule(principal, annualRate, years, startDate, validPrepayments, validRates, validTopups, fixedEmi, rateMode);
 
       const totalInterest = data.reduce((sum, r) => sum + r.interest, 0);
       const totalEmi = data.reduce((sum, r) => sum + r.emi, 0);
       const totalExtras = data.reduce((sum, r) => sum + r.prepay + r.topup, 0);
       const totalPayment = totalEmi + totalExtras;
 
-      monthlyEl.textContent = formatMoney(emi);
+      // With "keep tenure" a rate change moves the EMI, so show the one being paid now.
+      let emiNow = emi;
+      if (data.length) {
+        const idx = Math.min(paidMonths, data.length - 1);
+        emiNow = data[idx].emi;
+        // The final row is usually a part-payment; show the full EMI still in force.
+        if (idx === data.length - 1 && idx > 0 && data[idx].emi < data[idx - 1].emi - 0.01) {
+          emiNow = data[idx - 1].emi;
+        }
+      }
+      monthlyEl.textContent = formatMoney(emiNow);
       totalEl.textContent = formatMoney(totalPayment);
       interestEl.textContent = formatMoney(totalInterest);
 
@@ -750,7 +791,7 @@
       renderSchedule(data, paidMonths, validPrepayments.length > 0, validRates.length > 0, validTopups.length > 0, principal);
       scheduleSection.classList.add('show');
 
-      const baseSchedule = buildSchedule(principal, annualRate, years, startDate, [], [], [], fixedEmi);
+      const baseSchedule = buildSchedule(principal, annualRate, years, startDate, [], [], [], fixedEmi, rateMode);
       const originalEnd = baseSchedule.length > 0 ? baseSchedule[baseSchedule.length - 1].dueDate : startDate;
       document.getElementById('originalEndDate').textContent = formatDate(originalEnd);
 
@@ -770,20 +811,19 @@
       }
 
       if (hasAnyEvents) {
-        const impacts = computeEventImpacts(principal, annualRate, years, startDate, validPrepayments, validRates, validTopups, fixedEmi);
+        const impacts = computeEventImpacts(principal, annualRate, years, startDate, validPrepayments, validRates, validTopups, fixedEmi, rateMode);
         renderEventsSummary(validEvents, impacts);
       } else {
         document.getElementById('eventsSummary').style.display = 'none';
       }
 
-      renderPlanCompare(baseSchedule, baseInterest, data, totalInterest, totalPayment, hasAnyEvents);
+      renderPlanCompare(baseSchedule, baseInterest, data, totalInterest, totalPayment, principal, hasAnyEvents);
       renderInsights(data, paidMonths, principal, totalInterest);
-      renderBoost(data, paidMonths, principal, annualRate, years, startDate, validPrepayments, validRates, validTopups, fixedEmi, totalInterest);
+      renderBoost(data, paidMonths, principal, annualRate, years, startDate, validPrepayments, validRates, validTopups, fixedEmi, totalInterest, rateMode);
     }
 
     function renderSchedule(rows, paidMonths, hasPrepay, hasRateChanges, hasTopup, principal) {
       let emiPaid = 0, interestPaid = 0;
-      let currentBalance = 0;
       let prevRate = rows.length > 0 ? rows[0].rate : null;
 
       scheduleBody.innerHTML = rows.map((r, idx) => {
@@ -797,7 +837,6 @@
           emiPaid += r.emi;
           interestPaid += r.interest;
         }
-        if (idx === paidMonths - 1) currentBalance = r.balance;
         let cls = isPaid ? 'paid' : isCurrent ? 'active' : '';
         if (hasPrepayThis) cls = (cls ? cls + ' ' : '') + 'prepay';
         if (hasTopupThis) cls = (cls ? cls + ' ' : '') + 'topup';
@@ -816,8 +855,10 @@
         </tr>`;
       }).join('');
 
-      if (paidMonths === 0 && rows.length > 0) currentBalance = rows[0].balance;
-      else if (paidMonths > rows.length) currentBalance = 0;
+      // Nothing has been paid yet, so the whole principal is still outstanding.
+      const currentBalance = paidMonths <= 0
+        ? principal
+        : (paidMonths >= rows.length ? 0 : rows[paidMonths - 1].balance);
 
       const totalPrepayInPaid = rows.slice(0, paidMonths).reduce((s, r) => s + r.prepay, 0);
       const totalTopupInPaid = rows.slice(0, paidMonths).reduce((s, r) => s + r.topup, 0);
@@ -871,7 +912,7 @@
       return '<span class="' + cls + '">' + arrow + ' ' + formatMonths(Math.abs(diff)) + '</span>';
     }
 
-    function renderPlanCompare(baseRows, baseInterest, rows, totalInterest, totalPayment, show) {
+    function renderPlanCompare(baseRows, baseInterest, rows, totalInterest, totalPayment, principal, show) {
       const container = document.getElementById('planCompare');
       const tbody = document.getElementById('planCompareBody');
       if (!show || baseRows.length === 0 || rows.length === 0) {
@@ -881,18 +922,27 @@
 
       const baseEmi = baseRows[0].emi;
       const planEmi = rows[0].emi;
+      // With "keep tenure" a rate change moves the EMI, so show the range and compare
+      // the EMI in force at the end (last row may be a partial final payment).
+      const planEmiValues = [...new Set(rows.map(r => Math.round(r.emi * 100) / 100))];
+      const planEmiFinal = Math.max(...rows.slice(-2).map(r => r.emi));
+      const planEmiLabel = planEmiValues.length > 1
+        ? formatMoney(Math.min(...planEmiValues)) + ' → ' + formatMoney(Math.max(...planEmiValues))
+        : formatMoney(planEmi);
       const baseMonths = baseRows.length;
       const planMonths = rows.length;
       const baseLast = baseRows[baseRows.length - 1].dueDate;
       const planLast = rows[rows.length - 1].dueDate;
       const basePaid = baseRows.reduce((s, r) => s + r.emi + r.prepay + r.topup, 0);
       const planPaid = totalPayment;
-      const baseRatio = baseInterest / Math.max(1, baseRows.reduce((s, r) => s + r.principal, 0));
-      const planRatio = totalInterest / Math.max(1, rows.reduce((s, r) => s + r.principal, 0));
+      // Interest per rupee borrowed must divide by the amount borrowed, not by the
+      // principal components in the schedule (those exclude prepayments/top-ups).
+      const baseRatio = baseInterest / Math.max(1, principal);
+      const planRatio = totalInterest / Math.max(1, principal);
 
-      const emiDiff = planEmi - baseEmi;
+      const emiDiff = planEmiFinal - baseEmi;
       const costRows = [
-        { label: 'Monthly EMI', base: formatMoney(baseEmi), plan: formatMoney(planEmi), change: deltaMoney(emiDiff) },
+        { label: 'Monthly EMI', base: formatMoney(baseEmi), plan: planEmiLabel, change: deltaMoney(emiDiff) },
         { label: 'Number of EMIs', base: baseMonths + ' (' + formatMonths(baseMonths) + ')', plan: planMonths + ' (' + formatMonths(planMonths) + ')', change: deltaMonths(planMonths - baseMonths) },
         { label: 'Final EMI date', base: formatDate(baseLast), plan: formatDate(planLast), change: deltaDuration(monthsBetween(planLast, baseLast) * -1) },
         { label: 'Total interest', base: formatMoney0(baseInterest), plan: formatMoney0(totalInterest), change: deltaMoney(totalInterest - baseInterest) },
@@ -931,7 +981,7 @@
       document.getElementById('factDailySub').textContent = 'Interest averaged over ' + formatMonths(rows.length);
     }
 
-    function renderBoost(rows, paidMonths, principal, annualRate, years, startDate, prepays, rates, topups, fixedEmi, totalInterest) {
+    function renderBoost(rows, paidMonths, principal, annualRate, years, startDate, prepays, rates, topups, fixedEmi, totalInterest, rateMode) {
       const card = document.getElementById('factBoostCard');
       const remaining = rows.length - paidMonths;
       if (remaining <= 0) {
@@ -946,7 +996,8 @@
         principal, annualRate, years, startDate,
         prepays, rates,
         [...topups, { date: ymd(nextDate), amount: extra }],
-        fixedEmi
+        fixedEmi,
+        rateMode
       );
       const boostedInterest = boosted.reduce((s, r) => s + r.interest, 0);
       const interestSaved = Math.max(0, totalInterest - boostedInterest);
@@ -962,6 +1013,10 @@
     }
 
     calculateBtn.addEventListener('click', runCalculation);
+
+    rateModeInput.addEventListener('change', () => {
+      if (scheduleSection.classList.contains('show')) runCalculation();
+    });
 
     saveBtn.addEventListener('click', () => {
       rebuildEvents();
@@ -979,6 +1034,7 @@
         if (data.years) yearsInput.value = data.years;
         if (data.startDate) startDateInput.value = data.startDate;
         if (data.fixedEmi) fixedEmiInput.value = data.fixedEmi;
+        if (data.rateMode) rateModeInput.value = data.rateMode === 'tenure' ? 'tenure' : 'emi';
         if (data.events && data.events.length) {
           eventList.innerHTML = '';
           events = [];
@@ -1036,7 +1092,8 @@
         }
         if (rateEvts.length) {
           eventsHtml += '<div style="margin-top:6px"><strong>Rate Changes:</strong> ' +
-            rateEvts.map(e => formatDate(new Date(e.date + 'T00:00:00')) + ' - ' + e.value + '%').join(' | ') + '</div>';
+            rateEvts.map(e => formatDate(new Date(e.date + 'T00:00:00')) + ' - ' + e.value + '%').join(' | ') +
+            ' <em>(' + (rateModeInput.value === 'tenure' ? 'tenure kept, EMI recalculated' : 'EMI kept, tenure adjusted') + ')</em></div>';
         }
       }
       formSummary.innerHTML = `
