@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Login — VittiMoney</title>
+<meta name="description" content="Sign in to your VittiMoney account to view your personal finance dashboard.">
+<link rel="icon" type="image/svg+xml" href="../assets/icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/css/base.css">
+<link rel="stylesheet" href="../assets/css/app.css">
+</head>
+<body>
+
+<nav>
+  <div class="container nav-inner">
+    <a href="../index.html" class="brand"><span class="brand-mark">v</span>VittiMoney</a>
+    <div class="nav-links">
+      <a href="../tools/index.html" class="hide-sm">Tools</a>
+      <a href="../about/index.html" class="hide-sm">About</a>
+      <div class="nav-controls">
+        <select id="globalCurrency" class="nav-currency" aria-label="Currency">
+          <option value="&#8377;">&#8377; INR</option>
+          <option value="$">$ USD</option>
+          <option value="&#163;">&#163; GBP</option>
+          <option value="&#8364;">&#8364; EUR</option>
+          <option value="&#165;">&#165; JPY</option>
+          <option value="R$">R$ BRL</option>
+        </select>
+        <div class="theme-toggle" role="group" aria-label="Theme">
+          <button id="btn-dark" aria-label="Dark mode">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z"/></svg>
+          </button>
+          <button id="btn-light" aria-label="Light mode">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<main class="container">
+  <div class="auth-card" id="authCard">
+    <p class="auth-note">Loading…</p>
+  </div>
+</main>
+
+<footer>
+  <span>vittimoney.com</span>
+  <span>&copy; 2026 VittiMoney</span>
+</footer>
+
+<script src="../assets/js/theme.js"></script>
+<script src="../assets/js/currency.js"></script>
+<script src="../assets/js/store.js"></script>
+<script src="../assets/js/crypto.js"></script>
+<script src="../assets/js/auth.js"></script>
+<script src="../assets/js/data-provider.js"></script>
+<script src="../assets/js/app.js"></script>
+<script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('../sw.js').catch(() => {});
+  }
+</script>
+<script>
+(async function() {
+  const ready = await window.AppReady;
+  const card = document.getElementById('authCard');
+  const pendingRedirect = new URLSearchParams(window.location.search).get('redirect');
+
+  // Local storage is unavailable (private mode, blocked site data, or the
+  // database is locked by another tab). Nothing can be saved, so say so plainly
+  // instead of showing a form that silently fails.
+  if (ready === 'error') {
+    card.innerHTML = `
+      <div class="auth-brand">
+        <div class="brand-mark">v</div>
+        <h2>Storage unavailable</h2>
+        <p>VittiMoney keeps your data in this browser, and the browser is blocking it right now.</p>
+      </div>
+      <p class="auth-note">
+        Try turning off private browsing, allowing site data for this site, or closing other
+        VittiMoney tabs and reloading.
+      </p>
+    `;
+    return;
+  }
+
+  // Check for secure context (required for crypto)
+  if (!window.crypto || !window.crypto.subtle) {
+    card.innerHTML = `
+      <div class="auth-brand">
+        <div class="brand-mark">v</div>
+        <h2>Secure connection required</h2>
+        <p>Your browser blocks encryption on this page. Open VittiMoney over HTTPS
+        (vittimoney.com) or from a local web server, and everything will work.</p>
+      </div>
+      <p class="auth-note">
+        Open the site from its web address rather than a local file to use your account.
+      </p>
+    `;
+    return;
+  }
+
+  function showCreate() {
+    card.innerHTML = `
+      <div class="auth-brand">
+        <div class="brand-mark">v</div>
+        <h2>Create your profile</h2>
+        <p>Your data stays on your device, encrypted with your passphrase.</p>
+      </div>
+      <div class="form-card">
+        <div class="form-group">
+          <label for="newName">Profile name</label>
+          <input type="text" id="newName" placeholder="Your name" autocomplete="username" autofocus>
+        </div>
+        <div class="form-group">
+          <label for="newPass">Passphrase <span class="opt-label">(min 8 characters)</span></label>
+          <input type="password" id="newPass" placeholder="••••••••" autocomplete="new-password">
+        </div>
+        <div class="form-group">
+          <label for="newPass2">Confirm passphrase</label>
+          <input type="password" id="newPass2" placeholder="••••••••" autocomplete="new-password">
+        </div>
+        <div class="error" id="createError" role="alert" aria-live="polite"></div>
+        <button class="calc-btn auth-submit" id="createBtn">Create profile</button>
+        <p class="auth-switch">
+          Already have a profile? <a href="#" id="showUnlock">Sign in</a>
+        </p>
+      </div>
+      <p class="auth-note">
+        🔒 We cannot recover a lost passphrase. Export a recovery file after setup.
+      </p>
+    `;
+    document.getElementById('createBtn').addEventListener('click', async () => {
+      const name = document.getElementById('newName').value.trim();
+      const pass = document.getElementById('newPass').value;
+      const pass2 = document.getElementById('newPass2').value;
+      const err = document.getElementById('createError');
+      err.textContent = '';
+      if (!name) { err.textContent = 'Please enter a name.'; return; }
+      if (pass.length < 8) { err.textContent = 'Passphrase must be at least 8 characters.'; return; }
+      if (pass !== pass2) { err.textContent = 'Passphrases do not match.'; return; }
+      const btn = document.getElementById('createBtn');
+      btn.disabled = true;
+      btn.textContent = 'Creating...';
+      try {
+        await DataProvider.createProfile(name, pass);
+        const params = new URLSearchParams(window.location.search);
+        const redirect = params.get('redirect');
+        window.location.href = resolveRedirect(redirect);
+      } catch (e) {
+        err.textContent = e.message || 'Could not create profile.';
+        btn.disabled = false;
+        btn.textContent = 'Create profile';
+      }
+    });
+    document.getElementById('showUnlock').addEventListener('click', (e) => {
+      e.preventDefault();
+      showUnlock();
+    });
+    const np2 = document.getElementById('newPass2');
+    if (np2) np2.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') document.getElementById('createBtn').click();
+    });
+  }
+
+  async function showUnlock() {
+    const profiles = await DataProvider.listProfiles();
+    if (profiles.length === 0) { showCreate(); return; }
+    card.innerHTML = `
+      <div class="auth-brand">
+        <div class="brand-mark">v</div>
+        <h2>Welcome back</h2>
+        <p>${pendingRedirect ? 'Unlock to continue to your dashboard.' : 'Sign in to your VittiMoney account.'}</p>
+      </div>
+      <div class="form-card">
+        ${profiles.length > 1 ? `
+        <div class="form-group">
+          <label for="profileSelect">Profile</label>
+          <select id="profileSelect">
+            ${profiles.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join('')}
+          </select>
+        </div>` : `<input type="hidden" id="profileSelect" value="${escapeHtml(profiles[0].id)}">`}
+        <div class="form-group">
+          <label for="unlockPass">Passphrase</label>
+          <input type="password" id="unlockPass" placeholder="••••••••" autocomplete="current-password" autofocus>
+        </div>
+        <div class="error" id="unlockError" role="alert" aria-live="polite"></div>
+        <button class="calc-btn auth-submit" id="unlockBtn">Unlock</button>
+        <p class="auth-switch">
+          New here? <a href="#" id="showCreate">Create a profile</a>
+        </p>
+      </div>
+      <p class="auth-note">
+        🔒 Your data is encrypted on this device. We cannot recover a lost passphrase.
+      </p>
+    `;
+    document.getElementById('unlockBtn').addEventListener('click', async () => {
+      const profileId = document.getElementById('profileSelect').value;
+      const pass = document.getElementById('unlockPass').value;
+      const err = document.getElementById('unlockError');
+      const btn = document.getElementById('unlockBtn');
+      err.textContent = '';
+      const profile = profiles.find(p => p.id === profileId);
+      btn.disabled = true;
+      btn.textContent = 'Unlocking...';
+      try {
+        await DataProvider.unlock(profile, pass);
+        const params = new URLSearchParams(window.location.search);
+        const redirect = params.get('redirect');
+        window.location.href = resolveRedirect(redirect);
+      } catch (e) {
+        err.textContent = e.message || 'Incorrect passphrase.';
+        btn.disabled = false;
+        btn.textContent = 'Unlock';
+      }
+    });
+    document.getElementById('unlockPass').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') document.getElementById('unlockBtn').click();
+    });
+    document.getElementById('showCreate').addEventListener('click', (e) => {
+      e.preventDefault();
+      showCreate();
+    });
+  }
+
+  function escapeHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
+      { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+    ));
+  }
+
+  // Where to go after unlocking. Defaults to the dashboard; a ?redirect= value
+  // is only honoured when it is same-origin and inside this site.
+  function resolveRedirect(r) {
+    const fallback = (window.VM_BASE || '') + 'dashboard/index.html';
+    if (!r) return fallback;
+    let decoded;
+    try { decoded = decodeURIComponent(r); } catch (e) { return fallback; }
+    try {
+      const url = new URL(decoded, window.location.href);
+      if (url.protocol !== 'http:' && url.protocol !== 'https:' && url.protocol !== 'file:') return fallback;
+      if (url.origin !== window.location.origin) return fallback;
+      const basePath = new URL(window.VM_BASE || './', window.location.href).pathname;
+      if (basePath !== '/' && !url.pathname.startsWith(basePath)) return fallback;
+      return url.href;
+    } catch (e) {
+      return fallback;
+    }
+  }
+
+  // If already logged in, redirect to dashboard
+  if (DataProvider.isLoggedIn()) {
+    const params = new URLSearchParams(window.location.search);
+    const redirect = params.get('redirect');
+    window.location.href = resolveRedirect(redirect);
+    return;
+  }
+
+  const profiles = await DataProvider.listProfiles();
+  if (profiles.length === 0) showCreate();
+  else showUnlock();
+})();
+</script>
+</body>
+</html>

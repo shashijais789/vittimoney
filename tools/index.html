@@ -51,10 +51,10 @@
   <header class="page-head">
     <p class="page-eyebrow">VittiMoney · Tools</p>
     <h1>Tools</h1>
-    <p class="page-sub">Every tool runs fully in your browser. Nothing you type is sent anywhere — no sign-ups, no accounts.</p>
+    <p class="page-sub">Every calculator runs fully in your browser. Nothing you type is sent anywhere.</p>
   </header>
 
-  <div class="group-head">Calculators</div>
+  <h2 class="group-head">Calculators</h2>
   <div class="grid">
     <div class="card live">
       <div class="card-top">
@@ -176,5 +176,15 @@
 
 <script src="../assets/js/theme.js"></script>
 <script src="../assets/js/currency.js"></script>
+<script src="../assets/js/store.js"></script>
+<script src="../assets/js/crypto.js"></script>
+<script src="../assets/js/auth.js"></script>
+<script src="../assets/js/data-provider.js"></script>
+<script src="../assets/js/app.js"></script>
+<script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('../sw.js').catch(() => {});
+  }
+</script>
 </body>
 </html>

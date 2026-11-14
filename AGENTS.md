@@ -8,19 +8,30 @@ Static, multi-page site on GitHub Pages. Custom domain `vittimoney.com` (see `CN
 - Fonts: **Inter** (display/body) + **JetBrains Mono** (figures/labels). Never use serif/script fonts.
 
 ## Architecture
-- `assets/css/base.css` — design tokens, reset, nav, buttons, footer (loads on every page)
-- `assets/css/*.css` — one page-specific sheet per section: `home.css`, `calculator.css` (shared by all calculators), `about.css`, `tools.css`, `legal.css`
+- `assets/css/base.css` — design tokens, reset, nav, buttons, footer, and every shared UI primitive (`input`, `.form-card`, `.calc-btn`, `.outline`, `.error`, `.section-label`, `.form-fields`). Loads on every page.
+- `assets/css/*.css` — one page-specific sheet per section: `home.css`, `calculator.css` (shared by all calculators), `about.css`, `tools.css`, `legal.css`, `app.css` (login + dashboard)
 - `assets/js/theme.js` — light/dark toggle (loads on every page; keeps `data-theme` on `<html>`)
-- Pages: `index.html`, `about/`, `tools/`, `calculators/<tool>/`, `disclaimer.html`, `privacy.html`, `terms.html`, `404.html`
+- Pages: `index.html`, `about/`, `tools/`, `calculators/<tool>/`, `login/`, `dashboard/`, `disclaimer.html`, `privacy.html`, `terms.html`, `404.html`
+
+### App (optional encrypted profile)
+- `assets/js/store.js` — IndexedDB wrapper (`vittimoney` v1) over stores `profiles`, `accounts`, `transactions`, `loans`, `goals`, `settings`
+- `assets/js/crypto.js` — `VMCrypto`: PBKDF2 (100k, SHA-256) → AES-GCM 256, plus id/salt helpers
+- `assets/js/auth.js` — profile create/unlock/lock/delete; session key in `sessionStorage` (`vm_session`), so a new tab must unlock again
+- `assets/js/data-provider.js` — `DataProvider` facade + `LocalProvider`. UI code must only call `DataProvider.*`; swapping to a cloud backend is `setProvider(new CloudProvider(...))`
+- `assets/js/app.js` — derives `window.VM_BASE` from its own `<script src>`, injects the nav account link, runs the auth gate, exposes `window.AppReady` (`true` | `false` redirecting | `'error'`)
+- Records are stored as `{ id, profileId, iv, ct }`; **only `id` and `profileId` are queryable** — everything else must be decrypted then filtered in memory
+- `sw.js` — network-first for HTML/JS/CSS, cache-first for images/fonts; bump `CACHE_NAME` whenever those files change
+
 
 ## Rules
 - **Links are relative, never root-absolute** (`assets/...`, not `/assets/...`) so pages work from both `file://` and the domain root. Prefer explicit `index.html` targets (e.g. `calculators/home-loan/index.html`) over bare dir paths.
 - **Brand:** always "VittiMoney" (exact casing) everywhere visible. Logo = `<a class="brand"><span class="brand-mark">v</span>VittiMoney</a>`, links to `index.html`.
 - **Design tokens:** use `var(--...)` from `base.css` (gold accent, dark/light themes, radii, shadows). No hardcoded hex outside token definitions. Add new palettes as tokens, not inline colors.
 - **New calculator:** own folder `calculators/<name>/index.html`, load `base.css` + `calculator.css` + `../../assets/js/theme.js`, reuse `.page-head`, `.form-card` primitives, include shared nav/footer.
-- **Nav consistency:** Tools → `tools/index.html`, About → `about/index.html`, id `#tools` anchor is homepage only.
+- **Nav consistency:** Tools → `tools/index.html`, About → `about/index.html`, id `#tools` anchor is homepage only. The account link is injected by `app.js` — don't hardcode it.
 - **Currency:** INR (`₹`) default everywhere (India-first brand) — calculators still allow other currencies.
 - **No external tracking/analytics.** Nothing you type leaves the browser.
+- **Accessibility:** every page should keep Lighthouse accessibility at 100 — check contrast when adding colours, and give icon-only controls an `aria-label`.
 
 ## Deploy
-`git add -A && git commit && git push`. GitHub Pages deploys `main` from repo root; `CNAME` = `vittimoney.com`. See `TODO.md` for the pending permission-lock fix and DNS records.
+`git add -A && git commit && git push`. GitHub Pages deploys `main` from repo root; `CNAME` = `vittimoney.com`. See `TODO.md` for DNS records and the remaining roadmap.

@@ -10,6 +10,15 @@ ACL lock blocked unlink/rename on old `index.html`, `calculators/home-loan/index
 - [ ] After deploy: verify `https://vittimoney.com/` serves the landing page and all pages resolve
 - [ ] Verify OG previews on WhatsApp/Twitter (og:image only works once live on the domain)
 
+## 🔐 App MVP (login + dashboard)
+- [x] Optional encrypted profile, dashboard, accounts/transactions, export/import, lock
+- [ ] Phase 2: "Save to account" bridge from calculators into the dashboard
+- [ ] Phase 3: SMS parsing (Android User Consent API; iOS share sheet)
+- [ ] Phase 4: Supabase provider + phone OTP, Razorpay subscriptions
+- [ ] Phase 5: Capacitor shell with device keystore / biometric unlock
+- [ ] Add CSP (needs inline scripts moved to files first)
+- [ ] Edit (not just delete) for accounts and transactions; goals and loans UI
+
 ## 🔜 Next tools (marked "Soon" on the site)
 - (none — all five tools live. Roadmap ideas welcome.)
 

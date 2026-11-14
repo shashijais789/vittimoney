@@ -1,0 +1,209 @@
+/* app.css — Dashboard, login, and account UI for VittiMoney.
+   Shared primitives (form controls, .form-card, .calc-btn, .outline, .error,
+   .section-label) live in base.css so every page gets them. */
+
+/* ---------- PAGE HEAD (dashboard) ---------- */
+.page-head { padding: 48px 0 28px; }
+.page-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 14px;
+}
+.page-eyebrow::before { content: ""; width: 14px; height: 1px; background: var(--accent); }
+.page-head h1 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: clamp(30px, 3.6vw, 44px);
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+.page-sub {
+  margin-top: 12px;
+  font-size: 15.5px;
+  line-height: 1.6;
+  color: var(--text-muted);
+  max-width: 64ch;
+}
+
+/* ---------- LOGIN / AUTH ---------- */
+.auth-card {
+  max-width: 460px;
+  margin: 0 auto;
+  padding: 40px 0 24px;
+}
+.auth-card .form-card {
+  padding: 32px;
+  border-color: var(--border-strong);
+}
+.auth-brand {
+  text-align: center;
+  margin-bottom: 26px;
+}
+.auth-brand .brand-mark {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  font-size: 26px;
+  margin-bottom: 16px;
+}
+.auth-brand h2 {
+  margin: 0 0 6px;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.auth-brand p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+.auth-note {
+  margin-top: 18px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-muted);
+  text-align: center;
+}
+.auth-switch {
+  margin-top: 18px;
+  font-size: 13px;
+  color: var(--text-muted);
+  text-align: center;
+}
+.auth-switch a {
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+.auth-switch a:hover { text-decoration-thickness: 2px; }
+.auth-submit { margin-top: 18px; }
+
+/* ---------- DASHBOARD ---------- */
+.dash-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 8px;
+}
+@media (max-width: 768px) { .dash-grid { grid-template-columns: 1fr; } }
+
+.dash-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+}
+.dash-card-wide { grid-column: 1 / -1; }
+
+.dash-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.dash-card-title {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+.dash-card-sub { font-size: 12px; color: var(--text-muted); }
+
+.dash-big {
+  font-family: var(--font-mono);
+  font-size: clamp(26px, 6vw, 34px);
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 14px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.dash-row { display: flex; gap: 24px; flex-wrap: wrap; }
+.dash-mini { display: flex; flex-direction: column; gap: 2px; }
+.dash-mini-label { font-size: 12px; color: var(--text-muted); }
+.dash-mini-val {
+  font-family: var(--font-mono);
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.positive { color: var(--positive); }
+.negative { color: var(--negative); }
+
+/* ---------- LISTS ---------- */
+.accounts-list, .tx-list { display: flex; flex-direction: column; gap: 8px; }
+
+.account-row, .tx-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.account-info, .tx-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.account-name { font-weight: 600; font-size: 14px; }
+.account-type { font-size: 12px; color: var(--text-muted); }
+.account-balance {
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tx-cat { font-weight: 600; font-size: 13px; text-transform: capitalize; }
+.tx-note { font-size: 12px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tx-meta { font-size: 11px; color: var(--text-faint); }
+.tx-amount {
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+button.danger.sm {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-faint);
+  padding: 6px 10px;
+  min-height: 44px;
+  min-width: 44px;
+  font-size: 16px;
+  line-height: 1;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+button.danger.sm:hover { color: var(--negative); border-color: var(--negative); background: transparent; }
+
+.empty-state {
+  color: var(--text-faint);
+  font-size: 14px;
+  text-align: center;
+  padding: 20px 0;
+}
+
+.dash-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 24px;
+  flex-wrap: wrap;
+}
+.dash-actions .outline { text-decoration: none; }
+.status-ok { color: var(--positive); }
