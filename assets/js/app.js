@@ -43,11 +43,12 @@ window.AppReady = (async function () {
       link.title = 'Log in or create a profile';
     }
     // The label is hidden on narrow screens, so the link keeps an icon and an
-    // accessible name at every width.
-    link.setAttribute('aria-label', Auth.isLoggedIn() ? 'Open your dashboard' : 'Log in');
+    // accessible name at every width. The name must match the visible label.
     link.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg><span class="auth-nav-label"></span>';
-    link.querySelector('.auth-nav-label').textContent =
+    const authLabel =
       (Auth.isLoggedIn() && Auth.currentProfile && Auth.currentProfile.name) || (Auth.isLoggedIn() ? 'Dashboard' : 'Login');
+    link.querySelector('.auth-nav-label').textContent = authLabel;
+    link.setAttribute('aria-label', authLabel);
     const controls = navLinks.querySelector('.nav-controls');
     if (controls) navLinks.insertBefore(link, controls);
     else navLinks.appendChild(link);

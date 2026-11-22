@@ -100,13 +100,23 @@ const Auth = {
     // verify passphrase
     await this._deriveAndVerify(profile, passphrase);
 
-    // delete all records for this profile
-    for (const storeName of ['accounts', 'transactions', 'loans', 'goals']) {
+    // Delete every encrypted profile record. Analytics events are intentionally
+    // unlinked from profiles, but clearing them here avoids leaving any local
+    // behavioural data behind after a profile is deleted.
+    const profileStores = [
+      'accounts', 'transactions', 'loans', 'goals',
+      'calculatorRuns', 'sips', 'budgets', 'holdings',
+      'documents', 'snapshots', 'categoryRules'
+    ];
+    for (const storeName of profileStores) {
       const records = await Store.getAll(storeName, 'profileId', profileId);
       for (const r of records) await Store.delete(storeName, r.id);
     }
     await Store.delete('settings', profileId);
     await Store.delete('profiles', profileId);
+    if (window.Analytics && typeof window.Analytics.clear === 'function') {
+      await window.Analytics.clear();
+    }
     if (this.currentProfileId === profileId) this.lock();
   },
 };

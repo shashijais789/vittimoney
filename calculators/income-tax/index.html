@@ -66,6 +66,7 @@
         <div class="form-actions">
           <button class="save-btn" id="saveBtn">Save</button>
           <button class="calc-btn inline" id="calculate">Calculate</button>
+          <button class="outline" id="applyToPlan">Apply to my plan</button>
           <span class="save-msg" id="saveMsg">Saved!</span>
         </div>
       </div>
@@ -161,6 +162,7 @@
 
       <div class="error" id="error"></div>
       <div class="note" id="note"></div>
+      <p class="plan-save-status" id="planStatus" role="status" aria-live="polite"></p>
 
       <div class="results" id="results">
         <div class="result-row">
@@ -261,11 +263,14 @@
 
 <script src="../../assets/js/theme.js"></script>
 <script src="../../assets/js/currency.js"></script>
-<script src="../../assets/js/store.js"></script>
+<script src="../../assets/js/store.js?v=12"></script>
 <script src="../../assets/js/crypto.js"></script>
-<script src="../../assets/js/auth.js"></script>
-<script src="../../assets/js/data-provider.js"></script>
-<script src="../../assets/js/app.js"></script>
+<script src="../../assets/js/auth.js?v=12"></script>
+<script src="../../assets/js/data-provider.js?v=12"></script>
+<script src="../../assets/js/analytics.js?v=12"></script>
+<script src="../../assets/js/finance.js?v=12"></script>
+<script src="../../assets/js/app.js?v=12"></script>
+<script src="../../assets/js/calculator-runs.js?v=12"></script>
 <script>
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('../../sw.js').catch(() => {});
@@ -323,26 +328,10 @@
   const formulaText = document.getElementById('formulaText');
 
   let currencySymbol = window.VittiCurrency ? window.VittiCurrency.symbol : '₹';
+  let lastRun = null;
 
-  const SLABS_NEW = [
-    { upTo: 400000, rate: 0 }, { upTo: 800000, rate: 0.05 }, { upTo: 1200000, rate: 0.10 },
-    { upTo: 1600000, rate: 0.15 }, { upTo: 2000000, rate: 0.20 }, { upTo: 2400000, rate: 0.25 },
-    { upTo: Infinity, rate: 0.30 }
-  ];
-  const SLABS_OLD = [
-    { upTo: 250000, rate: 0 }, { upTo: 500000, rate: 0.05 }, { upTo: 1000000, rate: 0.20 },
-    { upTo: Infinity, rate: 0.30 }
-  ];
-  const SUR_NEW = [
-    { threshold: 20000000, rate: 0.25 }, { threshold: 10000000, rate: 0.15 }, { threshold: 5000000, rate: 0.10 }
-  ];
-  const SUR_OLD = [
-    { threshold: 50000000, rate: 0.37 }, { threshold: 20000000, rate: 0.25 }, { threshold: 10000000, rate: 0.15 },
-    { threshold: 5000000, rate: 0.10 }
-  ];
-  const REBATE_NEW = { threshold: 1200000, max: 60000 };
-  const REBATE_OLD = { threshold: 500000, max: 12500 };
-
+  // Slabs, surcharge, rebate and deduction caps live in VMFinance rulesets so
+  // the calculator and dashboard always use the same baseline.
   function formatMoney(n) {
     n = Math.round(n);
     const neg = n < 0;
@@ -366,40 +355,6 @@
     if (v >= 100000) return s + (v / 100000).toFixed(1).replace(/\.0$/, '') + 'L';
     if (v >= 1000) return s + (v / 1000).toFixed(1).replace(/\.0$/, '') + 'k';
     return s + v;
-  }
-
-  function slabTax(income, slabs) {
-    let tax = 0, prev = 0;
-    for (const s of slabs) {
-      if (income <= prev) break;
-      tax += (Math.min(income, s.upTo) - prev) * s.rate;
-      prev = s.upTo;
-    }
-    return tax;
-  }
-
-  function computeRegime(taxableIncome, slabs, surTable, rebate) {
-    const slab = Math.round(slabTax(taxableIncome, slabs));
-    let rebateAmt = 0;
-    if (rebate && taxableIncome <= rebate.threshold) rebateAmt = Math.min(slab, rebate.max);
-    let base = slab - rebateAmt;
-    if (base < 0) base = 0;
-
-    let threshold = 0;
-    for (const s of surTable) {
-      if (taxableIncome > s.threshold) { threshold = s.threshold; break; }
-    }
-    let surcharge = 0;
-    if (threshold > 0) {
-      const rate = surTable.find(function (s) { return s.threshold === threshold; }).rate;
-      surcharge = base * rate;
-      const cap = slabTax(threshold, slabs) + (taxableIncome - threshold);
-      if (base + surcharge > cap) surcharge = Math.max(0, cap - base);
-    }
-    let total = base + Math.round(surcharge);
-    const cess = Math.round(total * 0.04);
-    total = Math.round(total + cess);
-    return { taxable: taxableIncome, slab, rebate: rebateAmt, surcharge: Math.round(surcharge), cess, total };
   }
 
   function autoHRA() {
@@ -466,26 +421,31 @@
     }
 
     const hraExemption = salaried ? (parseFloat(hraExempt.value) || 0) : 0;
-
-    const cap = function (v, max) {
-      const n = parseFloat(v);
-      if (isNaN(n) || n <= 0) return 0;
-      return Math.min(n, max);
+    const rules = window.VMFinance.getRuleset();
+    const deductions = {
+      sec80c: parseFloat(d80c.value) || 0,
+      nps80ccd1b: parseFloat(nps.value) || 0,
+      sec80d: parseFloat(health.value) || 0,
+      homeLoanInterest: parseFloat(homeLoan.value) || 0,
+      educationLoan: parseFloat(eduLoan.value) || 0,
+      donation: parseFloat(donation.value) || 0,
+      savingsInterest: parseFloat(savingsInt.value) || 0,
+      otherDeductions: parseFloat(otherDed.value) || 0,
+      hraExemption
     };
-    const totalDeductions = salaried
-      ? cap(d80c.value, 150000) + cap(nps.value, 50000) + cap(health.value, 100000) +
-        cap(homeLoan.value, 200000) + (parseFloat(eduLoan.value) || 0) + (parseFloat(donation.value) || 0) +
-        cap(savingsInt.value, 10000) + (parseFloat(otherDed.value) || 0)
-      : 0;
 
-    const stdOld = salaried ? 50000 : 0;
-    const stdNew = salaried ? 75000 : 0;
-
-    const oldBase = Math.max(0, gti - hraExemption - stdOld - totalDeductions);
-    const newBase = Math.max(0, gti - stdNew);
-
-    const oldR = computeRegime(oldBase, SLABS_OLD, SUR_OLD, REBATE_OLD);
-    const newR = computeRegime(newBase, SLABS_NEW, SUR_NEW, REBATE_NEW);
+    // One ruleset drives both regimes here and on the dashboard.
+    const result = window.VMFinance.tax({
+      annualIncome: gti,
+      salaried,
+      deductions,
+      regime: 'auto'
+    });
+    const oldR = result.old;
+    const newR = result.new;
+    const totalDeductions = result.deductionsUsed;
+    const stdOld = salaried ? rules.standardDeductionOld : 0;
+    const stdNew = salaried ? rules.standardDeductionNew : 0;
 
     headlineLabel.textContent = 'New Regime Tax';
     headlineVal.textContent = formatMoney(newR.total);
@@ -514,11 +474,61 @@
 
     renderChart(oldR, newR);
     renderCompare(oldR, newR, gti, hraExemption, totalDeductions, stdOld, stdNew, salaried);
-    scheduleCount.textContent = 'Old vs New · ' + (salaried ? 'salaried' : 'self-employed') + ' · FY 2025-26';
+    scheduleCount.textContent = 'Old vs New · ' +
+      (salaried ? 'salaried' : 'self-employed') + ' · ' + rules.asOf;
+
+    const rulesNote = rules.note || rules.asOf + ' ruleset. Verify before filing.';
+    const selfNote = salaried ? '' :
+      'Self-employed: standard deduction is not applicable. ';
+    noteDiv.textContent = selfNote + rulesNote;
+
+    lastRun = {
+      tool: 'income-tax',
+      ruleset: rules.id,
+      inputs: {
+        monthlyIncome: gti / 12,
+        annualIncome: gti,
+        salaried,
+        deductions
+      },
+      outputs: {
+        oldTax: oldR.total,
+        newTax: newR.total,
+        recommended: result.recommended,
+        netMonthly: result.netMonthly
+      },
+      analytics: {
+        inputBands: {
+          income: window.VMFinance.bandMoney(gti),
+          deductions: window.VMFinance.bandMoney(totalDeductions)
+        },
+        outputBands: {
+          oldTax: window.VMFinance.bandMoney(oldR.total),
+          newTax: window.VMFinance.bandMoney(newR.total)
+        },
+        ruleset: rules.id
+      }
+    };
 
     resultsDiv.classList.add('show');
     scheduleSection.classList.add('show');
     saveToStorage();
+    persistRun();
+  }
+
+  async function persistRun() {
+    if (!window.VMCalcShare || !lastRun) return;
+    try {
+      const run = await window.VMCalcShare.saveRun(lastRun);
+      if (run) {
+        window.VMCalcShare.setStatus(
+          document.getElementById('planStatus'),
+          'Saved to your dashboard. Use “Apply to my plan” to update tax inputs.'
+        );
+      }
+    } catch (e) {
+      console.warn('Could not save calculator run:', e.message);
+    }
   }
 
   function renderCompare(oldR, newR, gti, hraExemption, totalDeductions, stdOld, stdNew, salaried) {
@@ -674,6 +684,13 @@
   empSelf.addEventListener('change', function () { syncEmployment(); recompute(); });
   calculateBtn.addEventListener('click', runCalculation);
   saveBtn.addEventListener('click', function () { saveToStorage(); showSaved(); });
+  if (window.VMCalcShare) {
+    window.VMCalcShare.attachApply({
+      buttonId: 'applyToPlan',
+      statusId: 'planStatus',
+      getRun: () => lastRun
+    });
+  }
 
   if (window.VittiCurrency) {
     window.VittiCurrency.onChange(function () {

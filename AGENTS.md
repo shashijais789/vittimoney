@@ -30,7 +30,7 @@ Static, multi-page site on GitHub Pages. Custom domain `vittimoney.com` (see `CN
 - **New calculator:** own folder `calculators/<name>/index.html`, load `base.css` + `calculator.css` + `../../assets/js/theme.js`, reuse `.page-head`, `.form-card` primitives, include shared nav/footer.
 - **Nav consistency:** Tools → `tools/index.html`, About → `about/index.html`, id `#tools` anchor is homepage only. The account link is injected by `app.js` — don't hardcode it.
 - **Currency:** INR (`₹`) default everywhere (India-first brand) — calculators still allow other currencies.
-- **No external tracking/analytics.** Nothing you type leaves the browser.
+- **No external tracking/analytics.** Nothing you type leaves the browser. Local, opt-in anonymous insights in IndexedDB are allowed; they must stay device-only until a separate consented remote phase is designed.
 - **Accessibility:** every page should keep Lighthouse accessibility at 100 — check contrast when adding colours, and give icon-only controls an `aria-label`.
 
 ## Deploy

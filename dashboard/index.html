@@ -49,6 +49,128 @@
     <p class="page-sub" id="welcomeSub">Loading…</p>
   </header>
 
+  <!-- First-run income snapshot -->
+  <section class="form-card" id="planSetup" style="display:none;margin-top:16px" aria-labelledby="planSetupTitle">
+    <h2 id="planSetupTitle" style="margin:0 0 8px">Set up your money snapshot</h2>
+    <p class="dash-card-sub" style="margin-bottom:16px">Three required fields. Everything else can be added later.</p>
+    <form id="planSetupForm">
+      <div class="form-fields cols-3">
+        <div class="form-group input-suffix" data-suffix="&#8377;">
+          <label for="setupIncome">Gross monthly income <span aria-hidden="true">*</span></label>
+          <input type="number" id="setupIncome" min="0" step="500" required placeholder="1,00,000">
+        </div>
+        <div class="form-group">
+          <label for="setupAge">Current age <span aria-hidden="true">*</span></label>
+          <input type="number" id="setupAge" min="18" max="100" step="1" required placeholder="30">
+        </div>
+        <div class="form-group input-suffix" data-suffix="&#8377;">
+          <label for="setupExpenses">Current monthly expenses <span aria-hidden="true">*</span></label>
+          <input type="number" id="setupExpenses" min="0" step="500" required placeholder="50,000">
+        </div>
+      </div>
+      <div class="form-fields cols-3">
+        <div class="form-group input-suffix" data-suffix="&#8377;">
+          <label for="setupCorpus">Current investable corpus <span class="opt-label">optional</span></label>
+          <input type="number" id="setupCorpus" min="0" step="1000" value="0">
+        </div>
+        <div class="form-group">
+          <label for="setupTargetAge">Target FIRE age <span class="opt-label">optional</span></label>
+          <input type="number" id="setupTargetAge" min="18" max="100" step="1" value="50">
+        </div>
+        <div class="form-group">
+          <label for="setupRisk">Risk profile <span class="opt-label">optional</span></label>
+          <select id="setupRisk">
+            <option value="conservative">Conservative</option>
+            <option value="regular" selected>Regular</option>
+            <option value="aggressive">Aggressive</option>
+          </select>
+        </div>
+      </div>
+      <div class="error" id="planSetupError" role="alert" aria-live="polite"></div>
+      <button type="submit" class="calc-btn" style="margin-top:12px">Save snapshot</button>
+    </form>
+  </section>
+
+  <!-- Consent -->
+  <section class="dash-card" id="insightsCard" style="display:none;margin-top:16px" aria-labelledby="insightsTitle">
+    <div class="dash-card-head">
+      <span class="dash-card-title" id="insightsTitle">Anonymous insights</span>
+      <span class="dash-card-sub">Off by default · stored on this device only</span>
+    </div>
+    <label class="consent-row" for="insightsToggle">
+      <input type="checkbox" id="insightsToggle">
+      <span>Help improve VittiMoney with broad, non-identifying signals stored in this browser.</span>
+    </label>
+    <details class="consent-details">
+      <summary>What would be collected?</summary>
+      <ul>
+        <li>Example: <code>ageBand: "25-34"</code>, not your date of birth.</li>
+        <li>Example: <code>incomeBand: "₹50k-₹1L / month"</code>, not your exact income.</li>
+        <li>Example: <code>expenseBands: { food: "₹5k-₹10k" }</code>, not transaction descriptions.</li>
+        <li>Example: <code>taxRegime: "new"</code> and <code>savingsRateBand: "20-30%"</code>.</li>
+        <li>Never: name, email, phone, PAN, Aadhaar, account numbers, UPI IDs, passphrases, file names, raw statements or exact dates.</li>
+      </ul>
+      <p>Nothing is uploaded. If remote analytics is added later, we will ask again before sending anything.</p>
+    </details>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:12px">
+      <button class="outline" id="clearInsightsBtn">Delete insights on this device</button>
+    </div>
+    <p class="dash-card-sub" id="insightsStatus" role="status" aria-live="polite" style="margin-top:10px"></p>
+  </section>
+
+  <!-- Income / FIRE / allocation summary -->
+  <section class="dash-grid" id="planSummary" style="display:none;margin-top:16px" aria-label="Financial plan summary">
+    <div class="dash-card dash-card-wide">
+      <div class="dash-card-head">
+        <span class="dash-card-title">Income &amp; tax</span>
+        <span class="dash-card-sub" id="planRuleset">Estimated</span>
+      </div>
+      <div class="dash-row">
+        <div class="dash-mini"><span class="dash-mini-label">Net monthly</span><span class="dash-mini-val positive" id="planNetMonthly">₹0</span></div>
+        <div class="dash-mini"><span class="dash-mini-label">Est. annual tax</span><span class="dash-mini-val" id="planTax">₹0</span></div>
+        <div class="dash-mini"><span class="dash-mini-label">Savings capacity</span><span class="dash-mini-val" id="planSavings">₹0</span></div>
+      </div>
+      <p class="dash-card-sub" id="planSavingsRate" style="margin-top:10px"></p>
+    </div>
+
+    <div class="dash-card">
+      <div class="dash-card-head">
+        <span class="dash-card-title">FIRE plan</span>
+        <span class="dash-card-sub" id="planFireAge">Age 50</span>
+      </div>
+      <div class="dash-big" id="planFireTarget">₹0</div>
+      <div class="dash-row" style="margin-top:10px">
+        <div class="dash-mini"><span class="dash-mini-label">Gap</span><span class="dash-mini-val" id="planFireGap">₹0</span></div>
+        <div class="dash-mini"><span class="dash-mini-label">SIP needed</span><span class="dash-mini-val" id="planFireSip">₹0</span></div>
+      </div>
+      <button class="outline" id="editFireBtn" style="margin-top:12px">Edit FIRE goal</button>
+    </div>
+
+    <div class="dash-card">
+      <div class="dash-card-head">
+        <span class="dash-card-title">Desired vs actual</span>
+        <span class="dash-card-sub">Where you stand today</span>
+      </div>
+      <div id="planGap" class="runs-list"><p class="empty-state">No plan yet.</p></div>
+    </div>
+
+    <div class="dash-card dash-card-wide">
+      <div class="dash-card-head">
+        <span class="dash-card-title">Illustrative investment ladder</span>
+        <span class="dash-card-sub">Planning only · not financial advice</span>
+      </div>
+      <div id="planAllocation" class="ladder-list"><p class="empty-state">No allocation yet.</p></div>
+    </div>
+
+    <div class="dash-card">
+      <div class="dash-card-head">
+        <span class="dash-card-title">Saved calculator runs</span>
+        <span class="dash-card-sub">From your calculators</span>
+      </div>
+      <div id="planRuns" class="runs-list"><p class="empty-state">No saved runs yet.</p></div>
+    </div>
+  </section>
+
   <!-- Net worth + monthly summary -->
   <div class="dash-grid">
     <div class="dash-card dash-card-wide">
@@ -224,11 +346,13 @@
 
 <script src="../assets/js/theme.js"></script>
 <script src="../assets/js/currency.js"></script>
-<script src="../assets/js/store.js"></script>
+<script src="../assets/js/store.js?v=12"></script>
 <script src="../assets/js/crypto.js"></script>
-<script src="../assets/js/auth.js"></script>
-<script src="../assets/js/data-provider.js"></script>
-<script src="../assets/js/app.js"></script>
+<script src="../assets/js/auth.js?v=12"></script>
+<script src="../assets/js/analytics.js?v=12"></script>
+<script src="../assets/js/data-provider.js?v=12"></script>
+<script src="../assets/js/finance.js?v=12"></script>
+<script src="../assets/js/app.js?v=12"></script>
 <script>
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('../sw.js').catch(() => {});
@@ -538,5 +662,6 @@
   await load();
 })();
 </script>
+<script src="../assets/js/dashboard-plan.js?v=12"></script>
 </body>
 </html>

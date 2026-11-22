@@ -76,6 +76,7 @@
         <div class="form-actions">
           <button class="save-btn" id="saveBtn">Save</button>
           <button class="calc-btn inline" id="calculate">Calculate</button>
+          <button class="outline" id="applyToPlan">Apply to my plan</button>
           <span class="save-msg" id="saveMsg">Saved!</span>
         </div>
       </div>
@@ -117,6 +118,7 @@
 
       <div class="error" id="error"></div>
       <div class="note" id="note"></div>
+      <p class="plan-save-status" id="planStatus" role="status" aria-live="polite"></p>
 
       <div class="results" id="results">
         <div class="result-row">
@@ -244,11 +246,14 @@
 
 <script src="../../assets/js/theme.js"></script>
 <script src="../../assets/js/currency.js"></script>
-<script src="../../assets/js/store.js"></script>
+<script src="../../assets/js/store.js?v=12"></script>
 <script src="../../assets/js/crypto.js"></script>
-<script src="../../assets/js/auth.js"></script>
-<script src="../../assets/js/data-provider.js"></script>
-<script src="../../assets/js/app.js"></script>
+<script src="../../assets/js/auth.js?v=12"></script>
+<script src="../../assets/js/data-provider.js?v=12"></script>
+<script src="../../assets/js/analytics.js?v=12"></script>
+<script src="../../assets/js/finance.js?v=12"></script>
+<script src="../../assets/js/app.js?v=12"></script>
+<script src="../../assets/js/calculator-runs.js?v=12"></script>
 <script>
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('../../sw.js').catch(() => {});
@@ -309,6 +314,7 @@
   let monthlyRows = [];
   let yearRows = [];
   let lastTarget = 0;
+  let lastRun = null;
 
   const LIFESTYLE_MULT = { lean: 0.7, standard: 1.0, fat: 1.5 };
   function lifestyleKey() {
@@ -589,23 +595,29 @@
     const monthlyRate = rate / 100 / 12;
     const inflFactor = Math.pow(1 + infl / 100, yearsToRetirement);
 
-    const annualExpenses = expenses * 12 * mult;
-    const inflatedAnnual = annualExpenses * inflFactor;
-    const fireToday = annualExpenses / swr;
-    const fireRet = inflatedAnnual / swr;
+    // Shared ruleset math keeps the calculator and dashboard in sync.
+    const plan = window.VMFinance.fire({
+      currentAge: curAge,
+      targetAge: retAge,
+      monthlyExpenses: expenses,
+      currentCorpus: corpus,
+      inflation: infl,
+      expectedReturn: rate,
+      swr: swrValue(),
+      lifestyle: ls,
+      partTimeIncome: partTime
+    });
 
-    const partTimeAnnualInflated = partTime * 12 * inflFactor;
-    const baristaRet = Math.max(0, (inflatedAnnual - partTimeAnnualInflated) / swr);
-
-    const coastToday = fireRet / Math.pow(1 + rate / 100, yearsToRetirement);
-
-    // monthly SIP required
-    let sipReq = 0;
-    const corpusFv = corpus * Math.pow(1 + monthlyRate, months);
-    const F = fvaf(monthlyRate, months);
-    let required = (fireRet - corpusFv) / F;
-    if (required < 0) { required = 0; noteDiv.textContent = 'Your current corpus already covers your FIRE number — no further savings needed.'; }
-    sipReq = Math.ceil(required);
+    const annualExpenses = plan.monthlyExpensesAtToday * 12;
+    const inflatedAnnual = plan.monthlyExpensesAtTarget * 12;
+    const fireToday = plan.targetToday;
+    const fireRet = plan.targetAtRetirement;
+    const baristaRet = plan.baristaNumber;
+    const coastToday = plan.coastNumber;
+    const sipReq = plan.requiredMonthlySip;
+    if (sipReq === 0 && corpus > 0) {
+      noteDiv.textContent = 'Your current corpus already covers your FIRE number — no further savings needed.';
+    }
 
     // years to fire at current pace
     const ytf = yearsToFire(corpus, sip, monthlyRate, fireRet);
@@ -670,7 +682,61 @@
     resultsDiv.classList.add('show');
     scheduleSection.classList.add('show');
     scheduleCount.textContent = yearsToRetirement + ' years · projection to retirement';
+
+    lastRun = {
+      tool: 'fire-number',
+      inputs: {
+        currentAge: curAge,
+        targetAge: retAge,
+        expenses,
+        monthlyInvestment: sip,
+        corpus,
+        partTimeIncome: partTime,
+        inflation: infl,
+        expectedReturn: rate,
+        swr: swrValue(),
+        lifestyle: ls
+      },
+      outputs: {
+        targetAtRetirement: fireRet,
+        targetToday: fireToday,
+        coastNumber: coastToday,
+        baristaNumber: baristaRet,
+        requiredMonthlySip: sipReq
+      },
+      analytics: {
+        inputBands: {
+          age: window.VMFinance.bandAge(curAge),
+          expenses: window.VMFinance.bandMoney(expenses * 12),
+          corpus: window.VMFinance.bandMoney(corpus),
+          inflation: window.VMFinance.bandPercent(infl),
+          expectedReturn: window.VMFinance.bandPercent(rate)
+        },
+        outputBands: {
+          target: window.VMFinance.bandMoney(fireRet),
+          requiredSip: window.VMFinance.bandMoney(sipReq * 12)
+        }
+      }
+    };
+
     saveToStorage();
+    persistRun();
+  }
+
+  async function persistRun() {
+    if (!window.VMCalcShare || !lastRun) return;
+    try {
+      const run = await window.VMCalcShare.saveRun(lastRun);
+      if (run) {
+        window.VMCalcShare.setStatus(
+          document.getElementById('planStatus'),
+          'Saved to your dashboard. Use “Apply to my plan” to update assumptions.'
+        );
+      }
+    } catch (e) {
+      // Anonymous calculators must keep working even if storage is unavailable.
+      console.warn('Could not save calculator run:', e.message);
+    }
   }
 
   function saveToStorage() {
@@ -748,6 +814,13 @@
   viewMonth.addEventListener('change', () => { buildTable(); });
   calculateBtn.addEventListener('click', runCalculation);
   saveBtn.addEventListener('click', () => { saveToStorage(); showSaved(); });
+  if (window.VMCalcShare) {
+    window.VMCalcShare.attachApply({
+      buttonId: 'applyToPlan',
+      statusId: 'planStatus',
+      getRun: () => lastRun
+    });
+  }
 
   if (!loadFromStorage()) {
     // defaults already set

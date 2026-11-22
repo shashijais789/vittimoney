@@ -5,7 +5,7 @@
 // Images/fonts are cache-first since they change rarely. Everything falls back
 // to the cache when offline.
 
-const CACHE_NAME = 'vittimoney-v6';
+const CACHE_NAME = 'vittimoney-v12';
 const PRECACHE = [
   './',
   './index.html',
@@ -16,11 +16,15 @@ const PRECACHE = [
   './assets/css/calculator.css',
   './assets/js/theme.js',
   './assets/js/currency.js',
-  './assets/js/store.js',
+  './assets/js/store.js?v=12',
   './assets/js/crypto.js',
-  './assets/js/auth.js',
-  './assets/js/data-provider.js',
-  './assets/js/app.js',
+  './assets/js/auth.js?v=12',
+  './assets/js/analytics.js?v=12',
+  './assets/js/data-provider.js?v=12',
+  './assets/js/finance.js?v=12',
+  './assets/js/app.js?v=12',
+  './assets/js/dashboard-plan.js?v=12',
+  './assets/js/calculator-runs.js?v=12',
   './assets/icon.svg',
   './manifest.webmanifest',
 ];

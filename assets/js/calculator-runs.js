@@ -1,0 +1,207 @@
+// calculator-runs.js — opt-in bridge between public calculators and the
+// encrypted dashboard. Anonymous visitors are unaffected. Calculations are
+// saved to the profile only when one is unlocked; changing the dashboard plan
+// additionally requires the explicit "Apply to my plan" button.
+
+(function () {
+  'use strict';
+
+  const ready = (async function () {
+    if (window.AppReady) return await window.AppReady;
+    return false;
+  })();
+
+  function monthKey() {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  }
+
+  function signedIn(state) {
+    return state === true && window.Auth && typeof window.Auth.isLoggedIn === 'function' &&
+      window.Auth.isLoggedIn();
+  }
+
+  async function canSave() {
+    return signedIn(await ready);
+  }
+
+  function setStatus(el, message) {
+    if (!el) return;
+    el.textContent = message || '';
+    el.classList.toggle('show', !!message);
+  }
+
+  async function saveRun(payload) {
+    if (!(await canSave())) return null;
+    const run = await window.DataProvider.saveRun({
+      tool: payload.tool,
+      inputs: payload.inputs || {},
+      outputs: payload.outputs || {},
+      ruleset: payload.ruleset || null,
+      source: 'calculator'
+    });
+    if (payload.analytics && window.Analytics) {
+      // Local, consented analytics only; capture never makes a network call.
+      await window.Analytics.capture('calculator_run', payload.analytics);
+    }
+    return run;
+  }
+
+  async function latestSnapshot() {
+    const snapshots = await window.DataProvider.listSnapshots();
+    return snapshots[0] || null;
+  }
+
+  async function replaceSnapshot(snapshot) {
+    if (snapshot.id) await window.DataProvider.deleteSnapshot(snapshot.id);
+    delete snapshot.id;
+    delete snapshot.createdAt;
+    delete snapshot.profileId;
+    return window.DataProvider.saveSnapshot(snapshot);
+  }
+
+  async function applyToPlan(payload) {
+    if (!(await canSave())) throw new Error('Unlock a profile before applying results.');
+    const tool = payload.tool;
+    const inputs = payload.inputs || {};
+
+    if (tool === 'fire-number') {
+      const goals = await window.DataProvider.listGoals();
+      let goal = goals.find((g) => g.kind === 'fire') || { kind: 'fire', name: 'FIRE goal' };
+      Object.assign(goal, {
+        targetAge: inputs.targetAge,
+        inflation: inputs.inflation,
+        expectedReturn: inputs.expectedReturn,
+        swr: inputs.swr,
+        lifestyle: inputs.lifestyle,
+        partTimeIncome: inputs.partTimeIncome || 0
+      });
+      await window.DataProvider.saveGoal(goal);
+
+      const snapshot = await latestSnapshot() || {
+        month: monthKey(),
+        ruleset: window.VMFinance ? window.VMFinance.activeRuleset : null,
+        inputs: {}
+      };
+      const base = snapshot.inputs || {};
+      snapshot.month = monthKey();
+      snapshot.ruleset = window.VMFinance ? window.VMFinance.activeRuleset : snapshot.ruleset;
+      snapshot.fireGoalId = goal.id;
+      snapshot.inputs = Object.assign({}, base, {
+        age: inputs.currentAge,
+        expenses: inputs.expenses,
+        corpus: inputs.corpus,
+        targetAge: inputs.targetAge,
+        riskProfile: base.riskProfile || 'regular'
+      });
+      await replaceSnapshot(snapshot);
+
+      if (inputs.monthlyInvestment > 0) {
+        await window.DataProvider.saveSip({
+          type: 'planned',
+          source: 'fire-number',
+          amount: inputs.monthlyInvestment,
+          purpose: 'fire'
+        });
+      }
+      return { goal, snapshot };
+    }
+
+    if (tool === 'income-tax') {
+      const snapshot = await latestSnapshot() || {
+        month: monthKey(),
+        ruleset: window.VMFinance ? window.VMFinance.activeRuleset : null,
+        inputs: { deductions: {} }
+      };
+      const base = snapshot.inputs || {};
+      snapshot.month = monthKey();
+      snapshot.ruleset = payload.ruleset || snapshot.ruleset;
+      snapshot.inputs = Object.assign({}, base, {
+        income: inputs.monthlyIncome,
+        taxRegime: payload.outputs && payload.outputs.recommended,
+        deductions: Object.assign({}, base.deductions || {}, inputs.deductions || {})
+      });
+      return replaceSnapshot(snapshot);
+    }
+
+    if (tool === 'sip-goal') {
+      const sip = await window.DataProvider.saveSip({
+        type: 'planned',
+        source: 'sip-goal',
+        amount: inputs.monthlySip,
+        target: inputs.target,
+        months: inputs.months,
+        annualRate: inputs.annualRate,
+        inflation: inputs.inflation || 0,
+        direction: inputs.direction
+      });
+      if (inputs.target > 0) {
+        const goals = await window.DataProvider.listGoals();
+        let goal = goals.find((g) => g.kind === 'savings' && g.name === 'SIP goal') ||
+          { kind: 'savings', name: 'SIP goal' };
+        Object.assign(goal, {
+          targetAmount: inputs.target,
+          monthlySip: inputs.monthlySip,
+          months: inputs.months,
+          annualRate: inputs.annualRate
+        });
+        await window.DataProvider.saveGoal(goal);
+      }
+      const snapshot = await latestSnapshot() || {
+        month: monthKey(),
+        ruleset: window.VMFinance ? window.VMFinance.activeRuleset : null,
+        inputs: {}
+      };
+      const base = snapshot.inputs || {};
+      snapshot.month = monthKey();
+      snapshot.inputs = Object.assign({}, base, {
+        desiredMonthlySavings: inputs.monthlySip > 0 ? inputs.monthlySip : base.desiredMonthlySavings
+      });
+      await replaceSnapshot(snapshot);
+      return sip;
+    }
+
+    throw new Error('Unknown calculator: ' + tool);
+  }
+
+  async function attachApply(options) {
+    const button = document.getElementById(options.buttonId);
+    if (!button) return;
+    button.addEventListener('click', async function () {
+      const state = await ready;
+      if (!signedIn(state)) {
+        const target = encodeURIComponent(window.location.pathname + window.location.search);
+        window.location.href = (window.VM_BASE || '') + 'login/index.html?redirect=' + target;
+        return;
+      }
+      const run = options.getRun ? options.getRun() : null;
+      if (!run) {
+        setStatus(document.getElementById(options.statusId), 'Run Calculate first.');
+        return;
+      }
+      if (!window.confirm('Apply these results to your dashboard plan? Existing plan inputs will be updated.')) return;
+
+      const originalText = button.textContent;
+      button.disabled = true;
+      button.textContent = 'Applying…';
+      try {
+        await applyToPlan(run);
+        setStatus(document.getElementById(options.statusId), 'Applied to your dashboard plan.');
+      } catch (e) {
+        setStatus(document.getElementById(options.statusId), e.message || 'Could not apply these results.');
+      } finally {
+        button.disabled = false;
+        button.textContent = originalText;
+      }
+    });
+  }
+
+  window.VMCalcShare = {
+    ready,
+    canSave,
+    saveRun,
+    applyToPlan,
+    attachApply,
+    setStatus
+  };
+})();

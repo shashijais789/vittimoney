@@ -53,10 +53,13 @@
     <p>Every calculator works without an account. If you create an optional profile, everything you enter is encrypted on your device and stored only in this browser — it is never uploaded to us.</p>
 
     <h2>What we collect</h2>
-    <p>We do not collect, store or transmit personal data, financial information or calculator inputs. There is no server-side user database. Accounts, if you create one, exist only inside your browser's storage on your device.</p>
+    <p>We do not collect personally identifiable information, and we do not transmit your financial data to any server. There is no server-side user database. Accounts, if you create one, exist only inside your browser's storage on your device.</p>
+
+    <h2>Anonymous insights</h2>
+    <p>You can optionally enable <em>anonymous insights</em>, which are stored only in this browser's IndexedDB. They are off by default. We store broad bands such as <code>ageBand: "25-34"</code>, <code>incomeBand: "₹50k-₹1L / month"</code>, tax regime, savings-rate band, FIRE gap band and which calculator was used. We never store your name, email, phone, address, PAN, Aadhaar, account numbers, UPI IDs, passphrase, transaction descriptions, file names, raw statements, exact amounts, exact dates, IP address, device ID or location. Nothing is uploaded. If remote analytics is added later, we will ask for fresh consent before sending anything. You can turn insights off and delete them from the dashboard at any time.</p>
 
     <h2>Local storage</h2>
-    <p>To remember your last calculator inputs across visits on the same device, VittiMoney uses your browser's <em>localStorage</em>. Your optional account — profile name, accounts, transactions, loans and goals — is kept in <em>IndexedDB</em> on your device, encrypted with a key derived from your passphrase (PBKDF2 + AES-GCM). The passphrase itself is never stored. This data never leaves your browser, is not readable by this site's server, and you can clear it anytime through your browser's settings or the Delete account option.</p>
+    <p>To remember your last calculator inputs across visits on the same device, VittiMoney uses your browser's <em>localStorage</em>. Your optional account — profile name, accounts, transactions, loans, goals, budgets, holdings, snapshots and calculator runs — is kept in <em>IndexedDB</em> on your device, encrypted with a key derived from your passphrase (PBKDF2 + AES-GCM). Anonymous insights are kept in separate IndexedDB stores without a profile link. The passphrase itself is never stored. This data never leaves your browser, is not readable by this site's server, and you can clear it anytime through your browser's settings or the Delete account option.</p>
 
     <h2>Losing your passphrase</h2>
     <p>Because we never receive your passphrase or your data, we cannot reset or recover either one. If you forget your passphrase, the only way back in is an export file you saved yourself. Keep one somewhere safe.</p>
@@ -76,11 +79,11 @@
 
 <script src="assets/js/theme.js"></script>
 <script src="assets/js/currency.js"></script>
-<script src="assets/js/store.js"></script>
+<script src="assets/js/store.js?v=12"></script>
 <script src="assets/js/crypto.js"></script>
-<script src="assets/js/auth.js"></script>
-<script src="assets/js/data-provider.js"></script>
-<script src="assets/js/app.js"></script>
+<script src="assets/js/auth.js?v=12"></script>
+<script src="assets/js/data-provider.js?v=12"></script>
+<script src="assets/js/app.js?v=12"></script>
 <script>
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js').catch(() => {});

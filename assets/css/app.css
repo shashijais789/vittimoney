@@ -207,3 +207,78 @@ button.danger.sm:hover { color: var(--negative); border-color: var(--negative); 
 }
 .dash-actions .outline { text-decoration: none; }
 .status-ok { color: var(--positive); }
+
+/* --- Consent + plan panels --- */
+.consent-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+  cursor: pointer;
+  margin: 0 0 10px;
+}
+.consent-row input {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+}
+.consent-details {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.consent-details summary {
+  cursor: pointer;
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.consent-details ul { margin: 10px 0 0 18px; }
+.consent-details li + li { margin-top: 5px; }
+.consent-details code {
+  font-family: var(--font-mono);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.ladder-list, .runs-list { display: grid; gap: 12px; }
+.ladder-row, .runs-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 90px auto;
+  gap: 12px;
+  align-items: center;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.ladder-row:last-child, .runs-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.ladder-label, .runs-row > div { display: grid; gap: 3px; min-width: 0; }
+.ladder-label strong, .runs-row strong { font-size: 14px; color: var(--text); }
+.ladder-label span, .runs-row span {
+  font-size: 12px;
+  color: var(--text-faint);
+  overflow-wrap: anywhere;
+}
+.ladder-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+.ladder-bar i { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
+.ladder-value {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  white-space: nowrap;
+  text-align: right;
+}
+.ladder-value small { display: block; color: var(--text-faint); font-size: 11px; }
+
+@media (max-width: 640px) {
+  .ladder-row, .runs-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .ladder-bar { grid-column: 1 / -1; grid-row: 2; }
+}

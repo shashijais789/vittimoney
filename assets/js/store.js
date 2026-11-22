@@ -3,8 +3,13 @@
 // the IndexedDB mechanics; encryption/decryption happens in data-provider.js.
 
 const DB_NAME = 'vittimoney';
-const DB_VERSION = 1;
-const STORES = ['profiles', 'accounts', 'transactions', 'loans', 'goals', 'settings'];
+const DB_VERSION = 2;
+const STORES = [
+  'profiles', 'accounts', 'transactions', 'loans', 'goals', 'settings',
+  'calculatorRuns', 'sips', 'budgets', 'holdings', 'documents',
+  'snapshots', 'categoryRules',
+  'analyticsConsent', 'analyticsEvents'
+];
 
 const Store = {
   db: null,
@@ -19,7 +24,8 @@ const Store = {
           if (!db.objectStoreNames.contains(name)) {
             const keyPath = name === 'settings' ? 'profileId' : 'id';
             const store = db.createObjectStore(name, { keyPath });
-            if (name !== 'profiles' && name !== 'settings') {
+            const isAnalytics = name === 'analyticsConsent' || name === 'analyticsEvents';
+            if (name !== 'profiles' && name !== 'settings' && !isAnalytics) {
               store.createIndex('profileId', 'profileId', { unique: false });
             }
             // Note: records in these stores are fully encrypted, so only the

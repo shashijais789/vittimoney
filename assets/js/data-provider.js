@@ -37,6 +37,43 @@ const DataProvider = {
   saveGoal(g) { this._check(); return this._impl.saveGoal(g); },
   deleteGoal(id) { this._check(); return this._impl.deleteGoal(id); },
 
+  // Calculator runs
+  listRuns(filter) { this._check(); return this._impl.listRuns(filter); },
+  saveRun(run) { this._check(); return this._impl.saveRun(run); },
+  deleteRun(id) { this._check(); return this._impl.deleteRun(id); },
+
+  // Planned investments
+  listSips() { this._check(); return this._impl.listSips(); },
+  saveSip(sip) { this._check(); return this._impl.saveSip(sip); },
+  deleteSip(id) { this._check(); return this._impl.deleteSip(id); },
+
+  // Budgets
+  getBudget(month) { this._check(); return this._impl.getBudget(month); },
+  saveBudget(budget) { this._check(); return this._impl.saveBudget(budget); },
+  deleteBudget(id) { this._check(); return this._impl.deleteBudget(id); },
+
+  // Holdings
+  listHoldings() { this._check(); return this._impl.listHoldings(); },
+  saveHolding(h) { this._check(); return this._impl.saveHolding(h); },
+  deleteHolding(id) { this._check(); return this._impl.deleteHolding(id); },
+
+  // Imported documents
+  listDocuments(filter) { this._check(); return this._impl.listDocuments(filter); },
+  saveDocument(doc) { this._check(); return this._impl.saveDocument(doc); },
+  approveDocument(id) { this._check(); return this._impl.approveDocument(id); },
+  deleteDocument(id) { this._check(); return this._impl.deleteDocument(id); },
+
+  // Monthly snapshots
+  listSnapshots() { this._check(); return this._impl.listSnapshots(); },
+  getLatestSnapshot() { this._check(); return this._impl.getLatestSnapshot(); },
+  saveSnapshot(s) { this._check(); return this._impl.saveSnapshot(s); },
+  deleteSnapshot(id) { this._check(); return this._impl.deleteSnapshot(id); },
+
+  // Categorisation rules
+  listCategoryRules() { this._check(); return this._impl.listCategoryRules(); },
+  saveCategoryRule(r) { this._check(); return this._impl.saveCategoryRule(r); },
+  deleteCategoryRule(id) { this._check(); return this._impl.deleteCategoryRule(id); },
+
   // Export / Import
   exportAll() { this._check(); return this._impl.exportAll(); },
   importAll(blob) { this._check(); return this._impl.importAll(blob); },
@@ -168,15 +205,98 @@ class LocalProvider {
     await this.store.delete('goals', id);
   }
 
+  async _saveIn(storeName, record) {
+    if (!record.id) record.id = this.crypto.generateId();
+    record.profileId = this.auth.currentProfileId;
+    const now = new Date().toISOString();
+    if (!record.createdAt) record.createdAt = now;
+    record.updatedAt = now;
+    await this.store.put(storeName, await this._encrypt(record));
+    return record;
+  }
+
+  async _listFrom(storeName, filter) {
+    filter = filter || {};
+    const stored = await this.store.getAll(storeName, 'profileId', this.auth.currentProfileId);
+    let records = await Promise.all(stored.map((s) => this._decrypt(s)));
+    for (const [key, value] of Object.entries(filter)) {
+      records = records.filter((r) => r[key] === value);
+    }
+    records.sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')));
+    return records;
+  }
+
+  // Calculator runs
+  listRuns(filter) { return this._listFrom('calculatorRuns', filter); }
+  saveRun(run) { return this._saveIn('calculatorRuns', run); }
+  deleteRun(id) { return this.store.delete('calculatorRuns', id); }
+
+  // Planned investments
+  listSips() { return this._listFrom('sips'); }
+  saveSip(sip) { return this._saveIn('sips', sip); }
+  deleteSip(id) { return this.store.delete('sips', id); }
+
+  // Budgets
+  async getBudget(month) {
+    const budgets = await this._listFrom('budgets', { month });
+    return budgets[0] || null;
+  }
+  saveBudget(budget) { return this._saveIn('budgets', budget); }
+  deleteBudget(id) { return this.store.delete('budgets', id); }
+
+  // Holdings
+  listHoldings() { return this._listFrom('holdings'); }
+  saveHolding(h) { return this._saveIn('holdings', h); }
+  deleteHolding(id) { return this.store.delete('holdings', id); }
+
+  // Imported documents
+  listDocuments(filter) { return this._listFrom('documents', filter); }
+  saveDocument(doc) { return this._saveIn('documents', doc); }
+  async approveDocument(id) {
+    const stored = await this.store.get('documents', id);
+    if (!stored) throw new Error('Document not found.');
+    const doc = await this._decrypt(stored);
+    doc.status = 'approved';
+    doc.updatedAt = new Date().toISOString();
+    await this.store.put('documents', await this._encrypt(doc));
+    return doc;
+  }
+  deleteDocument(id) { return this.store.delete('documents', id); }
+
+  // Monthly snapshots
+  listSnapshots() { return this._listFrom('snapshots'); }
+  async getLatestSnapshot() {
+    const snapshots = await this.listSnapshots();
+    return snapshots[0] || null;
+  }
+  saveSnapshot(s) { return this._saveIn('snapshots', s); }
+  deleteSnapshot(id) { return this.store.delete('snapshots', id); }
+
+  // Categorisation rules
+  listCategoryRules() { return this._listFrom('categoryRules'); }
+  saveCategoryRule(r) { return this._saveIn('categoryRules', r); }
+  deleteCategoryRule(id) { return this.store.delete('categoryRules', id); }
+
   async exportAll() {
     const profile = this.auth.currentProfile;
-    const accounts = await this.listAccounts();
-    const transactions = await this.listTransactions();
-    const loans = await this.listLoans();
-    const goals = await this.listGoals();
+    const [
+      accounts, transactions, loans, goals,
+      calculatorRuns, sips, budgets, holdings,
+      documents, snapshots, categoryRules
+    ] = await Promise.all([
+      this.listAccounts(), this.listTransactions(), this.listLoans(), this.listGoals(),
+      this.listRuns(), this.listSips(), this._listFrom('budgets'),
+      this.listHoldings(), this.listDocuments(), this.listSnapshots(),
+      this.listCategoryRules()
+    ]);
+    // Anonymous insights are intentionally not exported: they are not linked
+    // to a profile and are managed separately with Analytics.clear().
     return JSON.stringify({
+      schemaVersion: 2,
       profile: { id: profile.id, name: profile.name },
       accounts, transactions, loans, goals,
+      calculatorRuns, sips, budgets, holdings,
+      documents, snapshots, categoryRules,
       exportedAt: new Date().toISOString(),
     }, null, 2);
   }
@@ -185,14 +305,39 @@ class LocalProvider {
     let data;
     try { data = JSON.parse(json); } catch (e) { throw new Error('Invalid JSON file.'); }
     if (!data || typeof data !== 'object') throw new Error('Invalid data format.');
-    for (const key of ['accounts', 'transactions', 'loans', 'goals']) {
-      if (data[key] != null && !Array.isArray(data[key])) throw new Error(`"${key}" must be an array.`);
+
+    const arrayKeys = [
+      'accounts', 'transactions', 'loans', 'goals', 'calculatorRuns',
+      'sips', 'budgets', 'holdings', 'documents', 'snapshots', 'categoryRules'
+    ];
+    for (const key of arrayKeys) {
+      if (data[key] != null && !Array.isArray(data[key])) {
+        throw new Error(`"${key}" must be an array.`);
+      }
     }
+
+    const savers = [
+      ['accounts', (x) => x && x.name, (x) => this.saveAccount(x)],
+      ['transactions', (x) => x && x.amount != null && x.accountId, (x) => this.saveTransaction(x)],
+      ['loans', (x) => x && x.principal != null, (x) => this.saveLoan(x)],
+      ['goals', (x) => x && (x.name || x.kind), (x) => this.saveGoal(x)],
+      ['calculatorRuns', (x) => x && x.tool, (x) => this.saveRun(x)],
+      ['sips', (x) => x && x.amount != null, (x) => this.saveSip(x)],
+      ['budgets', (x) => x && x.month, (x) => this.saveBudget(x)],
+      ['holdings', (x) => x && x.type && x.value != null, (x) => this.saveHolding(x)],
+      ['documents', (x) => x && x.kind, (x) => this.saveDocument(x)],
+      ['snapshots', (x) => x && x.month, (x) => this.saveSnapshot(x)],
+      ['categoryRules', (x) => x && x.pattern && x.category, (x) => this.saveCategoryRule(x)]
+    ];
+
     let count = 0;
-    for (const a of (data.accounts || [])) { if (a && a.name) { await this.saveAccount(a); count++; } }
-    for (const t of (data.transactions || [])) { if (t && t.amount != null && t.accountId) { await this.saveTransaction(t); count++; } }
-    for (const l of (data.loans || [])) { if (l && l.principal != null) { await this.saveLoan(l); count++; } }
-    for (const g of (data.goals || [])) { if (g && g.name) { await this.saveGoal(g); count++; } }
+    for (const [key, valid, save] of savers) {
+      for (const record of (data[key] || [])) {
+        if (!valid(record)) continue;
+        await save(record);
+        count++;
+      }
+    }
     return count;
   }
 }
