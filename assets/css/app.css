@@ -177,7 +177,11 @@
 }
 
 .row-actions { display: flex; gap: 6px; flex-shrink: 0; }
-button.row-action.sm, button.danger.sm {
+.row-action.sm {
+  text-decoration: none;
+  white-space: nowrap;
+}
+.row-action.sm, button.danger.sm {
   background: transparent;
   border: 1px solid var(--border);
   color: var(--text-faint);
@@ -217,6 +221,65 @@ button.danger.sm:hover { color: var(--negative); border-color: var(--negative); 
 }
 .dash-actions .outline { text-decoration: none; }
 .status-ok { color: var(--positive); }
+
+/* --- Goals + loans --- */
+.goal-list, .loan-list { display: grid; gap: 8px; }
+.goal-row, .loan-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.goal-main, .loan-main { flex: 1; min-width: 0; display: grid; gap: 6px; }
+.goal-title, .loan-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.goal-badge {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+  background: var(--accent-soft);
+  border-radius: 999px;
+  padding: 3px 8px;
+}
+.goal-badge.plan { color: var(--topup); background: transparent; border: 1px solid var(--border-strong); }
+.goal-sub, .loan-sub { font-size: 12px; color: var(--text-muted); overflow-wrap: anywhere; }
+.goal-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+  max-width: 340px;
+}
+.goal-progress i { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
+.goal-value, .loan-value {
+  display: grid;
+  gap: 2px;
+  text-align: right;
+  white-space: nowrap;
+}
+.goal-value strong, .loan-value strong {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.goal-value small, .loan-value small { font-size: 11px; color: var(--text-faint); }
+
+@media (max-width: 640px) {
+  .goal-row, .loan-row { flex-wrap: wrap; }
+  .goal-main, .loan-main { flex-basis: 100%; }
+  .goal-value, .loan-value { text-align: left; }
+  .row-actions { margin-left: auto; }
+}
 
 /* --- Consent + plan panels --- */
 .consent-row {

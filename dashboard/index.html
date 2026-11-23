@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/css/base.css?v=20">
-<link rel="stylesheet" href="../assets/css/app.css?v=20">
+<link rel="stylesheet" href="../assets/css/base.css?v=21">
+<link rel="stylesheet" href="../assets/css/app.css?v=21">
 </head>
 <body>
 
@@ -272,6 +272,117 @@
     </div>
   </form>
 
+  <!-- Goals -->
+  <div class="section-label" id="goalsSection" style="margin-top:24px">Goals</div>
+  <div class="dash-card">
+    <div id="goalList" class="goal-list">
+      <p class="empty-state">No goals yet. Add a savings target to track your progress.</p>
+    </div>
+    <button class="outline" id="addGoalBtn" style="margin-top:12px" aria-controls="goalForm" aria-expanded="false">+ Add goal</button>
+  </div>
+
+  <!-- Add / edit goal form (hidden) -->
+  <form class="form-card" id="goalForm" style="display:none;margin-top:12px">
+    <h3 id="goalFormTitle" style="margin:0 0 12px">New goal</h3>
+    <div class="form-fields cols-3">
+      <div class="form-group">
+        <label for="goalName">Name</label>
+        <input type="text" id="goalName" placeholder="Emergency fund">
+      </div>
+      <div class="form-group input-suffix" data-suffix="&#8377;">
+        <label for="goalTarget">Target amount</label>
+        <input type="number" id="goalTarget" placeholder="200000" step="0.01" min="0">
+      </div>
+      <div class="form-group input-suffix" data-suffix="&#8377;">
+        <label for="goalSaved">Saved so far</label>
+        <input type="number" id="goalSaved" placeholder="0" step="0.01" min="0">
+      </div>
+      <div class="form-group">
+        <label for="goalDate">Target date</label>
+        <input type="date" id="goalDate">
+      </div>
+      <div class="form-group input-suffix" data-suffix="&#8377;">
+        <label for="goalMonthly">Monthly contribution <span class="opt-label">(optional)</span></label>
+        <input type="number" id="goalMonthly" placeholder="5000" step="0.01" min="0">
+      </div>
+    </div>
+    <div class="error" id="goalError" role="alert" aria-live="polite"></div>
+    <div style="display:flex;gap:12px">
+      <button class="calc-btn" id="saveGoalBtn" type="submit">Save</button>
+      <button class="outline" id="cancelGoalBtn" type="button">Cancel</button>
+    </div>
+  </form>
+
+  <!-- Loans -->
+  <div class="section-label" id="loansSection" style="margin-top:24px">Loans</div>
+  <div class="dash-card">
+    <div class="dash-row" style="margin-bottom:16px">
+      <div class="dash-mini">
+        <span class="dash-mini-label">Total outstanding</span>
+        <span class="dash-mini-val" id="loanTotalOutstanding">₹0.00</span>
+      </div>
+      <div class="dash-mini">
+        <span class="dash-mini-label">Monthly EMI</span>
+        <span class="dash-mini-val" id="loanTotalEmi">₹0.00</span>
+      </div>
+      <div class="dash-mini">
+        <span class="dash-mini-label">Interest left</span>
+        <span class="dash-mini-val" id="loanTotalInterest">₹0.00</span>
+      </div>
+    </div>
+    <div id="loanList" class="loan-list">
+      <p class="empty-state">No loans yet. Add one to see EMI and payoff estimates.</p>
+    </div>
+    <button class="outline" id="addLoanBtn" style="margin-top:12px" aria-controls="loanForm" aria-expanded="false">+ Add loan</button>
+  </div>
+
+  <!-- Add / edit loan form (hidden) -->
+  <form class="form-card" id="loanForm" style="display:none;margin-top:12px">
+    <h3 id="loanFormTitle" style="margin:0 0 12px">New loan</h3>
+    <div class="form-fields cols-3">
+      <div class="form-group">
+        <label for="loanName">Name</label>
+        <input type="text" id="loanName" placeholder="Home loan">
+      </div>
+      <div class="form-group">
+        <label for="loanType">Type</label>
+        <select id="loanType">
+          <option value="home">Home</option>
+          <option value="car">Car</option>
+          <option value="education">Education</option>
+          <option value="personal">Personal</option>
+          <option value="credit">Credit card</option>
+          <option value="other">Other</option>
+        </select>
+      </div>
+      <div class="form-group input-suffix" data-suffix="&#8377;">
+        <label for="loanPrincipal">Outstanding principal</label>
+        <input type="number" id="loanPrincipal" placeholder="500000" step="0.01" min="0">
+      </div>
+      <div class="form-group">
+        <label for="loanRate">Annual interest rate <span class="opt-label">(%)</span></label>
+        <input type="number" id="loanRate" placeholder="8.5" step="0.01" min="0">
+      </div>
+      <div class="form-group">
+        <label for="loanMonths">Months remaining</label>
+        <input type="number" id="loanMonths" placeholder="120" step="1" min="1">
+      </div>
+      <div class="form-group input-suffix" data-suffix="&#8377;">
+        <label for="loanEmi">Monthly EMI <span class="opt-label">(optional)</span></label>
+        <input type="number" id="loanEmi" placeholder="Calculated" step="0.01" min="0">
+      </div>
+      <div class="form-group">
+        <label for="loanStart">Start date <span class="opt-label">(optional)</span></label>
+        <input type="date" id="loanStart">
+      </div>
+    </div>
+    <div class="error" id="loanError" role="alert" aria-live="polite"></div>
+    <div style="display:flex;gap:12px">
+      <button class="calc-btn" id="saveLoanBtn" type="submit">Save</button>
+      <button class="outline" id="cancelLoanBtn" type="button">Cancel</button>
+    </div>
+  </form>
+
   <!-- Actions -->
   <div class="dash-actions">
     <button class="outline" id="lockBtn">🔒 Lock</button>
@@ -309,14 +420,14 @@
 
 <script src="../assets/js/theme.js"></script>
 <script src="../assets/js/currency.js"></script>
-<script src="../assets/js/store.js?v=20"></script>
+<script src="../assets/js/store.js?v=21"></script>
 <script src="../assets/js/crypto.js"></script>
-<script src="../assets/js/auth.js?v=20"></script>
-<script src="../assets/js/analytics.js?v=20"></script>
-<script src="../assets/js/data-provider.js?v=20"></script>
-<script src="../assets/js/finance.js?v=20"></script>
-<script src="../assets/js/plan.js?v=20"></script>
-<script src="../assets/js/app.js?v=20"></script>
+<script src="../assets/js/auth.js?v=21"></script>
+<script src="../assets/js/analytics.js?v=21"></script>
+<script src="../assets/js/data-provider.js?v=21"></script>
+<script src="../assets/js/finance.js?v=21"></script>
+<script src="../assets/js/plan.js?v=21"></script>
+<script src="../assets/js/app.js?v=21"></script>
 <script>
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('../sw.js').catch(() => {});
@@ -752,6 +863,7 @@
   await load();
 })();
 </script>
-<script src="../assets/js/dashboard-plan.js?v=20"></script>
+<script src="../assets/js/dashboard-records.js?v=21"></script>
+<script src="../assets/js/dashboard-plan.js?v=21"></script>
 </body>
 </html>
