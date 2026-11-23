@@ -16,7 +16,7 @@ ACL lock blocked unlink/rename on old `index.html`, `calculators/home-loan/index
 - [ ] Phase 3: SMS parsing (Android User Consent API; iOS share sheet)
 - [ ] Phase 4: Supabase provider + phone OTP, Razorpay subscriptions
 - [ ] Phase 5: Capacitor shell with device keystore / biometric unlock
-- [ ] Add CSP (needs inline scripts moved to files first)
+- [x] Add CSP (inline scripts moved to external JS files)
 - [x] Edit accounts and transactions
 - [x] Goals and loans UI
 
