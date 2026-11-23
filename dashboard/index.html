@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/css/base.css?v=22">
-<link rel="stylesheet" href="../assets/css/app.css?v=22">
+<link rel="stylesheet" href="../assets/css/base.css?v=23">
+<link rel="stylesheet" href="../assets/css/app.css?v=23">
 </head>
 <body>
 
@@ -176,6 +176,64 @@
       </div>
     </div>
   </div>
+
+  <!-- Monthly budget -->
+  <div class="section-label" id="budgetSection" style="margin-top:24px">Monthly budget</div>
+  <div class="dash-card">
+    <div class="dash-card-head">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <button class="budget-nav" id="budgetPrev" type="button" aria-label="Previous month">&#8249;</button>
+        <span class="budget-month" id="budgetMonthLabel"></span>
+        <button class="budget-nav" id="budgetNext" type="button" aria-label="Next month">&#8250;</button>
+        <button class="budget-today" id="budgetToday" type="button">This month</button>
+      </div>
+    </div>
+    <div class="dash-row" style="margin-bottom:16px">
+      <div class="dash-mini">
+        <span class="dash-mini-label">Budgeted</span>
+        <span class="dash-mini-val" id="budgetTotalLimit">₹0.00</span>
+      </div>
+      <div class="dash-mini">
+        <span class="dash-mini-label">Spent</span>
+        <span class="dash-mini-val" id="budgetTotalActual">₹0.00</span>
+      </div>
+      <div class="dash-mini">
+        <span class="dash-mini-label">Remaining</span>
+        <span class="dash-mini-val" id="budgetTotalRemaining">₹0.00</span>
+      </div>
+      <div class="dash-mini">
+        <span class="dash-mini-label">Status</span>
+        <span class="dash-mini-val" id="budgetStatus">No budget set</span>
+      </div>
+    </div>
+    <div id="budgetList" class="budget-list">
+      <p class="empty-state">No spending or limits yet for this month. Set a budget to get started.</p>
+    </div>
+    <div class="dash-actions">
+      <button class="outline" id="editBudgetBtn" style="margin-top:12px" aria-controls="budgetForm" aria-expanded="false">+ Set budget</button>
+    </div>
+  </div>
+
+  <!-- Add / edit budget form (hidden) -->
+  <form class="form-card" id="budgetForm" style="display:none;margin-top:12px">
+    <h3 id="budgetFormTitle" style="margin:0 0 12px">Set monthly budget</h3>
+    <p class="dash-card-sub" style="margin-bottom:16px">Leave a category blank for no limit. Amounts reset each month.</p>
+    <div class="form-fields cols-3">
+      <div class="form-group input-suffix" data-suffix="&#8377;"><label for="budget_food">Food &amp; dining</label><input type="number" id="budget_food" step="0.01" min="0" placeholder="0"></div>
+      <div class="form-group input-suffix" data-suffix="&#8377;"><label for="budget_transport">Transport</label><input type="number" id="budget_transport" step="0.01" min="0" placeholder="0"></div>
+      <div class="form-group input-suffix" data-suffix="&#8377;"><label for="budget_shopping">Shopping</label><input type="number" id="budget_shopping" step="0.01" min="0" placeholder="0"></div>
+      <div class="form-group input-suffix" data-suffix="&#8377;"><label for="budget_bills">Bills &amp; utilities</label><input type="number" id="budget_bills" step="0.01" min="0" placeholder="0"></div>
+      <div class="form-group input-suffix" data-suffix="&#8377;"><label for="budget_health">Health</label><input type="number" id="budget_health" step="0.01" min="0" placeholder="0"></div>
+      <div class="form-group input-suffix" data-suffix="&#8377;"><label for="budget_entertainment">Entertainment</label><input type="number" id="budget_entertainment" step="0.01" min="0" placeholder="0"></div>
+      <div class="form-group input-suffix" data-suffix="&#8377;"><label for="budget_other">Other</label><input type="number" id="budget_other" step="0.01" min="0" placeholder="0"></div>
+    </div>
+    <div class="error" id="budgetError" role="alert" aria-live="polite"></div>
+    <div style="display:flex;gap:12px">
+      <button class="calc-btn" id="saveBudgetBtn" type="submit">Save</button>
+      <button class="outline" id="cancelBudgetBtn" type="button">Cancel</button>
+      <button class="outline" id="deleteBudgetBtn" type="button" style="display:none">Delete budget</button>
+    </div>
+  </form>
 
   <!-- Accounts -->
   <div class="section-label" id="accountsSection" style="margin-top:24px">Accounts</div>
@@ -421,17 +479,18 @@
 
 <script src="../assets/js/theme.js"></script>
 <script src="../assets/js/currency.js"></script>
-<script src="../assets/js/store.js?v=22"></script>
+<script src="../assets/js/store.js?v=23"></script>
 <script src="../assets/js/crypto.js"></script>
-<script src="../assets/js/auth.js?v=22"></script>
-<script src="../assets/js/analytics.js?v=22"></script>
-<script src="../assets/js/data-provider.js?v=22"></script>
-<script src="../assets/js/finance.js?v=22"></script>
-<script src="../assets/js/plan.js?v=22"></script>
-<script src="../assets/js/app.js?v=22"></script>
-<script src="../assets/js/sw-register.js?v=22"></script>
-<script src="../assets/js/dashboard.js?v=22"></script>
-<script src="../assets/js/dashboard-records.js?v=22"></script>
-<script src="../assets/js/dashboard-plan.js?v=22"></script>
+<script src="../assets/js/auth.js?v=23"></script>
+<script src="../assets/js/analytics.js?v=23"></script>
+<script src="../assets/js/data-provider.js?v=23"></script>
+<script src="../assets/js/finance.js?v=23"></script>
+<script src="../assets/js/plan.js?v=23"></script>
+<script src="../assets/js/app.js?v=23"></script>
+<script src="../assets/js/sw-register.js?v=23"></script>
+<script src="../assets/js/dashboard-budget.js?v=23"></script>
+<script src="../assets/js/dashboard.js?v=23"></script>
+<script src="../assets/js/dashboard-records.js?v=23"></script>
+<script src="../assets/js/dashboard-plan.js?v=23"></script>
 </body>
 </html>

@@ -96,6 +96,9 @@
     accounts.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
     transactions = await DataProvider.listTransactions();
     render();
+    // The budget section derives its actuals from transactions; keep it in
+    // sync after any add/edit/delete without coupling the two modules.
+    document.dispatchEvent(new Event('vm:transactions-changed'));
   }
 
   function render() {

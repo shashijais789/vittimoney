@@ -79,6 +79,7 @@ window.AppReady = (async function () {
         <a href="${dashboardHref('dashboard/index.html#planSetup')}">Money snapshot</a>
         <a href="${dashboardHref('dashboard/index.html#planSummary')}">Income &amp; FIRE</a>
         <a href="${dashboardHref('dashboard/index.html#cashflowSection')}">Cash flow &amp; net worth</a>
+        <a href="${dashboardHref('dashboard/index.html#budgetSection')}">Monthly budget</a>
         <a href="${dashboardHref('dashboard/index.html#accountsSection')}">Accounts &amp; investments</a>
         <a href="${dashboardHref('dashboard/index.html#transactionsSection')}">Transactions</a>
         <a href="${dashboardHref('dashboard/index.html#goalsSection')}">Goals</a>

@@ -222,6 +222,59 @@ button.danger.sm:hover { color: var(--negative); border-color: var(--negative); 
 .dash-actions .outline { text-decoration: none; }
 .status-ok { color: var(--positive); }
 
+/* --- Monthly budget --- */
+.budget-nav, .budget-today {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+}
+.budget-today { font-size: 12px; padding: 0 12px; min-width: 0; }
+.budget-nav:hover, .budget-today:hover { color: var(--accent); border-color: var(--accent); }
+.budget-month {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 600;
+  min-width: 145px;
+  text-align: center;
+}
+.budget-list { display: grid; gap: 10px; }
+.budget-row {
+  display: flex;
+  align-items: center;
+  padding: 11px 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.budget-row[data-state="over"] { border-color: var(--negative); }
+.budget-main { flex: 1; min-width: 0; display: grid; gap: 6px; }
+.budget-title { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+.budget-pct {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.budget-pct.warn { color: var(--accent-text); }
+.budget-pct.over { color: var(--negative); font-weight: 600; }
+.budget-sub { font-size: 12px; color: var(--text-muted); overflow-wrap: anywhere; }
+.budget-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+  max-width: 420px;
+}
+.budget-bar i { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
+.budget-row[data-state="over"] .budget-bar i { background: var(--negative); }
+.budget-row[data-state="warn"] .budget-bar i { background: var(--accent-text); }
+
 /* --- Goals + loans --- */
 .goal-list, .loan-list { display: grid; gap: 8px; }
 .goal-row, .loan-row {
