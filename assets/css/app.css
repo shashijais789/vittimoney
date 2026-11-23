@@ -176,21 +176,31 @@
   white-space: nowrap;
 }
 
-button.danger.sm {
+.row-actions { display: flex; gap: 6px; flex-shrink: 0; }
+button.row-action.sm, button.danger.sm {
   background: transparent;
   border: 1px solid var(--border);
   color: var(--text-faint);
   padding: 6px 10px;
   min-height: 44px;
   min-width: 44px;
-  font-size: 16px;
+  font-size: 12px;
+  font-weight: 600;
   line-height: 1;
   border-radius: var(--radius-sm);
   cursor: pointer;
   flex-shrink: 0;
   transition: color 0.15s ease, border-color 0.15s ease;
 }
+button.danger.sm { font-size: 16px; }
+button.row-action.sm:hover { color: var(--accent); border-color: var(--accent); background: transparent; }
 button.danger.sm:hover { color: var(--negative); border-color: var(--negative); background: transparent; }
+
+@media (max-width: 520px) {
+  .account-row, .tx-row { flex-wrap: wrap; }
+  .account-info, .tx-info { flex-basis: 100%; }
+  .row-actions { margin-left: auto; }
+}
 
 .empty-state {
   color: var(--text-faint);

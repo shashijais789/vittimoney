@@ -17,7 +17,8 @@ ACL lock blocked unlink/rename on old `index.html`, `calculators/home-loan/index
 - [ ] Phase 4: Supabase provider + phone OTP, Razorpay subscriptions
 - [ ] Phase 5: Capacitor shell with device keystore / biometric unlock
 - [ ] Add CSP (needs inline scripts moved to files first)
-- [ ] Edit (not just delete) for accounts and transactions; goals and loans UI
+- [x] Edit accounts and transactions
+- [ ] Goals and loans UI
 
 ## 🔜 Next tools (marked "Soon" on the site)
 - (none — all five tools live. Roadmap ideas welcome.)
