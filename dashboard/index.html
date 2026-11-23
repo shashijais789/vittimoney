@@ -49,73 +49,35 @@
     <p class="page-sub" id="welcomeSub">Loading…</p>
   </header>
 
-  <!-- First-run income snapshot -->
+  <!-- First-run / edit money snapshot -->
   <section class="form-card" id="planSetup" style="display:none;margin-top:16px" aria-labelledby="planSetupTitle">
     <h2 id="planSetupTitle" style="margin:0 0 8px">Set up your money snapshot</h2>
-    <p class="dash-card-sub" style="margin-bottom:16px">Three required fields. Everything else can be added later.</p>
+    <p class="dash-card-sub" style="margin-bottom:16px">Three details to shape your plan. Everything else starts simple: no assets, conservative risk, and retirement at 60.</p>
     <form id="planSetupForm">
-      <div class="form-fields cols-3">
+      <div class="form-fields cols-2">
+        <div class="form-group">
+          <label for="setupIncomePeriod">Income period</label>
+          <select id="setupIncomePeriod">
+            <option value="monthly" selected>Gross monthly income</option>
+            <option value="annual">Gross annual income</option>
+          </select>
+        </div>
         <div class="form-group input-suffix" data-suffix="&#8377;">
-          <label for="setupIncome">Gross monthly income <span aria-hidden="true">*</span></label>
+          <label for="setupIncome">Gross income <span aria-hidden="true">*</span></label>
           <input type="number" id="setupIncome" min="0" step="500" required placeholder="1,00,000">
         </div>
         <div class="form-group">
-          <label for="setupAge">Current age <span aria-hidden="true">*</span></label>
-          <input type="number" id="setupAge" min="18" max="100" step="1" required placeholder="30">
+          <label for="setupDob">Date of birth <span aria-hidden="true">*</span></label>
+          <input type="date" id="setupDob" min="1926-01-01" required>
         </div>
         <div class="form-group input-suffix" data-suffix="&#8377;">
-          <label for="setupExpenses">Current monthly expenses <span aria-hidden="true">*</span></label>
+          <label for="setupExpenses">Monthly expenses <span aria-hidden="true">*</span></label>
           <input type="number" id="setupExpenses" min="0" step="500" required placeholder="50,000">
-        </div>
-      </div>
-      <div class="form-fields cols-3">
-        <div class="form-group input-suffix" data-suffix="&#8377;">
-          <label for="setupCorpus">Current investable corpus <span class="opt-label">optional</span></label>
-          <input type="number" id="setupCorpus" min="0" step="1000" value="0">
-        </div>
-        <div class="form-group">
-          <label for="setupTargetAge">Target FIRE age <span class="opt-label">optional</span></label>
-          <input type="number" id="setupTargetAge" min="18" max="100" step="1" value="50">
-        </div>
-        <div class="form-group">
-          <label for="setupRisk">Risk profile <span class="opt-label">optional</span></label>
-          <select id="setupRisk">
-            <option value="conservative">Conservative</option>
-            <option value="regular" selected>Regular</option>
-            <option value="aggressive">Aggressive</option>
-          </select>
         </div>
       </div>
       <div class="error" id="planSetupError" role="alert" aria-live="polite"></div>
       <button type="submit" class="calc-btn" style="margin-top:12px">Save snapshot</button>
     </form>
-  </section>
-
-  <!-- Consent -->
-  <section class="dash-card" id="insightsCard" style="display:none;margin-top:16px" aria-labelledby="insightsTitle">
-    <div class="dash-card-head">
-      <span class="dash-card-title" id="insightsTitle">Anonymous insights</span>
-      <span class="dash-card-sub">Off by default · stored on this device only</span>
-    </div>
-    <label class="consent-row" for="insightsToggle">
-      <input type="checkbox" id="insightsToggle">
-      <span>Help improve VittiMoney with broad, non-identifying signals stored in this browser.</span>
-    </label>
-    <details class="consent-details">
-      <summary>What would be collected?</summary>
-      <ul>
-        <li>Example: <code>ageBand: "25-34"</code>, not your date of birth.</li>
-        <li>Example: <code>incomeBand: "₹50k-₹1L / month"</code>, not your exact income.</li>
-        <li>Example: <code>expenseBands: { food: "₹5k-₹10k" }</code>, not transaction descriptions.</li>
-        <li>Example: <code>taxRegime: "new"</code> and <code>savingsRateBand: "20-30%"</code>.</li>
-        <li>Never: name, email, phone, PAN, Aadhaar, account numbers, UPI IDs, passphrases, file names, raw statements or exact dates.</li>
-      </ul>
-      <p>Nothing is uploaded. If remote analytics is added later, we will ask again before sending anything.</p>
-    </details>
-    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:12px">
-      <button class="outline" id="clearInsightsBtn">Delete insights on this device</button>
-    </div>
-    <p class="dash-card-sub" id="insightsStatus" role="status" aria-live="polite" style="margin-top:10px"></p>
   </section>
 
   <!-- Income / FIRE / allocation summary -->
@@ -143,7 +105,7 @@
         <div class="dash-mini"><span class="dash-mini-label">Gap</span><span class="dash-mini-val" id="planFireGap">₹0</span></div>
         <div class="dash-mini"><span class="dash-mini-label">SIP needed</span><span class="dash-mini-val" id="planFireSip">₹0</span></div>
       </div>
-      <button class="outline" id="editFireBtn" style="margin-top:12px">Edit FIRE goal</button>
+      <button class="outline" id="editFireBtn" style="margin-top:12px">Edit money snapshot</button>
     </div>
 
     <div class="dash-card">
@@ -162,7 +124,7 @@
       <div id="planAllocation" class="ladder-list"><p class="empty-state">No allocation yet.</p></div>
     </div>
 
-    <div class="dash-card">
+    <div class="dash-card" id="savedRunsSection">
       <div class="dash-card-head">
         <span class="dash-card-title">Saved calculator runs</span>
         <span class="dash-card-sub">From your calculators</span>
@@ -172,7 +134,7 @@
   </section>
 
   <!-- Net worth + monthly summary -->
-  <div class="dash-grid">
+  <div class="dash-grid" id="cashflowSection">
     <div class="dash-card dash-card-wide">
       <div class="dash-card-head">
         <span class="dash-card-title">Net worth</span>
@@ -214,7 +176,7 @@
   </div>
 
   <!-- Accounts -->
-  <div class="section-label" style="margin-top:24px">Accounts</div>
+  <div class="section-label" id="accountsSection" style="margin-top:24px">Accounts</div>
   <div class="dash-card">
     <div id="accountsList" class="accounts-list">
       <p class="empty-state">No accounts yet. Add one to get started.</p>
@@ -253,7 +215,7 @@
   </div>
 
   <!-- Transactions -->
-  <div class="section-label" style="margin-top:24px">Recent transactions</div>
+  <div class="section-label" id="transactionsSection" style="margin-top:24px">Recent transactions</div>
   <div class="dash-card">
     <div id="txList" class="tx-list">
       <p class="empty-state">No transactions yet.</p>
@@ -346,13 +308,14 @@
 
 <script src="../assets/js/theme.js"></script>
 <script src="../assets/js/currency.js"></script>
-<script src="../assets/js/store.js?v=12"></script>
+<script src="../assets/js/store.js?v=15"></script>
 <script src="../assets/js/crypto.js"></script>
-<script src="../assets/js/auth.js?v=12"></script>
-<script src="../assets/js/analytics.js?v=12"></script>
-<script src="../assets/js/data-provider.js?v=12"></script>
-<script src="../assets/js/finance.js?v=12"></script>
-<script src="../assets/js/app.js?v=12"></script>
+<script src="../assets/js/auth.js?v=15"></script>
+<script src="../assets/js/analytics.js?v=15"></script>
+<script src="../assets/js/data-provider.js?v=15"></script>
+<script src="../assets/js/finance.js?v=15"></script>
+<script src="../assets/js/plan.js?v=15"></script>
+<script src="../assets/js/app.js?v=15"></script>
 <script>
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('../sw.js').catch(() => {});
@@ -662,6 +625,6 @@
   await load();
 })();
 </script>
-<script src="../assets/js/dashboard-plan.js?v=12"></script>
+<script src="../assets/js/dashboard-plan.js?v=15"></script>
 </body>
 </html>

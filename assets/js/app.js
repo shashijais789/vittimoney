@@ -28,9 +28,65 @@ window.AppReady = (async function () {
     window.AppInitError = e;
   }
 
-  // Update nav auth link
+  // Update nav auth link and inject the planning menu
   const navLinks = document.querySelector('.nav-links');
   if (navLinks) {
+    const oldPlan = navLinks.querySelector('.plan-nav');
+    if (oldPlan) oldPlan.remove();
+
+    const dashboardHref = (path) => {
+      const target = base + path;
+      if (Auth.isLoggedIn()) return target;
+      return base + 'login/index.html?redirect=' + encodeURIComponent(target);
+    };
+    const plan = document.createElement('div');
+    plan.className = 'plan-nav nav-dropdown';
+    plan.innerHTML = `
+      <button class="nav-dropdown-trigger" type="button" aria-label="Plan" aria-expanded="false" aria-controls="planMenu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 19V9m5 10V5m5 14v-7m5 7V8"/></svg>
+        <span class="plan-nav-label">Plan</span>
+        <svg class="nav-dropdown-chevron" viewBox="0 0 10 6" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m1 1 4 4 4-4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <div class="nav-dropdown-menu" id="planMenu" hidden>
+        <p class="nav-dropdown-group">Your dashboard</p>
+        <a href="${dashboardHref('dashboard/index.html#planSetup')}">Money snapshot</a>
+        <a href="${dashboardHref('dashboard/index.html#planSummary')}">Income &amp; FIRE</a>
+        <a href="${dashboardHref('dashboard/index.html#cashflowSection')}">Cash flow &amp; net worth</a>
+        <a href="${dashboardHref('dashboard/index.html#accountsSection')}">Accounts &amp; investments</a>
+        <a href="${dashboardHref('dashboard/index.html#transactionsSection')}">Transactions</a>
+        <a href="${dashboardHref('dashboard/index.html#savedRunsSection')}">Saved runs</a>
+        <p class="nav-dropdown-group">Calculators</p>
+        <a href="${base}calculators/income-tax/index.html">Income tax</a>
+        <a href="${base}calculators/sip-goal/index.html">SIP goal</a>
+        <a href="${base}calculators/fire-number/index.html">FIRE number</a>
+        <a href="${base}calculators/home-loan/index.html">Home loan</a>
+        <a href="${base}calculators/index.html">All calculators</a>
+      </div>
+    `;
+    const toolsLink = navLinks.querySelector('a[href$="tools/index.html"]');
+    if (toolsLink && toolsLink.nextSibling) navLinks.insertBefore(plan, toolsLink.nextSibling);
+    else navLinks.appendChild(plan);
+
+    const trigger = plan.querySelector('.nav-dropdown-trigger');
+    const menu = plan.querySelector('.nav-dropdown-menu');
+    const setOpen = (open) => {
+      menu.hidden = !open;
+      trigger.setAttribute('aria-expanded', String(open));
+    };
+    trigger.addEventListener('click', (event) => {
+      event.stopPropagation();
+      setOpen(menu.hidden);
+    });
+    plan.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') { setOpen(false); trigger.focus(); }
+    });
+    document.addEventListener('click', (event) => {
+      if (!plan.contains(event.target)) setOpen(false);
+    });
+    menu.addEventListener('click', (event) => {
+      if (event.target.closest('a')) setOpen(false);
+    });
+
     const old = navLinks.querySelector('.auth-nav');
     if (old) old.remove();
     const link = document.createElement('a');
@@ -58,7 +114,7 @@ window.AppReady = (async function () {
   const requiresAuth = (document.body && document.body.dataset.requiresAuth === 'true') ||
     (document.documentElement && document.documentElement.dataset.requiresAuth === 'true');
   if (requiresAuth && !Auth.isLoggedIn()) {
-    const target = window.location.pathname + window.location.search;
+    const target = window.location.pathname + window.location.search + window.location.hash;
     window.location.replace(base + 'login/index.html?redirect=' + encodeURIComponent(target));
     return false;
   }

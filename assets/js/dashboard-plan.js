@@ -1,6 +1,7 @@
-// dashboard-plan.js — income-driven snapshot, FIRE plan and local consent UI.
+// dashboard-plan.js — income-driven snapshot and FIRE plan.
 // Kept separate from the existing ledger script so account/transaction CRUD
-// stays unchanged while the holistic dashboard is introduced.
+// stays unchanged while the holistic dashboard is introduced. Insight consent
+// is collected at signup and managed from the privacy page.
 
 (async function () {
   'use strict';
@@ -30,9 +31,21 @@
     ));
   }
 
-  function monthKey(date) {
-    const d = date || new Date();
-    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  function setDobMax() {
+    const dob = $('setupDob');
+    if (dob) dob.max = new Date().toISOString().slice(0, 10);
+  }
+
+  // The summary is revealed after unlock, which can move anchor targets down
+  // after the browser's initial hash scroll. Re-run it once our UI is rendered.
+  function scrollToHash() {
+    if (!window.location.hash) return;
+    let id;
+    try { id = decodeURIComponent(window.location.hash.slice(1)); } catch (e) { return; }
+    requestAnimationFrame(() => {
+      const target = document.getElementById(id);
+      if (target) target.scrollIntoView({ block: 'start' });
+    });
   }
 
   function loanEmi(loan) {
@@ -56,36 +69,6 @@
     sips: []
   };
 
-  async function wireConsent() {
-    const card = $('insightsCard');
-    if (!card) return;
-    card.style.display = '';
-    const toggle = $('insightsToggle');
-    const status = $('insightsStatus');
-    const consent = await window.Analytics.getConsent();
-
-    function setStatus(enabled) {
-      status.textContent = enabled
-        ? 'On. Anonymous insights are stored in this browser only. Nothing is uploaded.'
-        : 'Off. No insights are stored.';
-    }
-
-    toggle.checked = !!consent.enabled;
-    setStatus(consent.enabled);
-
-    toggle.addEventListener('change', async () => {
-      await window.Analytics.setLocalConsent(toggle.checked);
-      setStatus(toggle.checked);
-    });
-
-    $('clearInsightsBtn').addEventListener('click', async () => {
-      if (!confirm('Delete all anonymous insights stored on this device?')) return;
-      await window.Analytics.clear();
-      toggle.checked = false;
-      setStatus(false);
-    });
-  }
-
   async function load() {
     const [snapshots, goals, holdings, loans, runs, sips] = await Promise.all([
       window.DataProvider.listSnapshots(),
@@ -107,11 +90,14 @@
       $('planSetup').style.display = '';
       $('planSummary').style.display = 'none';
       $('planSetupTitle').textContent = 'Set up your money snapshot';
+      setDobMax();
       state.editing = false;
+      scrollToHash();
       return;
     }
 
     render();
+    scrollToHash();
   }
 
   function derive() {
@@ -129,11 +115,11 @@
 
     const fire = finance.fire({
       currentAge: Number(inputs.age) || 30,
-      targetAge: Number(inputs.targetAge || goal.targetAge) || 50,
+      targetAge: Number(inputs.targetAge || goal.targetAge) || 60,
       monthlyExpenses: Number(inputs.expenses) || 0,
       currentCorpus: Number(inputs.corpus) || 0,
       inflation: Number(goal.inflation != null ? goal.inflation : 6),
-      expectedReturn: Number(goal.expectedReturn != null ? goal.expectedReturn : 11),
+      expectedReturn: Number(goal.expectedReturn != null ? goal.expectedReturn : 8),
       swr: Number(goal.swr != null ? goal.swr : 4),
       lifestyle: goal.lifestyle || 'standard',
       partTimeIncome: Number(goal.partTimeIncome) || 0
@@ -176,7 +162,7 @@
       (cash.emiOutflow > 0 ? ' and ' + money(cash.emiOutflow) + '/mo of EMIs' : '') +
       '. Savings rate: ' + cash.savingsRate.toFixed(1) + '%.';
 
-    const targetAge = Number(inputs.targetAge || goal.targetAge) || 50;
+    const targetAge = Number(inputs.targetAge || goal.targetAge) || 60;
     $('planFireAge').textContent = 'Target age ' + targetAge;
     $('planFireTarget').textContent = money(fire.targetAtRetirement);
     $('planFireGap').textContent = money(fire.gap);
@@ -255,15 +241,13 @@
   function showEdit() {
     if (!state.snapshot) return;
     const inputs = state.snapshot.inputs || {};
-    const goal = state.goal || {};
+    setDobMax();
     $('planSetup').style.display = '';
-    $('planSetupTitle').textContent = 'Edit your financial plan';
-    $('setupIncome').value = inputs.income || '';
-    $('setupAge').value = inputs.age || '';
+    $('planSetupTitle').textContent = 'Edit your money snapshot';
+    $('setupIncomePeriod').value = inputs.incomePeriod || 'monthly';
+    $('setupIncome').value = inputs.grossIncome != null ? inputs.grossIncome : (inputs.income || '');
+    $('setupDob').value = inputs.dob || '';
     $('setupExpenses').value = inputs.expenses || '';
-    $('setupCorpus').value = inputs.corpus || 0;
-    $('setupTargetAge').value = inputs.targetAge || goal.targetAge || 50;
-    $('setupRisk').value = goal.riskProfile || inputs.riskProfile || 'regular';
     state.editing = true;
     $('setupIncome').focus();
   }
@@ -272,113 +256,33 @@
     event.preventDefault();
     const err = $('planSetupError');
     err.textContent = '';
+    const button = $('planSetupForm').querySelector('button[type="submit"]');
 
-    const income = Number($('setupIncome').value);
-    const age = Number($('setupAge').value);
-    const expenses = Number($('setupExpenses').value);
-    const corpus = Number($('setupCorpus').value) || 0;
-    const targetAge = Number($('setupTargetAge').value) || 50;
-    const riskProfile = $('setupRisk').value;
-
-    if (!income || income <= 0) { err.textContent = 'Enter your gross monthly income.'; $('setupIncome').focus(); return; }
-    if (!age || age < 18 || age > 100) { err.textContent = 'Enter a valid current age.'; $('setupAge').focus(); return; }
-    if (expenses < 0) { err.textContent = 'Expenses cannot be negative.'; $('setupExpenses').focus(); return; }
-    if (targetAge < age) { err.textContent = 'Target age cannot be lower than current age.'; $('setupTargetAge').focus(); return; }
-
-    const goalData = {
-      kind: 'fire',
-      name: 'FIRE goal',
-      targetAge,
-      inflation: 6,
-      expectedReturn: 11,
-      swr: 4,
-      lifestyle: 'standard',
-      partTimeIncome: 0,
-      riskProfile
-    };
-
-    let goal = state.goal;
-    if (goal) {
-      Object.assign(goal, goalData);
-      await window.DataProvider.saveGoal(goal);
-    } else {
-      goal = await window.DataProvider.saveGoal(goalData);
+    if (!window.VMPlan) {
+      err.textContent = 'Plan setup is not ready. Please reload the page.';
+      return;
     }
 
-    const baseInputs = (state.snapshot && state.editing && state.snapshot.inputs) || {};
-    const snapshot = {
-      month: monthKey(),
-      ruleset: window.VMFinance.activeRuleset,
-      fireGoalId: goal.id,
-      inputs: Object.assign({}, baseInputs, {
-        income, age, expenses, corpus, targetAge, riskProfile,
-        salaried: baseInputs.salaried !== false,
-        deductions: baseInputs.deductions || {}
-      })
-    };
-
-    if (state.editing && state.snapshot) {
-      await window.DataProvider.deleteSnapshot(state.snapshot.id);
+    button.disabled = true;
+    button.textContent = 'Saving...';
+    try {
+      await window.VMPlan.saveBaseline({
+        income: $('setupIncome').value,
+        period: $('setupIncomePeriod').value,
+        dob: $('setupDob').value,
+        expenses: $('setupExpenses').value
+      });
+      state.editing = false;
+      await load();
+    } catch (e) {
+      err.textContent = e.message || 'Could not save your snapshot.';
+      button.disabled = false;
+      button.textContent = 'Save snapshot';
     }
-    await window.DataProvider.saveSnapshot(snapshot);
-
-    const derived = deriveWith(snapshot.inputs, goal);
-    await window.Analytics.capture('finance_snapshot', {
-      ageBand: window.VMFinance.bandAge(age),
-      incomeBand: window.VMFinance.bandMoney(income * 12),
-      taxRegime: derived.tax.regime,
-      taxBand: window.VMFinance.bandMoney(derived.tax.tax / 12),
-      savingsRateBand: window.VMFinance.bandPercent(derived.cash.savingsRate),
-      fireTargetBand: window.VMFinance.bandMoney(derived.fire.targetAtRetirement),
-      fireGapBand: window.VMFinance.bandMoney(derived.fire.gap),
-      riskProfile,
-      ruleset: window.VMFinance.activeRuleset
-    });
-
-    state.editing = false;
-    await load();
-  }
-
-  function deriveWith(inputs, goal) {
-    const finance = window.VMFinance;
-    const emiOutflow = state.loans.reduce((sum, l) => sum + loanEmi(l), 0);
-    const tax = finance.tax({
-      annualIncome: (Number(inputs.income) || 0) * 12,
-      salaried: inputs.salaried !== false,
-      deductions: inputs.deductions || {},
-      regime: 'auto'
-    });
-    const fire = finance.fire({
-      currentAge: Number(inputs.age) || 30,
-      targetAge: Number(inputs.targetAge || goal.targetAge) || 50,
-      monthlyExpenses: Number(inputs.expenses) || 0,
-      currentCorpus: Number(inputs.corpus) || 0,
-      inflation: Number(goal.inflation != null ? goal.inflation : 6),
-      expectedReturn: Number(goal.expectedReturn != null ? goal.expectedReturn : 11),
-      swr: Number(goal.swr != null ? goal.swr : 4),
-      lifestyle: goal.lifestyle || 'standard',
-      partTimeIncome: Number(goal.partTimeIncome) || 0
-    });
-    const cash = finance.cashflow({
-      grossMonthlyIncome: Number(inputs.income) || 0,
-      taxResult: tax,
-      actualMonthlyExpenses: Number(inputs.expenses) || 0,
-      emiOutflow,
-      desiredMonthlySavings: Number(inputs.desiredMonthlySavings) > 0
-        ? Number(inputs.desiredMonthlySavings)
-        : fire.requiredMonthlySip
-    });
-    const allocation = finance.allocation({
-      monthlyAmount: cash.savingsCapacity,
-      riskProfile: goal.riskProfile || inputs.riskProfile || 'regular',
-      holdings: state.holdings
-    });
-    return { tax, fire, cash, allocation };
   }
 
   $('planSetupForm').addEventListener('submit', saveSetup);
   $('editFireBtn').addEventListener('click', showEdit);
 
-  await wireConsent();
   await load();
 })();
