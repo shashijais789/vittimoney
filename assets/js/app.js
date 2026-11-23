@@ -7,12 +7,39 @@
 // This also keeps links working from file:// and from a GitHub Pages subpath.
 window.VM_BASE = (function () {
   try {
-    const src = (document.currentScript && document.currentScript.src) || '';
+    const script = document.currentScript;
+    // Prefer the authored (relative) src so injected links stay relative too.
+    const raw = (script && script.getAttribute && script.getAttribute('src')) || '';
+    const authored = raw.split(/[?#]/)[0];
+    const marker = 'assets/js/app.js';
+    const index = authored.lastIndexOf(marker);
+    if (index >= 0) {
+      const prefix = authored.slice(0, index);
+      if (prefix === '' || /^(\.\.?\/)+$/.test(prefix)) return prefix || './';
+    }
+    const src = (script && script.src) || '';
     const m = src.match(/^(.*?)\/?assets\/js\/app\.js(?:[?#].*)?$/);
-    if (m) return m[1] ? m[1].replace(/\/+$/, '') + '/' : '';
+    if (m) return m[1] ? m[1].replace(/\/+$/, '') + '/' : './';
   } catch (e) { /* fall through */ }
-  return '';
+  return './';
 })();
+
+// One safe destination resolver for every in-app redirect. URLSearchParams has
+// already decoded ?redirect= by the time this is called, so no second decode.
+window.VMRedirect = function (raw) {
+  const fallback = (window.VM_BASE || './') + 'dashboard/index.html';
+  if (!raw) return fallback;
+  try {
+    const url = new URL(raw, window.location.href);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:' && url.protocol !== 'file:') return fallback;
+    if (url.origin !== window.location.origin) return fallback;
+    const basePath = new URL(window.VM_BASE || './', window.location.href).pathname;
+    if (basePath !== '/' && !url.pathname.startsWith(basePath)) return fallback;
+    return url.href;
+  } catch (e) {
+    return fallback;
+  }
+};
 
 // AppReady resolves to false when the page is redirecting to the login screen,
 // so protected pages can stop before touching data that isn't unlocked yet.
@@ -77,8 +104,11 @@ window.AppReady = (async function () {
       event.stopPropagation();
       setOpen(menu.hidden);
     });
-    plan.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') { setOpen(false); trigger.focus(); }
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !menu.hidden) {
+        setOpen(false);
+        trigger.focus();
+      }
     });
     document.addEventListener('click', (event) => {
       if (!plan.contains(event.target)) setOpen(false);

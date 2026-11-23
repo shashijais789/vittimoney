@@ -66,8 +66,16 @@
     const inputs = payload.inputs || {};
 
     if (tool === 'fire-number') {
+      const snapshot = await latestSnapshot() || {
+        month: monthKey(),
+        ruleset: window.VMFinance ? window.VMFinance.activeRuleset : null,
+        inputs: {}
+      };
       const goals = await window.DataProvider.listGoals();
-      let goal = goals.find((g) => g.kind === 'fire') || { kind: 'fire', name: 'FIRE goal' };
+      const linked = snapshot.fireGoalId
+        ? goals.find((g) => g.id === snapshot.fireGoalId && g.kind === 'fire')
+        : null;
+      const goal = linked || goals.find((g) => g.kind === 'fire') || { kind: 'fire', name: 'FIRE goal' };
       Object.assign(goal, {
         targetAge: inputs.targetAge,
         inflation: inputs.inflation,
@@ -78,22 +86,23 @@
       });
       await window.DataProvider.saveGoal(goal);
 
-      const snapshot = await latestSnapshot() || {
-        month: monthKey(),
-        ruleset: window.VMFinance ? window.VMFinance.activeRuleset : null,
-        inputs: {}
-      };
       const base = snapshot.inputs || {};
       snapshot.month = monthKey();
       snapshot.ruleset = window.VMFinance ? window.VMFinance.activeRuleset : snapshot.ruleset;
       snapshot.fireGoalId = goal.id;
-      snapshot.inputs = Object.assign({}, base, {
+      const nextInputs = Object.assign({}, base, {
         age: inputs.currentAge,
         expenses: inputs.expenses,
         corpus: inputs.corpus,
         targetAge: inputs.targetAge,
         riskProfile: base.riskProfile || 'regular'
       });
+      // Keep the precise DOB from onboarding; only approximate it when an
+      // older profile never collected one.
+      if (!nextInputs.dob && window.VMPlan && inputs.currentAge) {
+        nextInputs.dob = window.VMPlan.yearsAgoDate(inputs.currentAge);
+      }
+      snapshot.inputs = nextInputs;
       await replaceSnapshot(snapshot);
 
       if (inputs.monthlyInvestment > 0) {
@@ -118,6 +127,11 @@
       snapshot.ruleset = payload.ruleset || snapshot.ruleset;
       snapshot.inputs = Object.assign({}, base, {
         income: inputs.monthlyIncome,
+        grossIncome: inputs.annualIncome != null
+          ? inputs.annualIncome
+          : (Number(inputs.monthlyIncome) || 0) * 12,
+        incomePeriod: 'annual',
+        salaried: inputs.salaried !== false,
         taxRegime: payload.outputs && payload.outputs.recommended,
         deductions: Object.assign({}, base.deductions || {}, inputs.deductions || {})
       });
@@ -170,8 +184,8 @@
     button.addEventListener('click', async function () {
       const state = await ready;
       if (!signedIn(state)) {
-        const target = encodeURIComponent(window.location.pathname + window.location.search);
-        window.location.href = (window.VM_BASE || '') + 'login/index.html?redirect=' + target;
+        const target = window.location.pathname + window.location.search + window.location.hash;
+        window.location.href = (window.VM_BASE || './') + 'login/index.html?redirect=' + encodeURIComponent(target);
         return;
       }
       const run = options.getRun ? options.getRun() : null;

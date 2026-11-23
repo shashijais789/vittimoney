@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Analytics tests — VittiMoney</title>
-<link rel="stylesheet" href="../assets/css/base.css">
+<link rel="stylesheet" href="../assets/css/base.css?v=19">
 </head>
 <body>
 <main class="container" style="padding-top:32px">
@@ -15,8 +15,8 @@
   </header>
   <div class="form-card" id="results"></div>
 </main>
-<script src="../assets/js/store.js?v=15"></script>
-<script src="../assets/js/analytics.js?v=15"></script>
+<script src="../assets/js/store.js?v=19"></script>
+<script src="../assets/js/analytics.js?v=19"></script>
 <script>
 (async function () {
   const results = [];
@@ -111,9 +111,9 @@
     await Analytics.withdraw();
     const after = await Analytics.getConsent();
     const events = await Analytics.listEvents();
-    ok(events.length === 0, 'events remain');
-    ok(after.enabled === false, 'consent still on');
-    ok(after.analyticsId !== beforeId, 'id not rotated');
+    ok(events.length === 0, 'events were not cleared');
+    ok(after.enabled === false, 'consent should be off');
+    ok(after.analyticsId !== beforeId, 'analytics id was not rotated');
     return 'cleared and rotated';
   });
 

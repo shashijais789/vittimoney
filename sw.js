@@ -5,29 +5,49 @@
 // Images/fonts are cache-first since they change rarely. Everything falls back
 // to the cache when offline.
 
-const CACHE_NAME = 'vittimoney-v15';
+const CACHE_NAME = 'vittimoney-v19';
 const PRECACHE = [
-  './',
-  './index.html',
-  './dashboard/index.html',
-  './login/index.html',
-  './assets/css/base.css',
-  './assets/css/app.css',
-  './assets/css/calculator.css',
-  './assets/js/theme.js',
-  './assets/js/currency.js',
-  './assets/js/store.js?v=15',
-  './assets/js/crypto.js',
-  './assets/js/auth.js?v=15',
-  './assets/js/analytics.js?v=15',
-  './assets/js/data-provider.js?v=15',
-  './assets/js/finance.js?v=15',
-  './assets/js/plan.js?v=15',
-  './assets/js/app.js?v=15',
-  './assets/js/dashboard-plan.js?v=15',
-  './assets/js/calculator-runs.js?v=15',
-  './assets/icon.svg',
-  './manifest.webmanifest',
+  // The version query keeps install fetches from being answered by the old
+  // service worker's cache during an update.
+  './?v=19',
+  './index.html?v=19',
+  './404.html?v=19',
+  './about/index.html?v=19',
+  './calculators/index.html?v=19',
+  './calculators/fire-number/index.html?v=19',
+  './calculators/home-loan/index.html?v=19',
+  './calculators/income-tax/index.html?v=19',
+  './calculators/other-loan/index.html?v=19',
+  './calculators/ppf/index.html?v=19',
+  './calculators/sip-goal/index.html?v=19',
+  './dashboard/index.html?v=19',
+  './disclaimer.html?v=19',
+  './login/index.html?v=19',
+  './privacy.html?v=19',
+  './tests/plan.test.html?v=19',
+  './terms.html?v=19',
+  './tools/index.html?v=19',
+  './assets/css/base.css?v=19',
+  './assets/css/about.css?v=19',
+  './assets/css/app.css?v=19',
+  './assets/css/calculator.css?v=19',
+  './assets/css/home.css?v=19',
+  './assets/css/legal.css?v=19',
+  './assets/css/tools.css?v=19',
+  './assets/js/theme.js?v=19',
+  './assets/js/currency.js?v=19',
+  './assets/js/store.js?v=19',
+  './assets/js/crypto.js?v=19',
+  './assets/js/auth.js?v=19',
+  './assets/js/analytics.js?v=19',
+  './assets/js/data-provider.js?v=19',
+  './assets/js/finance.js?v=19',
+  './assets/js/plan.js?v=19',
+  './assets/js/app.js?v=19',
+  './assets/js/dashboard-plan.js?v=19',
+  './assets/js/calculator-runs.js?v=19',
+  './assets/icon.svg?v=19',
+  './manifest.webmanifest?v=19',
 ];
 
 self.addEventListener('install', (event) => {
@@ -53,14 +73,38 @@ function isFreshFirst(request, url) {
   return /\.(?:html|css|js|webmanifest)$/.test(url.pathname);
 }
 
+// Navigations should come back as the page at that path, not the homepage at a
+// calculator URL (which would break every relative CSS/JS link).
+async function offlineNavigation(request, url) {
+  const direct = await caches.match(request, { ignoreSearch: true });
+  if (direct) return direct;
+  const path = url.pathname.replace(/\/+$/, '') || '/';
+  const candidates = path === '/'
+    ? ['./index.html']
+    : [path + '/index.html', path + '.html'];
+  for (const candidate of candidates) {
+    const hit = await caches.match(new URL(candidate, self.registration.scope).href, { ignoreSearch: true });
+    if (hit) return hit;
+  }
+  return new Response('Offline — this page has not been cached yet.', {
+    status: 503,
+    headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+  });
+}
+
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET') return;
   if (url.origin !== self.location.origin) return;
 
   if (isFreshFirst(event.request, url)) {
+    // Bypass the browser's HTTP cache too; otherwise a stale HTML document can
+    // keep referencing old ?v= scripts even after a deploy.
+    const freshRequest = event.request.mode === 'navigate'
+      ? new Request(event.request.url, { cache: 'no-store', credentials: 'same-origin', redirect: 'follow' })
+      : new Request(event.request, { cache: 'no-store' });
     event.respondWith(
-      fetch(event.request)
+      fetch(freshRequest)
         .then((res) => {
           if (res && res.ok) {
             const clone = res.clone();
@@ -68,10 +112,7 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() =>
-          caches.match(event.request, { ignoreSearch: true })
-            .then((hit) => hit || caches.match('./index.html'))
-        )
+        .catch(() => offlineNavigation(event.request, url))
     );
     return;
   }

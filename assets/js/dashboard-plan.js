@@ -31,9 +31,20 @@
     ));
   }
 
-  function setDobMax() {
+  function setDobLimits() {
     const dob = $('setupDob');
-    if (dob) dob.max = new Date().toISOString().slice(0, 10);
+    if (!dob) return;
+    if (window.VMPlan) {
+      dob.max = window.VMPlan.localDateString(new Date());
+      dob.min = window.VMPlan.yearsAgoDate(100);
+    }
+  }
+
+  function updateSuffixes() {
+    const symbolText = symbol();
+    document.querySelectorAll('#planSetup [data-suffix]').forEach((el) => {
+      el.dataset.suffix = symbolText;
+    });
   }
 
   // The summary is revealed after unlock, which can move anchor targets down
@@ -80,21 +91,22 @@
     ]);
 
     state.snapshot = snapshots[0] || null;
-    state.goal = goals.find((g) => g.kind === 'fire') || null;
+    const linkedGoal = state.snapshot && state.snapshot.fireGoalId
+      ? goals.find((g) => g.id === state.snapshot.fireGoalId && g.kind === 'fire')
+      : null;
+    state.goal = linkedGoal || goals.find((g) => g.kind === 'fire') || null;
     state.holdings = holdings;
     state.loans = loans;
     state.runs = runs;
     state.sips = sips;
 
-    if (!state.snapshot) {
-      $('planSetup').style.display = '';
-      $('planSummary').style.display = 'none';
-      $('planSetupTitle').textContent = 'Set up your money snapshot';
-      setDobMax();
-      state.editing = false;
-      scrollToHash();
-      return;
-    }
+    // Both panels stay in the DOM so Plan-menu anchors always have a target.
+    // With no snapshot the summary shows placeholders instead of being hidden.
+    $('planSetup').style.display = '';
+    $('planSetupTitle').textContent = state.snapshot ? 'Edit your money snapshot' : 'Set up your money snapshot';
+    setDobLimits();
+    updateSuffixes();
+    if (!state.snapshot) state.editing = false;
 
     render();
     scrollToHash();
@@ -113,8 +125,9 @@
       regime: 'auto'
     });
 
+    const derivedAge = window.VMPlan && inputs.dob ? window.VMPlan.ageFromDob(inputs.dob) : NaN;
     const fire = finance.fire({
-      currentAge: Number(inputs.age) || 30,
+      currentAge: Number.isFinite(derivedAge) ? derivedAge : (Number(inputs.age) || 30),
       targetAge: Number(inputs.targetAge || goal.targetAge) || 60,
       monthlyExpenses: Number(inputs.expenses) || 0,
       currentCorpus: Number(inputs.corpus) || 0,
@@ -145,13 +158,26 @@
   }
 
   function render() {
-    if (!state.snapshot) return;
+    updateSuffixes();
+    $('planSummary').style.display = '';
+    if (!state.snapshot) {
+      $('planRuleset').textContent = 'No snapshot yet';
+      ['planNetMonthly', 'planTax', 'planSavings', 'planFireTarget', 'planFireGap', 'planFireSip'].forEach((id) => {
+        $(id).textContent = '—';
+      });
+      $('planFireAge').textContent = 'No target yet';
+      $('planSavingsRate').textContent = 'Add your income and expenses to unlock your plan.';
+      $('planGap').innerHTML = '<p class="empty-state">Set up your snapshot to see your plan.</p>';
+      $('planAllocation').innerHTML = '<p class="empty-state">No allocation yet.</p>';
+      $('planRuns').innerHTML = state.runs.length
+        ? ''
+        : '<p class="empty-state">No saved runs yet. Calculators will appear here.</p>';
+      return;
+    }
+
     const inputs = state.snapshot.inputs || {};
     const goal = state.goal || {};
     const { tax, fire, cash, allocation } = derive();
-
-    $('planSetup').style.display = 'none';
-    $('planSummary').style.display = '';
 
     $('planRuleset').textContent = tax.ruleset + ' · ' + (tax.status || 'estimated');
     $('planNetMonthly').textContent = money(cash.netMonthly);
@@ -241,7 +267,7 @@
   function showEdit() {
     if (!state.snapshot) return;
     const inputs = state.snapshot.inputs || {};
-    setDobMax();
+    setDobLimits();
     $('planSetup').style.display = '';
     $('planSetupTitle').textContent = 'Edit your money snapshot';
     $('setupIncomePeriod').value = inputs.incomePeriod || 'monthly';
@@ -273,6 +299,8 @@
         expenses: $('setupExpenses').value
       });
       state.editing = false;
+      button.disabled = false;
+      button.textContent = 'Save snapshot';
       await load();
     } catch (e) {
       err.textContent = e.message || 'Could not save your snapshot.';
@@ -283,6 +311,7 @@
 
   $('planSetupForm').addEventListener('submit', saveSetup);
   $('editFireBtn').addEventListener('click', showEdit);
+  window.VMPlanRender = render;
 
   await load();
 })();

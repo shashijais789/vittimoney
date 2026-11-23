@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/css/base.css">
-<link rel="stylesheet" href="../assets/css/app.css">
+<link rel="stylesheet" href="../assets/css/base.css?v=19">
+<link rel="stylesheet" href="../assets/css/app.css?v=19">
 </head>
 <body>
 
@@ -55,14 +55,14 @@
 
 <script src="../assets/js/theme.js"></script>
 <script src="../assets/js/currency.js"></script>
-<script src="../assets/js/store.js?v=15"></script>
+<script src="../assets/js/store.js?v=19"></script>
 <script src="../assets/js/crypto.js"></script>
-<script src="../assets/js/auth.js?v=15"></script>
-<script src="../assets/js/data-provider.js?v=15"></script>
-<script src="../assets/js/analytics.js?v=15"></script>
-<script src="../assets/js/finance.js?v=15"></script>
-<script src="../assets/js/plan.js?v=15"></script>
-<script src="../assets/js/app.js?v=15"></script>
+<script src="../assets/js/auth.js?v=19"></script>
+<script src="../assets/js/data-provider.js?v=19"></script>
+<script src="../assets/js/analytics.js?v=19"></script>
+<script src="../assets/js/finance.js?v=19"></script>
+<script src="../assets/js/plan.js?v=19"></script>
+<script src="../assets/js/app.js?v=19"></script>
 <script>
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('../sw.js').catch(() => {});
@@ -116,48 +116,58 @@
         <p>Your data stays on your device, encrypted with your passphrase.</p>
       </div>
       <div class="form-card">
-        <div class="form-group">
-          <label for="newName">Profile name</label>
-          <input type="text" id="newName" placeholder="Your name" autocomplete="username" autofocus>
-        </div>
-        <div class="form-group">
-          <label for="newPass">Passphrase <span class="opt-label">(min 8 characters)</span></label>
-          <input type="password" id="newPass" placeholder="••••••••" autocomplete="new-password">
-        </div>
-        <div class="form-group">
-          <label for="newPass2">Confirm passphrase</label>
-          <input type="password" id="newPass2" placeholder="••••••••" autocomplete="new-password">
-        </div>
-        <label class="consent-row" for="insightsConsent">
-          <input type="checkbox" id="insightsConsent">
-          <span>Help improve VittiMoney with broad, non-identifying insights stored only in this browser.</span>
-        </label>
-        <details class="consent-details">
-          <summary>What would be stored?</summary>
-          <ul>
-            <li>Example: <code>ageBand: "25-34"</code>, not your date of birth.</li>
-            <li>Example: <code>incomeBand: "₹50k-₹1L / month"</code>, not your exact income.</li>
-            <li>Example: <code>taxRegime: "new"</code> and <code>savingsRateBand: "20-30%"</code>.</li>
-            <li>Never: name, email, phone, PAN, Aadhaar, account numbers, UPI IDs, passphrases, file names, raw statements or exact dates.</li>
-          </ul>
-          <p>Off unless you check the box. Nothing is uploaded. Remote insights would need fresh consent.</p>
-        </details>
-        <div class="error" id="createError" role="alert" aria-live="polite"></div>
-        <button class="calc-btn auth-submit" id="createBtn">Create profile</button>
-        <p class="auth-switch">
-          Already have a profile? <a href="#" id="showUnlock">Sign in</a>
-        </p>
+        <form id="createForm">
+          <div class="form-group">
+            <label for="newName">Profile name</label>
+            <input type="text" id="newName" placeholder="Your name" autocomplete="username" autofocus>
+          </div>
+          <div class="form-group">
+            <label for="newPass">Passphrase <span class="opt-label">(min 8 characters)</span></label>
+            <input type="password" id="newPass" placeholder="••••••••" autocomplete="new-password">
+          </div>
+          <div class="form-group">
+            <label for="newPass2">Confirm passphrase</label>
+            <input type="password" id="newPass2" placeholder="••••••••" autocomplete="new-password">
+          </div>
+          <label class="consent-row" for="insightsConsent">
+            <input type="checkbox" id="insightsConsent">
+            <span>Help improve VittiMoney with broad, non-identifying insights stored only in this browser.</span>
+          </label>
+          <details class="consent-details">
+            <summary>What would be stored?</summary>
+            <ul>
+              <li>Example: <code>ageBand: "25-34"</code>, not your date of birth.</li>
+              <li>Example: <code>incomeBand: "₹50k-₹1L / month"</code>, not your exact income.</li>
+              <li>Example: <code>taxRegime: "new"</code> and <code>savingsRateBand: "20-30%"</code>.</li>
+              <li>Never: name, email, phone, PAN, Aadhaar, account numbers, UPI IDs, passphrases, file names, raw statements or exact dates.</li>
+            </ul>
+            <p>Off unless you check the box. Nothing is uploaded. Remote insights would need fresh consent.</p>
+          </details>
+          <div class="error" id="createError" role="alert" aria-live="polite"></div>
+          <button class="calc-btn auth-submit" id="createBtn" type="submit">Create profile</button>
+          <p class="auth-switch">
+            Already have a profile? <a href="#" id="showUnlock">Sign in</a>
+          </p>
+        </form>
       </div>
       <p class="auth-note">
         🔒 We cannot recover a lost passphrase. Export a recovery file after setup.
       </p>
     `;
     const consentBox = document.getElementById('insightsConsent');
+    let consentAtOpen = false;
     if (window.Analytics && consentBox) {
-      const consent = await Analytics.getConsent();
-      consentBox.checked = !!consent.enabled;
+      try {
+        const consent = await Analytics.getConsent();
+        consentAtOpen = !!consent.enabled;
+        consentBox.checked = consentAtOpen;
+      } catch (e) {
+        console.warn('Could not load insight consent:', e.message);
+        consentBox.checked = false;
+      }
     }
-    document.getElementById('createBtn').addEventListener('click', async () => {
+    document.getElementById('createForm').addEventListener('submit', async (event) => {
+      event.preventDefault();
       const name = document.getElementById('newName').value.trim();
       const pass = document.getElementById('newPass').value;
       const pass2 = document.getElementById('newPass2').value;
@@ -171,7 +181,9 @@
       btn.textContent = 'Creating...';
       try {
         await DataProvider.createProfile(name, pass);
-        if (window.Analytics && consentBox) {
+        // An untouched checkbox is not an instruction to delete another
+        // profile's device-wide insights. Only act on an explicit change.
+        if (window.Analytics && consentBox && consentBox.checked !== consentAtOpen) {
           try {
             if (consentBox.checked) await Analytics.setLocalConsent(true);
             else await Analytics.withdraw();
@@ -191,19 +203,17 @@
       e.preventDefault();
       showUnlock();
     });
-    const np2 = document.getElementById('newPass2');
-    if (np2) np2.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') document.getElementById('createBtn').click();
-    });
   }
 
   function showOnboarding(redirect) {
-    const today = new Date().toISOString().slice(0, 10);
+    const maxDob = window.VMPlan ? window.VMPlan.localDateString(new Date()) : new Date().toISOString().slice(0, 10);
+    const minDob = window.VMPlan ? window.VMPlan.yearsAgoDate(100) : '1926-01-01';
+    const symbolText = escapeHtml(window.VittiCurrency ? window.VittiCurrency.symbol : '₹');
     card.innerHTML = `
       <div class="auth-brand">
         <div class="brand-mark">v</div>
         <h2>Set up your money snapshot</h2>
-        <p>Just three details. VittiMoney assumes a conservative plan, no assets, and retirement at 60 — you can change everything later.</p>
+        <p>Just three details. VittiMoney starts with no assets, conservative risk, and retirement at 60. You can refine those assumptions with the dashboard edit form and calculators.</p>
       </div>
       <div class="form-card">
         <form id="onboardingForm">
@@ -214,17 +224,18 @@
               <option value="annual">Gross annual income</option>
             </select>
           </div>
-          <div class="form-group input-suffix" data-suffix="&#8377;">
+          <div class="form-group input-suffix" data-suffix="${symbolText}">
             <label for="onIncome">Gross income <span aria-hidden="true">*</span></label>
-            <input type="number" id="onIncome" min="0" step="500" required placeholder="1,00,000" autocomplete="off" autofocus>
+            <input type="number" id="onIncome" min="1" step="any" required placeholder="100000" autocomplete="off" autofocus>
           </div>
           <div class="form-group">
             <label for="onDob">Date of birth <span aria-hidden="true">*</span></label>
-            <input type="date" id="onDob" min="1926-01-01" max="${today}" required>
+            <input type="date" id="onDob" min="${minDob}" max="${maxDob}" required aria-describedby="onDobHint">
+            <span class="opt-label" id="onDobHint">Age 18–100</span>
           </div>
-          <div class="form-group input-suffix" data-suffix="&#8377;">
+          <div class="form-group input-suffix" data-suffix="${symbolText}">
             <label for="onExpenses">Monthly expenses <span aria-hidden="true">*</span></label>
-            <input type="number" id="onExpenses" min="0" step="500" required placeholder="40,000">
+            <input type="number" id="onExpenses" min="0" step="any" required placeholder="40000">
           </div>
           <p class="auth-note">Your age is derived from your date of birth. Only broad bands are ever stored as insights, and only if you opted in.</p>
           <div class="error" id="onboardingError" role="alert" aria-live="polite"></div>
@@ -232,6 +243,13 @@
         </form>
       </div>
     `;
+    if (window.VittiCurrency) {
+      window.VittiCurrency.onChange(function (value) {
+        document.querySelectorAll('#onboardingForm [data-suffix]').forEach((el) => {
+          if (document.contains(el)) el.dataset.suffix = value;
+        });
+      });
+    }
     const form = document.getElementById('onboardingForm');
     const err = document.getElementById('onboardingError');
     form.addEventListener('submit', async (event) => {
@@ -251,7 +269,7 @@
           dob: document.getElementById('onDob').value,
           expenses: document.getElementById('onExpenses').value
         });
-        window.location.href = resolveRedirect(redirect);
+        window.location.href = window.VMRedirect(redirect);
       } catch (e) {
         err.textContent = e.message || 'Could not save your snapshot.';
         btn.disabled = false;
@@ -304,7 +322,7 @@
         await DataProvider.unlock(profile, pass);
         const params = new URLSearchParams(window.location.search);
         const redirect = params.get('redirect');
-        window.location.href = resolveRedirect(redirect);
+        window.location.href = window.VMRedirect(redirect);
       } catch (e) {
         err.textContent = e.message || 'Incorrect passphrase.';
         btn.disabled = false;
@@ -326,30 +344,11 @@
     ));
   }
 
-  // Where to go after unlocking. Defaults to the dashboard; a ?redirect= value
-  // is only honoured when it is same-origin and inside this site.
-  function resolveRedirect(r) {
-    const fallback = (window.VM_BASE || '') + 'dashboard/index.html';
-    if (!r) return fallback;
-    let decoded;
-    try { decoded = decodeURIComponent(r); } catch (e) { return fallback; }
-    try {
-      const url = new URL(decoded, window.location.href);
-      if (url.protocol !== 'http:' && url.protocol !== 'https:' && url.protocol !== 'file:') return fallback;
-      if (url.origin !== window.location.origin) return fallback;
-      const basePath = new URL(window.VM_BASE || './', window.location.href).pathname;
-      if (basePath !== '/' && !url.pathname.startsWith(basePath)) return fallback;
-      return url.href;
-    } catch (e) {
-      return fallback;
-    }
-  }
-
   // If already logged in, redirect to dashboard
   if (DataProvider.isLoggedIn()) {
     const params = new URLSearchParams(window.location.search);
     const redirect = params.get('redirect');
-    window.location.href = resolveRedirect(redirect);
+    window.location.href = window.VMRedirect(redirect);
     return;
   }
 

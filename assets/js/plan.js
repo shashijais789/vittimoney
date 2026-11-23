@@ -16,12 +16,31 @@
     partTimeIncome: 0
   });
 
+  function localDateString(date) {
+    const d = date || new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return y + '-' + m + '-' + day;
+  }
+
+  function yearsAgoDate(years) {
+    const d = new Date();
+    d.setFullYear(d.getFullYear() - years);
+    return localDateString(d);
+  }
+
   function ageFromDob(dob) {
     if (!dob) return NaN;
-    const parts = String(dob).split('-').map(Number);
+    const value = String(dob);
+    const parts = value.split('-').map(Number);
     if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return NaN;
-    const birth = new Date(parts[0], parts[1] - 1, parts[2]);
-    if (isNaN(birth.getTime())) return NaN;
+    const [year, month, day] = parts;
+    const canonical = year + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+    if (value !== canonical) return NaN;
+    const birth = new Date(year, month - 1, day);
+    if (isNaN(birth.getTime()) || birth.getFullYear() !== year ||
+        birth.getMonth() !== month - 1 || birth.getDate() !== day) return NaN;
     const now = new Date();
     let age = now.getFullYear() - birth.getFullYear();
     const beforeBirthday = now.getMonth() < birth.getMonth() ||
@@ -109,19 +128,21 @@
     const age = checked.age;
     const expenses = Math.round(checked.expenses);
 
+    const existing = await window.DataProvider.getLatestSnapshot();
+    const baseInputs = (existing && existing.inputs) || {};
+
+    // Prefer the goal linked from the snapshot. Calculators can create more
+    // than one goal, so "first FIRE goal" is only a fallback.
     const goals = await window.DataProvider.listGoals();
-    let goal = goals.find((g) => g.kind === 'fire') || null;
-    const goalData = {
-      kind: 'fire',
-      name: 'FIRE goal',
-      targetAge: DEFAULTS.targetAge,
-      inflation: DEFAULTS.inflation,
-      expectedReturn: DEFAULTS.expectedReturn,
-      swr: DEFAULTS.swr,
-      lifestyle: DEFAULTS.lifestyle,
-      partTimeIncome: DEFAULTS.partTimeIncome,
-      riskProfile: DEFAULTS.riskProfile
-    };
+    let goal = null;
+    if (existing && existing.fireGoalId) {
+      goal = goals.find((g) => g.id === existing.fireGoalId && g.kind === 'fire') || null;
+    }
+    if (!goal) goal = goals.find((g) => g.kind === 'fire') || null;
+
+    // Defaults are for brand-new plans only. Editing the snapshot must not
+    // erase target age, risk, corpus or assumptions set by a calculator.
+    const goalData = Object.assign({ kind: 'fire', name: 'FIRE goal' }, DEFAULTS, goal || {});
     if (goal) {
       Object.assign(goal, goalData);
       await window.DataProvider.saveGoal(goal);
@@ -129,25 +150,23 @@
       goal = await window.DataProvider.saveGoal(goalData);
     }
 
-    const existing = await window.DataProvider.getLatestSnapshot();
-    const inputs = Object.assign({}, existing && existing.inputs, {
+    const inputs = Object.assign({}, baseInputs, {
       income,
       grossIncome: Math.round(checked.income),
       incomePeriod: values.period,
       dob: values.dob,
       age,
       expenses,
-      corpus: DEFAULTS.corpus,
-      targetAge: DEFAULTS.targetAge,
-      riskProfile: DEFAULTS.riskProfile,
-      salaried: DEFAULTS.salaried,
-      deductions: (existing && existing.inputs && existing.inputs.deductions) || {}
+      fireGoalId: goal.id,
+      deductions: baseInputs.deductions || {}
     });
+    if (inputs.corpus == null) inputs.corpus = DEFAULTS.corpus;
+    if (inputs.targetAge == null) inputs.targetAge = goal.targetAge;
+    if (inputs.riskProfile == null) inputs.riskProfile = goal.riskProfile || DEFAULTS.riskProfile;
+    if (inputs.salaried == null) inputs.salaried = DEFAULTS.salaried;
 
-    const snapshots = await window.DataProvider.listSnapshots();
-    for (const snapshot of snapshots) {
-      await window.DataProvider.deleteSnapshot(snapshot.id);
-    }
+    // A baseline edit replaces the current snapshot, not the user's history.
+    if (existing && existing.id) await window.DataProvider.deleteSnapshot(existing.id);
     const saved = await window.DataProvider.saveSnapshot({
       month: monthKey(),
       ruleset: window.VMFinance ? window.VMFinance.activeRuleset : 'FY2026_27',
@@ -155,12 +174,20 @@
       inputs
     });
 
-    await capture(inputs, goal);
+    // Insights are best-effort: a storage error must not make a saved plan
+    // look unsaved to the user.
+    try {
+      await capture(inputs, goal);
+    } catch (e) {
+      console.warn('Could not record local insight:', e.message);
+    }
     return { snapshot: saved, goal, inputs };
   }
 
   window.VMPlan = {
     DEFAULTS,
+    localDateString,
+    yearsAgoDate,
     ageFromDob,
     monthlyIncome,
     validate,

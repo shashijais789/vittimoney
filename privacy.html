@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css">
-<link rel="stylesheet" href="assets/css/legal.css">
+<link rel="stylesheet" href="assets/css/base.css?v=19">
+<link rel="stylesheet" href="assets/css/legal.css?v=19">
 </head>
 <body>
 
@@ -86,12 +86,12 @@
 
 <script src="assets/js/theme.js"></script>
 <script src="assets/js/currency.js"></script>
-<script src="assets/js/store.js?v=15"></script>
+<script src="assets/js/store.js?v=19"></script>
 <script src="assets/js/crypto.js"></script>
-<script src="assets/js/auth.js?v=15"></script>
-<script src="assets/js/data-provider.js?v=15"></script>
-<script src="assets/js/analytics.js?v=15"></script>
-<script src="assets/js/app.js?v=15"></script>
+<script src="assets/js/auth.js?v=19"></script>
+<script src="assets/js/data-provider.js?v=19"></script>
+<script src="assets/js/analytics.js?v=19"></script>
+<script src="assets/js/app.js?v=19"></script>
 <script>
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
@@ -113,19 +113,33 @@
   }
 
   toggleBtn.addEventListener('click', async () => {
-    const consent = await Analytics.getConsent();
-    if (consent.enabled) await Analytics.withdraw();
-    else await Analytics.setLocalConsent(true);
-    await render();
+    try {
+      const consent = await Analytics.getConsent();
+      if (consent.enabled) await Analytics.withdraw();
+      else await Analytics.setLocalConsent(true);
+      await render();
+    } catch (e) {
+      status.textContent = 'Could not change insight settings. Please reload and try again.';
+    }
   });
 
   clearBtn.addEventListener('click', async () => {
     if (!confirm('Delete all anonymous insights stored on this device?')) return;
-    await Analytics.clear();
-    await render();
+    try {
+      await Analytics.clear();
+      await render();
+    } catch (e) {
+      status.textContent = 'Could not delete insights. Please reload and try again.';
+    }
   });
 
-  await render();
+  try {
+    await render();
+  } catch (e) {
+    status.textContent = 'Insight settings are unavailable right now. Please reload the page.';
+    toggleBtn.disabled = true;
+    clearBtn.disabled = true;
+  }
 })();
 </script>
 </body>
