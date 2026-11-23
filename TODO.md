@@ -12,7 +12,7 @@ ACL lock blocked unlink/rename on old `index.html`, `calculators/home-loan/index
 
 ## 🔐 App MVP (login + dashboard)
 - [x] Optional encrypted profile, dashboard, accounts/transactions, export/import, lock
-- [ ] Phase 2: "Save to account" bridge from calculators into the dashboard
+- [x] Phase 2: "Save to account" bridge from calculators into the dashboard
 - [ ] Phase 3: SMS parsing (Android User Consent API; iOS share sheet)
 - [ ] Phase 4: Supabase provider + phone OTP, Razorpay subscriptions
 - [ ] Phase 5: Capacitor shell with device keystore / biometric unlock
