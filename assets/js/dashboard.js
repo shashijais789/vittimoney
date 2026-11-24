@@ -63,15 +63,33 @@
   }
 
   function setAccountFormVisible(show) {
-    $('accountForm').style.display = show ? 'block' : 'none';
-    $('addAccountBtn').style.display = show ? 'none' : '';
-    $('addAccountBtn').setAttribute('aria-expanded', String(show));
+    const btn = $('addAccountBtn');
+    btn.setAttribute('aria-expanded', String(show));
+    if (show) {
+      window.VMModal.open({
+        title: $('accountFormTitle').textContent,
+        element: $('accountForm'),
+        focus: '#accName',
+        onClose: hideAccountForm
+      });
+    } else if (window.VMModal.isOpen()) {
+      window.VMModal.close(true);
+    }
   }
 
   function setTxFormVisible(show) {
-    $('txForm').style.display = show ? 'block' : 'none';
-    $('addTxBtn').style.display = show ? 'none' : '';
-    $('addTxBtn').setAttribute('aria-expanded', String(show));
+    const btn = $('addTxBtn');
+    btn.setAttribute('aria-expanded', String(show));
+    if (show) {
+      window.VMModal.open({
+        title: $('txFormTitle').textContent,
+        element: $('txForm'),
+        focus: '#txAmount',
+        onClose: hideTxForm
+      });
+    } else if (window.VMModal.isOpen()) {
+      window.VMModal.close(true);
+    }
   }
 
   function populateAccountSelect() {
@@ -227,8 +245,6 @@
     $('accBalance').value = account ? (account.balance || 0) : '';
     $('accountError').textContent = '';
     setAccountFormVisible(true);
-    $('accountForm').scrollIntoView({ block: 'nearest' });
-    $('accName').focus();
   }
 
   function hideAccountForm() {
@@ -243,6 +259,8 @@
   }
 
   $('addAccountBtn').addEventListener('click', () => showAccountForm(null));
+  $('addAccountPencil').addEventListener('click', () => showAccountForm(null));
+  $('editNetWorthPencil').addEventListener('click', () => showAccountForm(null));
   $('cancelAccountBtn').addEventListener('click', hideAccountForm);
   $('accountForm').addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -292,8 +310,6 @@
     $('txCategory').value = tx ? (tx.category || 'other') : 'food';
     $('txNote').value = tx ? (tx.note || '') : '';
     setTxFormVisible(true);
-    $('txForm').scrollIntoView({ block: 'nearest' });
-    $('txAmount').focus();
   }
 
   function hideTxForm() {
@@ -310,6 +326,8 @@
   }
 
   $('addTxBtn').addEventListener('click', () => showTxForm(null));
+  $('addTxPencil').addEventListener('click', () => showTxForm(null));
+  $('editInsightsPencil').addEventListener('click', () => showTxForm(null));
   $('cancelTxBtn').addEventListener('click', hideTxForm);
   $('txForm').addEventListener('submit', async (event) => {
     event.preventDefault();

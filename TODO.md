@@ -10,18 +10,34 @@ ACL lock blocked unlink/rename on old `index.html`, `calculators/home-loan/index
 - [ ] After deploy: verify `https://vittimoney.com/` serves the landing page and all pages resolve
 - [ ] Verify OG previews on WhatsApp/Twitter (og:image only works once live on the domain)
 
-## 🔐 App MVP (login + dashboard)
+## 🔐 Web app — local-first MVP (login + dashboard) — ALL DONE
 - [x] Optional encrypted profile, dashboard, accounts/transactions, export/import, lock
-- [x] Phase 2: "Save to account" bridge from calculators into the dashboard
-- [ ] Phase 3: SMS parsing (Android User Consent API; iOS share sheet)
-- [ ] Phase 4: Supabase provider + phone OTP, Razorpay subscriptions
-- [ ] Phase 5: Capacitor shell with device keystore / biometric unlock
+- [x] "Save to account" bridge from calculators into the dashboard
 - [x] Add CSP (inline scripts moved to external JS files)
 - [x] Edit accounts and transactions
 - [x] Goals and loans UI
 - [x] Monthly budget with category limits and actual-vs-budget tracking
 - [x] Spending insights: category breakdown and six-month trend
 - [x] Encrypted investment holdings / portfolio UI
+
+## 🎛️ Dashboard overview polish (v27)
+- [x] Homepage-style snapshot hero (sparkline + Saved/Invested/EMIs) and 4-KPI strip
+- [x] Fix permanently-open, blank "Edit your money snapshot" panel
+- [x] Compact snapshot card; signup's dedicated snapshot step remains first-run form
+- [x] Pencil-icon overlay edit for snapshot, accounts, transactions, budget, goals, loans, holdings
+- [x] Fluid layouts from 320px up (auto-fit grids, small-screen spacing, focus-safe modal)
+
+## 📱 Mobile app (separate future project — NOT part of this web app)
+The web app stays local-first and device-only. SMS parsing and biometrics are
+native-only capabilities; the web app will consume data synced from the mobile
+app later, once that app exists. No native build tooling belongs in this repo.
+- [ ] Native shell with device keystore / biometric unlock
+- [ ] SMS parsing (Android User Consent API; iOS share sheet)
+- [ ] Encrypted sync channel: mobile app → web app
+
+## ⏸️ Paused (revisit only with an explicit decision)
+- [ ] Supabase provider + phone OTP + Razorpay subscriptions — paused; needs
+      credentials and a decision on whether cloud sync fits the privacy positioning
 
 ## 🔜 Next tools (marked "Soon" on the site)
 - (none — all five tools live. Roadmap ideas welcome.)

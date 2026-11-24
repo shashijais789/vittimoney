@@ -111,9 +111,17 @@
     }
 
     function setFormVisible(show) {
-      $('holdingForm').style.display = show ? 'block' : 'none';
-      $('addHoldingBtn').style.display = show ? 'none' : '';
       $('addHoldingBtn').setAttribute('aria-expanded', String(show));
+      if (show) {
+        window.VMModal.open({
+          title: $('holdingFormTitle').textContent,
+          element: $('holdingForm'),
+          focus: '#holdingName',
+          onClose: hideForm
+        });
+      } else if (window.VMModal.isOpen()) {
+        window.VMModal.close(true);
+      }
     }
 
     async function load() {
@@ -190,8 +198,6 @@
       $('holdingNote').value = holding ? holding.note || '' : '';
       $('holdingError').textContent = '';
       setFormVisible(true);
-      $('holdingForm').scrollIntoView({ block: 'nearest' });
-      $('holdingName').focus();
     }
 
     function hideForm() {
@@ -225,6 +231,7 @@
     }
 
     $('addHoldingBtn').addEventListener('click', () => showForm(null));
+    $('addHoldingPencil').addEventListener('click', () => showForm(null));
     $('cancelHoldingBtn').addEventListener('click', hideForm);
 
     $('holdingForm').addEventListener('submit', async (event) => {

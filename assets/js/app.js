@@ -76,6 +76,7 @@ window.AppReady = (async function () {
       </button>
       <div class="nav-dropdown-menu" id="planMenu" hidden>
         <p class="nav-dropdown-group">Your dashboard</p>
+        <a href="${dashboardHref('dashboard/index.html#overviewSection')}">Overview</a>
         <a href="${dashboardHref('dashboard/index.html#planSetup')}">Money snapshot</a>
         <a href="${dashboardHref('dashboard/index.html#planSummary')}">Income &amp; FIRE</a>
         <a href="${dashboardHref('dashboard/index.html#cashflowSection')}">Cash flow &amp; net worth</a>

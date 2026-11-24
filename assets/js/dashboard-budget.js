@@ -136,9 +136,17 @@
     }
 
     function setFormVisible(show) {
-      $('budgetForm').style.display = show ? 'block' : 'none';
-      $('editBudgetBtn').style.display = show ? 'none' : '';
       $('editBudgetBtn').setAttribute('aria-expanded', String(show));
+      if (show) {
+        window.VMModal.open({
+          title: $('budgetFormTitle').textContent,
+          element: $('budgetForm'),
+          focus: '#budget_food',
+          onClose: hideForm
+        });
+      } else if (window.VMModal.isOpen()) {
+        window.VMModal.close(true);
+      }
     }
 
     async function refresh() {
@@ -190,9 +198,6 @@
       });
       $('budgetError').textContent = '';
       setFormVisible(true);
-      $('budgetForm').scrollIntoView({ block: 'nearest' });
-      const first = $('budget_food');
-      if (first) first.focus();
     }
 
     function hideForm() {
@@ -208,6 +213,7 @@
     $('budgetNext').addEventListener('click', () => { month = shiftMonth(month, 1); hideForm(); refresh(); });
     $('budgetToday').addEventListener('click', () => { month = monthKey(); hideForm(); refresh(); });
     $('editBudgetBtn').addEventListener('click', showForm);
+    $('editBudgetPencil').addEventListener('click', showForm);
     $('cancelBudgetBtn').addEventListener('click', hideForm);
 
     $('budgetForm').addEventListener('submit', async (event) => {

@@ -121,15 +121,31 @@
     }
 
     function setGoalFormVisible(show) {
-      $('goalForm').style.display = show ? 'block' : 'none';
-      $('addGoalBtn').style.display = show ? 'none' : '';
       $('addGoalBtn').setAttribute('aria-expanded', String(show));
+      if (show) {
+        window.VMModal.open({
+          title: $('goalFormTitle').textContent,
+          element: $('goalForm'),
+          focus: '#goalName',
+          onClose: hideGoalForm
+        });
+      } else if (window.VMModal.isOpen()) {
+        window.VMModal.close(true);
+      }
     }
 
     function setLoanFormVisible(show) {
-      $('loanForm').style.display = show ? 'block' : 'none';
-      $('addLoanBtn').style.display = show ? 'none' : '';
       $('addLoanBtn').setAttribute('aria-expanded', String(show));
+      if (show) {
+        window.VMModal.open({
+          title: $('loanFormTitle').textContent,
+          element: $('loanForm'),
+          focus: '#loanName',
+          onClose: hideLoanForm
+        });
+      } else if (window.VMModal.isOpen()) {
+        window.VMModal.close(true);
+      }
     }
 
     async function load() {
@@ -138,6 +154,7 @@
       goals.sort((a, b) => String(a.targetDate || '9999').localeCompare(String(b.targetDate || '9999')));
       loans.sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
       render();
+      document.dispatchEvent(new Event('vm:records-changed'));
     }
 
     function renderGoals() {
@@ -272,8 +289,6 @@
       $('goalMonthly').value = goal ? (goal.monthlyContribution || '') : '';
       $('goalError').textContent = '';
       setGoalFormVisible(true);
-      $('goalForm').scrollIntoView({ block: 'nearest' });
-      $('goalName').focus();
     }
 
     function hideGoalForm() {
@@ -303,8 +318,6 @@
       $('loanStart').value = loan ? (loan.startDate || '') : '';
       $('loanError').textContent = '';
       setLoanFormVisible(true);
-      $('loanForm').scrollIntoView({ block: 'nearest' });
-      $('loanName').focus();
     }
 
     function hideLoanForm() {
@@ -329,6 +342,7 @@
     }
 
     $('addGoalBtn').addEventListener('click', () => showGoalForm(null));
+    $('addGoalPencil').addEventListener('click', () => showGoalForm(null));
     $('cancelGoalBtn').addEventListener('click', hideGoalForm);
     $('goalForm').addEventListener('submit', async (event) => {
       event.preventDefault();
@@ -366,6 +380,7 @@
     });
 
     $('addLoanBtn').addEventListener('click', () => showLoanForm(null));
+    $('addLoanPencil').addEventListener('click', () => showLoanForm(null));
     $('cancelLoanBtn').addEventListener('click', hideLoanForm);
     $('loanForm').addEventListener('submit', async (event) => {
       event.preventDefault();

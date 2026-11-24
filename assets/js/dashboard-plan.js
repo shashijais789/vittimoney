@@ -100,13 +100,32 @@
     state.runs = runs;
     state.sips = sips;
 
-    // Both panels stay in the DOM so Plan-menu anchors always have a target.
-    // With no snapshot the summary shows placeholders instead of being hidden.
+    // The card stays in the DOM so Plan-menu anchors always have a target.
+    // With a snapshot it is a compact summary; editing happens in an overlay.
+    // With no snapshot the form is expanded inline as first-run guidance.
     $('planSetup').style.display = '';
-    $('planSetupTitle').textContent = state.snapshot ? 'Edit your money snapshot' : 'Set up your money snapshot';
     setDobLimits();
     updateSuffixes();
     if (!state.snapshot) state.editing = false;
+
+    if (state.snapshot) {
+      const inputs = state.snapshot.inputs || {};
+      $('planSetupTitle').textContent = 'Your money snapshot';
+      const monthly = inputs.incomePeriod === 'annual'
+        ? Math.round((Number(inputs.income) || 0) / 12)
+        : (Number(inputs.income) || 0);
+      $('planSetupSummary').textContent =
+        money(monthly) + '/mo income · ' + money(inputs.expenses) + '/mo expenses · born ' +
+        (inputs.dob || '—') + '. Tap the pencil to update.';
+    } else {
+      $('planSetupTitle').textContent = 'Set up your money snapshot';
+      $('planSetupSummary').textContent = 'Three details shape every projection on this page.';
+    }
+
+    // Do not yank the form out from under an open overlay (e.g. a holdings
+    // change firing while the user is editing).
+    const inOverlay = state.editing || (window.VMModal && window.VMModal.isOpen());
+    if (!inOverlay) setSetupBodyVisible(!state.snapshot);
 
     render();
     scrollToHash();
@@ -264,18 +283,37 @@
     }
   }
 
+  function setSetupBodyVisible(show) {
+    const body = $('planSetupBody');
+    body.style.display = show ? 'block' : 'none';
+    const editBtn = $('editSnapshotBtn');
+    editBtn.hidden = show || !state.snapshot;
+    editBtn.setAttribute('aria-expanded', String(show));
+    $('cancelSnapshotBtn').hidden = !show;
+  }
+
+  function collapseEdit() {
+    state.editing = false;
+    setSetupBodyVisible(!state.snapshot);
+    $('planSetupError').textContent = '';
+  }
+
   function showEdit() {
     if (!state.snapshot) return;
     const inputs = state.snapshot.inputs || {};
     setDobLimits();
-    $('planSetup').style.display = '';
-    $('planSetupTitle').textContent = 'Edit your money snapshot';
     $('setupIncomePeriod').value = inputs.incomePeriod || 'monthly';
     $('setupIncome').value = inputs.grossIncome != null ? inputs.grossIncome : (inputs.income || '');
     $('setupDob').value = inputs.dob || '';
     $('setupExpenses').value = inputs.expenses || '';
+    $('planSetupError').textContent = '';
     state.editing = true;
-    $('setupIncome').focus();
+    window.VMModal.open({
+      title: 'Edit money snapshot',
+      element: $('planSetupBody'),
+      focus: '#setupIncome',
+      onClose: collapseEdit
+    });
   }
 
   async function saveSetup(event) {
@@ -301,6 +339,7 @@
       state.editing = false;
       button.disabled = false;
       button.textContent = 'Save snapshot';
+      window.VMModal.close(true);
       await load();
     } catch (e) {
       err.textContent = e.message || 'Could not save your snapshot.';
@@ -310,7 +349,9 @@
   }
 
   $('planSetupForm').addEventListener('submit', saveSetup);
+  $('editSnapshotBtn').addEventListener('click', showEdit);
   $('editFireBtn').addEventListener('click', showEdit);
+  $('cancelSnapshotBtn').addEventListener('click', () => window.VMModal.close());
   // Holdings determine whether the allocation plan already has tax savers.
   document.addEventListener('vm:holdings-changed', load);
   window.VMPlanRender = render;

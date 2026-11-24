@@ -259,6 +259,15 @@ nav{
   .nav-dropdown-menu{ position:fixed; top:var(--nav-height); right:16px; }
 }
 @media (max-width:720px){ .nav-links a.hide-sm{ display:none; } }
+@media (max-width:400px){
+  .container{ padding:0 12px; }
+  .brand{ font-size:16px; gap:6px; }
+  .brand-mark{ width:24px; height:24px; font-size:13px; border-radius:7px; }
+  .nav-links{ gap:8px; }
+  .nav-controls{ gap:8px; }
+  .plan-nav-label, .nav-dropdown-chevron{ display:none; }
+  .nav-dropdown-trigger{ padding:6px; }
+}
 
 .theme-toggle{
   display:flex;
@@ -434,4 +443,164 @@ select{ cursor:pointer; }
 
 .error{ color:var(--negative); font-size:13px; margin-top:10px; }
 .error:empty{ margin-top:0; }
+
+/* ---- Shared snapshot panel + KPI strip (homepage and dashboard) ---- */
+.dash{
+  position:relative;
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:24px;
+  padding:32px;
+  box-shadow:var(--shadow);
+  font-variant-numeric:tabular-nums;
+  overflow:hidden;
+}
+.dash::before{
+  content:"";
+  position:absolute;
+  top:-90px; right:-70px;
+  width:260px; height:260px;
+  background:radial-gradient(circle, var(--accent-soft), transparent 70%);
+  border-radius:50%;
+  pointer-events:none;
+}
+.dash::after{
+  content:"";
+  position:absolute;
+  inset:0 0 auto 0;
+  height:2px;
+  background:var(--accent);
+  opacity:0.85;
+}
+.dash-head{ display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+.dash-label{
+  font-family:var(--font-mono);
+  font-size:11px; letter-spacing:0.14em; text-transform:uppercase;
+  color:var(--text-muted);
+}
+.dash-sub{
+  margin-top:4px;
+  font-family:var(--font-mono);
+  font-size:11px; letter-spacing:0.03em;
+  color:var(--text-faint);
+}
+.delta{
+  font-family:var(--font-mono);
+  font-size:12px; font-weight:500;
+  padding:6px 11px; border-radius:20px; white-space:nowrap;
+}
+.delta.up{ color:var(--positive); background:color-mix(in srgb, var(--positive) 12%, transparent); }
+.delta.down{ color:var(--negative); background:color-mix(in srgb, var(--negative) 12%, transparent); }
+.dash-value{
+  margin-top:22px;
+  font-size:clamp(34px,3vw,42px);
+  font-weight:700; letter-spacing:-0.03em; line-height:1;
+}
+.spark{ width:100%; height:92px; margin:24px 0 4px; display:block; }
+.spark-line{ fill:none; stroke:var(--accent); stroke-width:2; stroke-linecap:round; }
+.dash-stats{
+  display:grid; grid-template-columns:repeat(3,1fr); gap:12px;
+  margin-top:18px; padding-top:18px; border-top:1px solid var(--border);
+}
+.ds-label{
+  display:block;
+  font-family:var(--font-mono);
+  font-size:10.5px; letter-spacing:0.1em; text-transform:uppercase;
+  color:var(--text-faint);
+}
+.ds strong{
+  display:block; margin-top:6px;
+  font-family:var(--font-mono); font-size:15px; font-weight:500;
+}
+.kpis{ display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px; }
+.kpi{
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  padding:20px 22px;
+  display:flex; flex-direction:column; gap:7px;
+  transition:border-color 0.18s ease, transform 0.18s ease;
+}
+.kpi:hover{ border-color:var(--border-strong); transform:translateY(-2px); }
+.kpi-label{
+  font-family:var(--font-mono);
+  font-size:10.5px; letter-spacing:0.1em; text-transform:uppercase;
+  color:var(--text-faint);
+}
+.kpi-value{
+  font-size:26px; font-weight:700; letter-spacing:-0.02em;
+  font-variant-numeric:tabular-nums; line-height:1.1;
+}
+.kpi-delta{ font-family:var(--font-mono); font-size:11.5px; color:var(--text-faint); }
+.kpi-delta.up{ color:var(--positive); }
+.kpi-delta.down{ color:var(--negative); }
+@media (max-width:520px){
+  .dash{ padding:24px; }
+  .kpi{ padding:16px; }
+  .kpi-value{ font-size:22px; }
+  .spark{ height:72px; }
+}
+
+/* ---- Pencil edit affordance + shared overlay ---- */
+.pencil-btn{
+  display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  min-width:44px; min-height:44px; padding:0 12px; flex-shrink:0;
+  border:1px solid var(--border);
+  border-radius:var(--radius-sm);
+  background:var(--panel);
+  color:var(--text-muted);
+  font-size:13px; line-height:1; font-weight:600;
+  white-space:nowrap;
+  cursor:pointer;
+  transition:border-color .15s ease, color .15s ease, background .15s ease;
+}
+.pencil-btn:hover,.pencil-btn:focus-visible{
+  border-color:var(--accent); color:var(--accent); background:var(--accent-soft);
+}
+.pencil-btn .pencil-glyph{ font-size:15px; }
+.section-label-row{
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  margin-bottom:12px;
+}
+.section-label-row .section-label{ margin-bottom:0; }
+
+.vm-modal[hidden]{ display:none; }
+.vm-modal{ position:fixed; inset:0; z-index:1000; display:grid; place-items:center; padding:20px; }
+.vm-modal-backdrop{ position:absolute; inset:0; background:rgba(0,0,0,.62); backdrop-filter:blur(3px); }
+.vm-modal-dialog{
+  position:relative;
+  width:min(100%, 640px);
+  max-height:min(88vh, 900px);
+  overflow-y:auto;
+  background:var(--panel);
+  border:1px solid var(--border-strong);
+  border-radius:var(--radius);
+  box-shadow:0 24px 70px rgba(0,0,0,.45);
+  padding:26px 28px 28px;
+  outline:none;
+}
+.vm-modal-head{ display:flex; align-items:flex-start; justify-content:space-between; gap:16px; margin-bottom:18px; }
+.vm-modal-title{ font-family:var(--font-display); font-size:22px; font-weight:600; letter-spacing:-.02em; margin:0; }
+.vm-modal-close{
+  flex:0 0 auto; width:34px; height:34px;
+  display:inline-flex; align-items:center; justify-content:center;
+  border:1px solid var(--border); border-radius:var(--radius-sm);
+  background:transparent; color:var(--text-muted);
+  font-size:22px; line-height:1; cursor:pointer;
+}
+.vm-modal-close:hover,.vm-modal-close:focus-visible{ border-color:var(--accent); color:var(--accent); }
+.vm-modal-open{ overflow:hidden; }
+.vm-modal-body .form-card{
+  background:transparent; border:none; box-shadow:none; padding:0; margin:0; border-radius:0;
+}
+.vm-modal-body .form-fields{ grid-template-columns:1fr 1fr; }
+@media (max-width:640px){
+  .vm-modal{ padding:12px; }
+  .vm-modal-dialog{ padding:20px 18px 22px; max-height:92vh; }
+  .vm-modal-body .form-fields{ grid-template-columns:1fr; }
+}
+@media (max-width:400px){
+  .pencil-label{ display:none; }
+  .pencil-btn{ padding:0; width:44px; }
+}
 

@@ -107,7 +107,8 @@
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
   margin-bottom: 12px;
 }
 .dash-card-title {
@@ -130,7 +131,11 @@
   overflow-wrap: anywhere;
 }
 
-.dash-row { display: flex; gap: 24px; flex-wrap: wrap; }
+.dash-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 14px 24px;
+}
 .dash-mini { display: flex; flex-direction: column; gap: 2px; }
 .dash-mini-label { font-size: 12px; color: var(--text-muted); }
 .dash-mini-val {
@@ -310,6 +315,15 @@ button.danger.sm:hover { color: var(--negative); border-color: var(--negative); 
 .budget-row[data-state="over"] .budget-bar i { background: var(--negative); }
 .budget-row[data-state="warn"] .budget-bar i { background: var(--accent-text); }
 
+/* --- Live snapshot overview --- */
+.spark-area { fill:url(#overviewFill); }
+#overviewHero .dash-value { font-family:var(--font-mono); }
+#overviewHero .dash-stats { grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); }
+#overviewSection { scroll-margin-top:24px; }
+.plan-setup-head { display:flex; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; gap:12px 16px; }
+.plan-setup-head h2 { margin:0 0 6px; }
+#planSetupBody[hidden] { display:none; }
+
 /* --- Goals + loans --- */
 .goal-list, .loan-list, .holding-list { display: grid; gap: 8px; }
 .goal-row, .loan-row, .holding-row {
@@ -455,4 +469,22 @@ button.danger.sm:hover { color: var(--negative); border-color: var(--negative); 
 @media (max-width: 640px) {
   .ladder-row, .runs-row { grid-template-columns: minmax(0, 1fr) auto; }
   .ladder-bar { grid-column: 1 / -1; grid-row: 2; }
+}
+
+/* ---------- Fluid spacing for small screens ---------- */
+@media (max-width: 640px) {
+  .page-head { padding: 28px 0 20px; }
+  .auth-card { padding: 24px 0 20px; }
+  .auth-card .form-card { padding: 20px; }
+  .dash-card { padding: 16px; }
+  .dash-grid { gap: 12px; }
+  .budget-month { min-width: 0; font-size: 13px; }
+  .section-label-row .pencil-btn { min-height: 44px; }
+  .dash-actions { gap: 10px; }
+  .dash-actions > * { flex: 1 1 auto; }
+}
+@media (max-width: 380px) {
+  .dash-card { padding: 14px; }
+  .account-row, .tx-row, .goal-row, .loan-row, .holding-row { padding: 10px; }
+  .dash-mini-val { font-size: 15px; }
 }

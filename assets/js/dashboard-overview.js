@@ -1,0 +1,217 @@
+// dashboard-overview.js — live snapshot hero + KPI strip for the dashboard.
+// All figures are derived locally from encrypted DataProvider records. The pure
+// helpers are exposed on window.VMOverviewMath for tests.
+
+(function () {
+  'use strict';
+
+  const LIABILITY_TYPES = new Set(['credit', 'loan']);
+  const MONTHS = 6;
+
+  function monthKey(date) {
+    const d = date instanceof Date ? date : new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  }
+
+  function shiftMonth(month, delta) {
+    const parts = String(month || '').split('-');
+    const year = Number(parts[0]);
+    const number = Number(parts[1]);
+    if (!Number.isFinite(year) || !Number.isFinite(number)) return monthKey();
+    return monthKey(new Date(year, number - 1 + delta, 1));
+  }
+
+  function lastMonths(count, fromMonth) {
+    const out = [];
+    let current = fromMonth || monthKey();
+    for (let i = 0; i < Math.max(0, count); i += 1) {
+      out.unshift(current);
+      current = shiftMonth(current, -1);
+    }
+    return out;
+  }
+
+  function netWorth(accounts) {
+    let assets = 0;
+    let liabilities = 0;
+    for (const account of Array.isArray(accounts) ? accounts : []) {
+      const balance = Number(account && account.balance) || 0;
+      if (LIABILITY_TYPES.has(String(account && account.type).toLowerCase())) {
+        liabilities += Math.abs(balance);
+      } else {
+        assets += balance;
+      }
+    }
+    return { assets, liabilities, value: assets - liabilities };
+  }
+
+  function flowByMonth(transactions, count, now) {
+    const months = lastMonths(count || MONTHS, monthKey(now));
+    const totals = Object.fromEntries(months.map((m) => [m, { income: 0, expense: 0 }]));
+    for (const txn of Array.isArray(transactions) ? transactions : []) {
+      if (!txn || !txn.date || typeof txn.date !== 'string') continue;
+      const month = txn.date.slice(0, 7);
+      if (!Object.prototype.hasOwnProperty.call(totals, month)) continue;
+      const amount = Number(txn.amount) || 0;
+      if (txn.type === 'income') totals[month].income += amount;
+      else if (txn.type === 'expense') totals[month].expense += amount;
+    }
+    return months.map((month) => ({
+      month,
+      income: totals[month].income,
+      expense: totals[month].expense,
+      net: totals[month].income - totals[month].expense
+    }));
+  }
+
+  function pctChange(current, previous) {
+    if (!Number.isFinite(previous) || previous <= 0) return null;
+    return Math.round(((current - previous) / previous) * 100);
+  }
+
+  function loanEmi(loan) {
+    if (loan.monthlyEmi != null) return Number(loan.monthlyEmi) || 0;
+    if (loan.emi != null) return Number(loan.emi) || 0;
+    const principal = Number(loan.principal || loan.amount || 0) || 0;
+    const rate = (Number(loan.annualRate || loan.rate || 0) || 0) / 1200;
+    const months = Number(loan.monthsRemaining || loan.months || 0) || 0;
+    if (!principal || !months) return 0;
+    if (!rate) return principal / months;
+    return principal * rate / (1 - Math.pow(1 + rate, -months));
+  }
+
+  function summarize(data, now) {
+    const input = data || {};
+    const worth = netWorth(input.accounts);
+    const flows = flowByMonth(input.transactions, MONTHS, now);
+    const thisFlow = flows.length ? flows[flows.length - 1] : { income: 0, expense: 0, net: 0 };
+    const prevFlow = flows.length > 1 ? flows[flows.length - 2] : { net: 0 };
+
+    const holdings = Array.isArray(input.holdings) ? input.holdings : [];
+    const invested = holdings.reduce((sum, h) => sum + (Number(h && h.invested) || 0), 0);
+    const currentValue = holdings.reduce((sum, h) => sum + (Number(h && h.currentValue) || 0), 0);
+
+    const loans = (Array.isArray(input.loans) ? input.loans : [])
+      .filter((loan) => (Number(loan && loan.principal) || 0) > 0);
+    const emi = loans.reduce((sum, loan) => sum + loanEmi(loan), 0);
+
+    return {
+      netWorth: worth,
+      flows,
+      saved: thisFlow.net,
+      income: thisFlow.income,
+      expense: thisFlow.expense,
+      savingsDelta: pctChange(thisFlow.net, prevFlow.net),
+      netWorthDelta: pctChange(worth.value, worth.value - thisFlow.net),
+      invested: currentValue,
+      cost: invested,
+      portfolioReturn: pctChange(currentValue, invested),
+      emi,
+      emiCount: loans.length
+    };
+  }
+
+  function sparkPath(flows) {
+    const values = (Array.isArray(flows) ? flows : []).map((f) => Number(f && f.net) || 0);
+    if (!values.length) return { line: '', area: '' };
+    const min = Math.min(0, ...values);
+    const max = Math.max(1, ...values);
+    const span = max - min || 1;
+    const points = values.map((value, i) => {
+      const x = values.length === 1 ? 0 : (i / (values.length - 1)) * 320;
+      const y = 88 - ((value - min) / span) * 76;
+      return [x, y];
+    });
+    const line = points.map(([x, y], i) => (i ? 'L' : 'M') + x.toFixed(1) + ',' + y.toFixed(1)).join(' ');
+    return { line, area: line + ' L320,96 L0,96 Z' };
+  }
+
+  window.VMOverviewMath = {
+    LIABILITY_TYPES, MONTHS, monthKey, shiftMonth, lastMonths,
+    netWorth, flowByMonth, pctChange, loanEmi, summarize, sparkPath
+  };
+
+  (async function init() {
+    const ready = window.AppReady ? await window.AppReady : false;
+    if (ready !== true || !document.getElementById('overviewNetWorth')) return;
+
+    function $(id) { return document.getElementById(id); }
+    function symbol() { return window.VittiCurrency ? window.VittiCurrency.symbol : '₹'; }
+    function escapeHtml(value) {
+      return String(value == null ? '' : value).replace(/[&<>"']/g, (c) => (
+        { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+      ));
+    }
+    function money(value) {
+      const n = Number(value) || 0;
+      const abs = Math.abs(n);
+      const [whole, decimals] = abs.toFixed(2).split('.');
+      const last3 = whole.slice(-3);
+      const rest = whole.slice(0, -3);
+      const grouped = rest ? rest.replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' + last3 : last3;
+      return (n < 0 ? '−' : '') + symbol() + grouped + '.' + decimals;
+    }
+    function setDelta(el, value, fallback) {
+      if (value === null || !Number.isFinite(value)) {
+        el.textContent = fallback;
+        el.className = 'kpi-delta';
+        return;
+      }
+      el.textContent = (value > 0 ? '+' : '') + value + '% vs last month';
+      el.className = 'kpi-delta ' + (value > 0 ? 'up' : (value < 0 ? 'down' : ''));
+    }
+
+    async function refresh() {
+      const [accounts, transactions, holdings, loans] = await Promise.all([
+        DataProvider.listAccounts(),
+        DataProvider.listTransactions(),
+        DataProvider.listHoldings(),
+        DataProvider.listLoans()
+      ]);
+      const info = summarize({ accounts, transactions, holdings, loans }, new Date());
+
+      $('overviewNetWorth').textContent = money(info.netWorth.value);
+      $('overviewSaved').textContent = money(info.saved);
+      $('overviewInvested').textContent = money(info.invested);
+      $('overviewEmi').textContent = money(info.emi);
+
+      const badge = $('overviewDelta');
+      if (info.netWorthDelta === null) {
+        badge.textContent = 'No baseline';
+        badge.className = 'delta';
+      } else {
+        badge.textContent = (info.netWorthDelta > 0 ? '+' : '') + info.netWorthDelta + '%';
+        badge.className = 'delta ' + (info.netWorthDelta > 0 ? 'up' : (info.netWorthDelta < 0 ? 'down' : ''));
+      }
+
+      $('kpiNetWorth').textContent = money(info.netWorth.value);
+      $('kpiNetWorthDelta').textContent = escapeHtml(
+        'Assets ' + money(info.netWorth.assets) + ' − liabilities ' + money(info.netWorth.liabilities)
+      );
+      $('kpiSavings').textContent = money(info.saved);
+      setDelta($('kpiSavingsDelta'), info.savingsDelta, 'Income − expenses');
+      $('kpiEmiCount').textContent = String(info.emiCount);
+      $('kpiEmiDelta').textContent = info.emiCount
+        ? money(info.emi) + ' per month'
+        : 'No active loans';
+      $('kpiReturn').textContent = info.portfolioReturn === null
+        ? '—'
+        : (info.portfolioReturn > 0 ? '+' : '') + info.portfolioReturn + '%';
+      $('kpiReturnDelta').textContent = info.invested
+        ? money(info.invested) + ' invested'
+        : 'No holdings yet';
+
+      const paths = sparkPath(info.flows);
+      $('overviewSparkLine').setAttribute('d', paths.line);
+      $('overviewSparkArea').setAttribute('d', paths.area);
+      $('overviewSpark').setAttribute('aria-label', 'Net cash flow over the last six months: ' + info.flows
+        .map((f) => f.month + ' ' + money(f.net)).join(', '));
+    }
+
+    document.addEventListener('vm:transactions-changed', refresh);
+    document.addEventListener('vm:holdings-changed', refresh);
+    document.addEventListener('vm:records-changed', refresh);
+    if (window.VittiCurrency) window.VittiCurrency.onChange(refresh);
+    await refresh();
+  })();
+})();

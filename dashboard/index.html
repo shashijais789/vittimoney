@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/css/base.css?v=25">
-<link rel="stylesheet" href="../assets/css/app.css?v=25">
+<link rel="stylesheet" href="../assets/css/base.css?v=27">
+<link rel="stylesheet" href="../assets/css/app.css?v=27">
 </head>
 <body>
 
@@ -50,36 +50,97 @@
     <p class="page-sub" id="welcomeSub">Loading…</p>
   </header>
 
-  <!-- First-run / edit money snapshot -->
-  <section class="form-card" id="planSetup" style="display:none;margin-top:16px" aria-labelledby="planSetupTitle">
-    <h2 id="planSetupTitle" style="margin:0 0 8px">Set up your money snapshot</h2>
-    <p class="dash-card-sub" style="margin-bottom:16px">Three details to shape your plan. Everything else starts simple: no assets, conservative risk, and retirement at 60. Apply a calculator result whenever you want to refine those assumptions.</p>
-    <form id="planSetupForm">
-      <div class="form-fields cols-2">
-        <div class="form-group">
-          <label for="setupIncomePeriod">Income period</label>
-          <select id="setupIncomePeriod">
-            <option value="monthly" selected>Gross monthly income</option>
-            <option value="annual">Gross annual income</option>
-          </select>
+  <!-- Live snapshot hero + KPI strip -->
+  <section id="overviewSection" aria-label="Financial snapshot overview" style="margin-top:4px">
+    <div class="dash" id="overviewHero">
+      <div class="dash-head">
+        <div>
+          <p class="dash-label">Monthly snapshot</p>
+          <p class="dash-sub">Live · derived from your encrypted data</p>
         </div>
-        <div class="form-group input-suffix" data-suffix="&#8377;">
-          <label for="setupIncome">Gross income <span aria-hidden="true">*</span></label>
-          <input type="number" id="setupIncome" min="1" step="any" required placeholder="100000">
-        </div>
-        <div class="form-group">
-          <label for="setupDob">Date of birth <span aria-hidden="true">*</span></label>
-          <input type="date" id="setupDob" min="1926-01-01" required aria-describedby="setupDobHint">
-          <span class="opt-label" id="setupDobHint">Age 18–100</span>
-        </div>
-        <div class="form-group input-suffix" data-suffix="&#8377;">
-          <label for="setupExpenses">Monthly expenses <span aria-hidden="true">*</span></label>
-          <input type="number" id="setupExpenses" min="0" step="any" required placeholder="50000">
-        </div>
+        <span class="delta up" id="overviewDelta" title="Estimated from this month's net cash flow">—</span>
       </div>
-      <div class="error" id="planSetupError" role="alert" aria-live="polite"></div>
-      <button type="submit" class="calc-btn" style="margin-top:12px">Save snapshot</button>
-    </form>
+      <div class="dash-value" id="overviewNetWorth">₹0.00</div>
+      <svg class="spark" id="overviewSpark" viewBox="0 0 320 96" preserveAspectRatio="none" role="img" aria-label="Net cash flow over the last six months">
+        <defs>
+          <linearGradient id="overviewFill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="var(--accent)" stop-opacity="0.22"/>
+            <stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <path class="spark-area" id="overviewSparkArea" d=""></path>
+        <path class="spark-line" id="overviewSparkLine" d=""></path>
+      </svg>
+      <div class="dash-stats">
+        <div class="ds"><span class="ds-label">Saved this month</span><strong id="overviewSaved">₹0.00</strong></div>
+        <div class="ds"><span class="ds-label">Invested</span><strong id="overviewInvested">₹0.00</strong></div>
+        <div class="ds"><span class="ds-label">EMIs / month</span><strong id="overviewEmi">₹0.00</strong></div>
+      </div>
+    </div>
+    <div class="kpis" id="overviewKpis" style="margin-top:16px">
+      <div class="kpi">
+        <span class="kpi-label">Net worth</span>
+        <span class="kpi-value" id="kpiNetWorth">₹0.00</span>
+        <span class="kpi-delta" id="kpiNetWorthDelta">Assets − liabilities</span>
+      </div>
+      <div class="kpi">
+        <span class="kpi-label">Monthly savings</span>
+        <span class="kpi-value" id="kpiSavings">₹0.00</span>
+        <span class="kpi-delta" id="kpiSavingsDelta">Income − expenses</span>
+      </div>
+      <div class="kpi">
+        <span class="kpi-label">Active EMIs</span>
+        <span class="kpi-value" id="kpiEmiCount">0</span>
+        <span class="kpi-delta" id="kpiEmiDelta">No active loans</span>
+      </div>
+      <div class="kpi">
+        <span class="kpi-label">Portfolio return</span>
+        <span class="kpi-value" id="kpiReturn">0%</span>
+        <span class="kpi-delta" id="kpiReturnDelta">No holdings yet</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Money snapshot: focused first-run form, compact editable card afterwards -->
+  <section class="form-card snapshot-card" id="planSetup" style="margin-top:24px" aria-labelledby="planSetupTitle">
+    <div class="plan-setup-head">
+      <div>
+        <h2 id="planSetupTitle" style="margin:0 0 6px">Set up your money snapshot</h2>
+        <p class="dash-card-sub" id="planSetupSummary" style="margin:0">Three details shape every projection on this page.</p>
+      </div>
+      <button class="pencil-btn" id="editSnapshotBtn" type="button" hidden aria-label="Edit money snapshot" title="Edit money snapshot" aria-controls="planSetupBody" aria-expanded="false"><span class="pencil-glyph" aria-hidden="true">&#9998;</span> <span class="pencil-label">Edit</span></button>
+    </div>
+    <div id="planSetupBody" style="margin-top:18px">
+      <form id="planSetupForm">
+        <div class="form-fields cols-2">
+          <div class="form-group">
+            <label for="setupIncomePeriod">Income period</label>
+            <select id="setupIncomePeriod">
+              <option value="monthly" selected>Gross monthly income</option>
+              <option value="annual">Gross annual income</option>
+            </select>
+          </div>
+          <div class="form-group input-suffix" data-suffix="&#8377;">
+            <label for="setupIncome">Gross income <span aria-hidden="true">*</span></label>
+            <input type="number" id="setupIncome" min="1" step="any" required placeholder="100000">
+          </div>
+          <div class="form-group">
+            <label for="setupDob">Date of birth <span aria-hidden="true">*</span></label>
+            <input type="date" id="setupDob" min="1926-01-01" required aria-describedby="setupDobHint">
+            <span class="opt-label" id="setupDobHint">Age 18–100</span>
+          </div>
+          <div class="form-group input-suffix" data-suffix="&#8377;">
+            <label for="setupExpenses">Monthly expenses <span aria-hidden="true">*</span></label>
+            <input type="number" id="setupExpenses" min="0" step="any" required placeholder="50000">
+          </div>
+        </div>
+        <div class="error" id="planSetupError" role="alert" aria-live="polite"></div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap">
+          <button type="submit" class="calc-btn" style="margin-top:12px">Save snapshot</button>
+          <button type="button" class="outline" id="cancelSnapshotBtn" style="margin-top:12px" hidden>Cancel</button>
+        </div>
+      </form>
+    </div>
   </section>
 
   <!-- Income / FIRE / allocation summary -->
@@ -107,7 +168,7 @@
         <div class="dash-mini"><span class="dash-mini-label">Gap</span><span class="dash-mini-val" id="planFireGap">₹0</span></div>
         <div class="dash-mini"><span class="dash-mini-label">SIP needed</span><span class="dash-mini-val" id="planFireSip">₹0</span></div>
       </div>
-      <button class="outline" id="editFireBtn" style="margin-top:12px">Edit money snapshot</button>
+      <button class="pencil-btn" id="editFireBtn" style="margin-top:12px" aria-label="Edit money snapshot" title="Edit money snapshot"><span class="pencil-glyph" aria-hidden="true">&#9998;</span> <span class="pencil-label">Edit</span></button>
     </div>
 
     <div class="dash-card">
@@ -140,7 +201,10 @@
     <div class="dash-card dash-card-wide">
       <div class="dash-card-head">
         <span class="dash-card-title">Net worth</span>
-        <span class="dash-card-sub">Assets − liabilities</span>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <span class="dash-card-sub">Assets − liabilities</span>
+          <button class="pencil-btn" id="editNetWorthPencil" type="button" aria-label="Edit accounts" title="Edit account balances"><span class="pencil-glyph" aria-hidden="true">&#9998;</span> <span class="pencil-label">Edit</span></button>
+        </div>
       </div>
       <div class="dash-big" id="netWorth">₹0</div>
       <div class="dash-row">
@@ -178,7 +242,10 @@
   </div>
 
   <!-- Monthly budget -->
-  <div class="section-label" id="budgetSection" style="margin-top:24px">Monthly budget</div>
+  <div class="section-label-row" id="budgetSection" style="margin-top:24px">
+    <span class="section-label">Monthly budget</span>
+    <button class="pencil-btn" id="editBudgetPencil" type="button" aria-label="Edit monthly budget" title="Edit monthly budget"><span class="pencil-glyph" aria-hidden="true">&#9998;</span> <span class="pencil-label">Edit</span></button>
+  </div>
   <div class="dash-card">
     <div class="dash-card-head">
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
@@ -245,6 +312,7 @@
         <button class="budget-nav" id="insightNext" type="button" aria-label="Next month">&#8250;</button>
         <button class="budget-today" id="insightToday" type="button">This month</button>
       </div>
+      <button class="pencil-btn" id="editInsightsPencil" type="button" aria-label="Edit transactions" title="Edit transactions"><span class="pencil-glyph" aria-hidden="true">&#9998;</span> <span class="pencil-label">Edit</span></button>
     </div>
     <div class="dash-row" style="margin-bottom:16px">
       <div class="dash-mini">
@@ -281,7 +349,10 @@
   </div>
 
   <!-- Accounts -->
-  <div class="section-label" id="accountsSection" style="margin-top:24px">Accounts</div>
+  <div class="section-label-row" id="accountsSection" style="margin-top:24px">
+    <span class="section-label">Accounts</span>
+    <button class="pencil-btn" id="addAccountPencil" type="button" aria-label="Edit accounts" title="Edit accounts"><span class="pencil-glyph" aria-hidden="true">&#9998;</span> <span class="pencil-label">Edit</span></button>
+  </div>
   <div class="dash-card">
     <div id="accountsList" class="accounts-list">
       <p class="empty-state">No accounts yet. Add one to get started.</p>
@@ -320,7 +391,10 @@
   </form>
 
   <!-- Transactions -->
-  <div class="section-label" id="transactionsSection" style="margin-top:24px">Recent transactions</div>
+  <div class="section-label-row" id="transactionsSection" style="margin-top:24px">
+    <span class="section-label">Recent transactions</span>
+    <button class="pencil-btn" id="addTxPencil" type="button" aria-label="Edit transactions" title="Edit transactions"><span class="pencil-glyph" aria-hidden="true">&#9998;</span> <span class="pencil-label">Edit</span></button>
+  </div>
   <div class="dash-card">
     <div id="txList" class="tx-list">
       <p class="empty-state">No transactions yet.</p>
@@ -377,7 +451,10 @@
   </form>
 
   <!-- Goals -->
-  <div class="section-label" id="goalsSection" style="margin-top:24px">Goals</div>
+  <div class="section-label-row" id="goalsSection" style="margin-top:24px">
+    <span class="section-label">Goals</span>
+    <button class="pencil-btn" id="addGoalPencil" type="button" aria-label="Edit goals" title="Edit goals"><span class="pencil-glyph" aria-hidden="true">&#9998;</span> <span class="pencil-label">Edit</span></button>
+  </div>
   <div class="dash-card">
     <div id="goalList" class="goal-list">
       <p class="empty-state">No goals yet. Add a savings target to track your progress.</p>
@@ -418,7 +495,10 @@
   </form>
 
   <!-- Loans -->
-  <div class="section-label" id="loansSection" style="margin-top:24px">Loans</div>
+  <div class="section-label-row" id="loansSection" style="margin-top:24px">
+    <span class="section-label">Loans</span>
+    <button class="pencil-btn" id="addLoanPencil" type="button" aria-label="Edit loans" title="Edit loans"><span class="pencil-glyph" aria-hidden="true">&#9998;</span> <span class="pencil-label">Edit</span></button>
+  </div>
   <div class="dash-card">
     <div class="dash-row" style="margin-bottom:16px">
       <div class="dash-mini">
@@ -488,7 +568,10 @@
   </form>
 
   <!-- Investments -->
-  <div class="section-label" id="holdingsSection" style="margin-top:24px">Investments</div>
+  <div class="section-label-row" id="holdingsSection" style="margin-top:24px">
+    <span class="section-label">Investments</span>
+    <button class="pencil-btn" id="addHoldingPencil" type="button" aria-label="Edit holdings" title="Edit holdings"><span class="pencil-glyph" aria-hidden="true">&#9998;</span> <span class="pencil-label">Edit</span></button>
+  </div>
   <div class="dash-card">
     <div class="dash-card-head">
       <span class="dash-card-title">Portfolio</span>
@@ -600,20 +683,22 @@
 
 <script src="../assets/js/theme.js"></script>
 <script src="../assets/js/currency.js"></script>
-<script src="../assets/js/store.js?v=25"></script>
+<script src="../assets/js/store.js?v=27"></script>
 <script src="../assets/js/crypto.js"></script>
-<script src="../assets/js/auth.js?v=25"></script>
-<script src="../assets/js/analytics.js?v=25"></script>
-<script src="../assets/js/data-provider.js?v=25"></script>
-<script src="../assets/js/finance.js?v=25"></script>
-<script src="../assets/js/plan.js?v=25"></script>
-<script src="../assets/js/app.js?v=25"></script>
-<script src="../assets/js/sw-register.js?v=25"></script>
-<script src="../assets/js/dashboard-budget.js?v=25"></script>
-<script src="../assets/js/dashboard-insights.js?v=25"></script>
-<script src="../assets/js/dashboard.js?v=25"></script>
-<script src="../assets/js/dashboard-records.js?v=25"></script>
-<script src="../assets/js/dashboard-holdings.js?v=25"></script>
-<script src="../assets/js/dashboard-plan.js?v=25"></script>
+<script src="../assets/js/auth.js?v=27"></script>
+<script src="../assets/js/analytics.js?v=27"></script>
+<script src="../assets/js/data-provider.js?v=27"></script>
+<script src="../assets/js/finance.js?v=27"></script>
+<script src="../assets/js/plan.js?v=27"></script>
+<script src="../assets/js/app.js?v=27"></script>
+<script src="../assets/js/sw-register.js?v=27"></script>
+<script src="../assets/js/modal.js?v=27"></script>
+<script src="../assets/js/dashboard-overview.js?v=27"></script>
+<script src="../assets/js/dashboard-budget.js?v=27"></script>
+<script src="../assets/js/dashboard-insights.js?v=27"></script>
+<script src="../assets/js/dashboard.js?v=27"></script>
+<script src="../assets/js/dashboard-records.js?v=27"></script>
+<script src="../assets/js/dashboard-holdings.js?v=27"></script>
+<script src="../assets/js/dashboard-plan.js?v=27"></script>
 </body>
 </html>
