@@ -34,6 +34,11 @@
   }
 
   const ACCOUNT_TYPES = { bank: 'Bank', cash: 'Cash', credit: 'Credit card', investment: 'Investment', loan: 'Loan' };
+  const CATEGORY_LABELS = {
+    food: 'Food & dining', transport: 'Transport', shopping: 'Shopping',
+    bills: 'Bills & utilities', health: 'Health', entertainment: 'Entertainment',
+    salary: 'Salary', other: 'Other'
+  };
   const LIABILITY_TYPES = new Set(['credit', 'loan']);
   const TX_LIMIT = 8;
 
@@ -61,7 +66,8 @@
   }
 
   function prettyCategory(value) {
-    return String(value || '').replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+    const key = String(value || 'other');
+    return CATEGORY_LABELS[key] || key.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
   }
 
   function monthLabel(value) {
@@ -277,10 +283,11 @@
       const acc = accounts.find(a => a.id === t.accountId);
       const cls = t.type === 'income' ? 'positive' : 'negative';
       const sign = t.type === 'income' ? '+' : '−';
-      const label = escapeHtml(t.category || 'other') + ' on ' + escapeHtml(t.date || 'unknown date');
+      const categoryLabel = prettyCategory(t.category);
+      const label = escapeHtml(categoryLabel) + ' on ' + escapeHtml(t.date || 'unknown date');
       return `<div class="tx-row">
         <div class="tx-info">
-          <span class="tx-cat">${escapeHtml(t.category || 'other')}</span>
+          <span class="tx-cat">${escapeHtml(categoryLabel)}</span>
           <span class="tx-note">${escapeHtml(t.note || '')}</span>
           <span class="tx-meta">${escapeHtml(acc ? acc.name : '')} · ${escapeHtml(t.date || '')}</span>
         </div>

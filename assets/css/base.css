@@ -65,7 +65,7 @@ html[data-theme="light"]{
   --accent-soft:rgba(156,122,60,0.10);
   /* Gold text on white needs to be a shade deeper than the gold used for
      fills, or small links and labels fall under 4.5:1 contrast. */
-  --accent-text:#8A6A2F;
+  --accent-text:#7A5A22;
   --live-dot:#2C9760;
   --topup:#2F6FB0;
   --saved:#2C9760;

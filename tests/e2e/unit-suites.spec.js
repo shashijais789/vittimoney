@@ -5,7 +5,7 @@ const { attachDiagnostics, stubExternal } = require('./helpers');
 
 const SUITES = [
   'analytics', 'budget', 'finance', 'holdings',
-  'insights', 'overview', 'plan', 'records',
+  'insights', 'overview', 'plan', 'records', 'statement-import',
 ];
 
 for (const suite of SUITES) {

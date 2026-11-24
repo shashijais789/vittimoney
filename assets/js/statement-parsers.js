@@ -1,334 +1,638 @@
-// statement-parsers.js — conservative, client-side CSV parsers for VittiMoney imports.
-// Pure, DOM-free. Exposed as window.VMStatementParsers. No network, no storage.
+// statement-parsers.js — conservative, client-side statement parsers.
+// Pure module: no network, no storage, no DOM. Exposed as VMStatementParsers.
+// A file is only accepted when a complete, named header signature matches.
 
 (function () {
   'use strict';
 
-  const BANK_HEADERS = {
-    date: ['date', 'txn date', 'transaction date', 'value date', 'posting date'],
-    desc: ['description', 'narration', 'particulars', 'transaction details', 'details', 'remarks', 'merchant'],
-    debit: ['debit', 'withdrawal', 'withdrawal amount', 'dr'],
-    credit: ['credit', 'deposit', 'deposit amount', 'cr'],
-    amount: ['amount', 'txn amount', 'transaction amount', 'inr amount'],
-    balance: ['balance', 'closing balance', 'running balance', 'available balance']
+  const LIMITS = Object.freeze({ maxBytes: 10 * 1024 * 1024, maxRows: 5000 });
+
+  const HEADERS = {
+    bank: {
+      date: ['date', 'txn date', 'transaction date', 'value date', 'posting date'],
+      desc: ['description', 'narration', 'particulars', 'transaction details', 'details', 'remarks', 'merchant'],
+      money: ['debit', 'withdrawal', 'withdrawal amount', 'dr', 'credit', 'deposit', 'deposit amount', 'cr', 'amount', 'txn amount', 'transaction amount', 'inr amount'],
+      balance: ['balance', 'closing balance', 'running balance', 'available balance'],
+      reference: ['reference', 'ref', 'txn id', 'transaction id']
+    },
+    creditCard: {
+      date: ['date', 'transaction date', 'posting date'],
+      desc: ['description', 'merchant', 'transaction details', 'particulars', 'details'],
+      money: ['amount', 'transaction amount', 'inr amount', 'debit amount', 'credit', 'credit amount', 'cr amount', 'payment', 'refund']
+    },
+    loan: {
+      date: ['date', 'emi date', 'payment date'],
+      principal: ['principal', 'principal amount', 'principal paid'],
+      interest: ['interest', 'interest amount', 'interest paid'],
+      outstanding: ['outstanding', 'balance', 'principal outstanding', 'outstanding principal'],
+      rate: ['rate', 'roi', 'interest rate', 'annual rate'],
+      emi: ['emi', 'monthly emi', 'installment', 'instalment'],
+      months: ['months remaining', 'tenure months', 'remaining months', 'months', 'remaining tenure'],
+      years: ['tenure years', 'term years', 'years remaining']
+    },
+    ppf: {
+      fy: ['financial year', 'fy', 'year'],
+      open: ['opening balance', 'opening', 'op balance'],
+      contrib: ['contribution', 'deposit', 'amount deposited', 'contribution amount'],
+      interest: ['interest', 'interest credited', 'interest amount'],
+      close: ['closing balance', 'closing', 'cl balance']
+    },
+    epf: {
+      fy: ['financial year', 'fy', 'year', 'month'],
+      emp: ['employee', "employee's share", 'employee share', 'ee share'],
+      empr: ['employer', "employer's share", 'employer share', 'er share'],
+      interest: ['interest', 'interest credited'],
+      close: ['closing balance', 'closing', 'balance']
+    }
   };
 
-  const CC_HEADERS = {
-    date: ['date', 'transaction date', 'posting date'],
-    desc: ['description', 'merchant', 'transaction details', 'particulars', 'details'],
-    amount: ['amount', 'transaction amount', 'inr amount', 'debit amount'],
-    credit: ['credit', 'credit amount', 'cr amount', 'payment', 'refund']
+  const SIGNATURES = [
+    {
+      type: 'bank-csv',
+      label: 'Date + Description + Debit/Credit/Amount + Balance',
+      groups: ['date', 'desc', 'money', 'balance']
+    },
+    {
+      type: 'credit-card-csv',
+      label: 'Date + Merchant/Description + Amount + card metadata',
+      groups: ['date', 'desc', 'money'],
+      meta: /card|statement date|total due|min(imum)? due/i
+    },
+    {
+      type: 'home-loan-csv',
+      label: 'Date + Principal + Interest + Outstanding + Rate',
+      groups: ['date', 'principal', 'interest', 'outstanding', 'rate']
+    },
+    {
+      type: 'ppf-csv',
+      label: 'Financial Year + Opening Balance + Contribution + Interest + Closing Balance',
+      groups: ['fy', 'open', 'contrib', 'interest', 'close']
+    },
+    {
+      type: 'epf-csv',
+      label: 'Financial Year + Employee Share + Employer Share + Interest + Closing Balance',
+      groups: ['fy', 'emp', 'empr', 'interest', 'close']
+    }
+  ];
+
+  const SOURCE_KIND = {
+    'bank-csv': 'bank-csv',
+    'credit-card-csv': 'bank-csv',
+    'home-loan-csv': 'bank-csv',
+    'ppf-csv': 'ppf',
+    'epf-csv': 'epf'
   };
 
-  const LOAN_HEADERS = {
-    date: ['date', 'emi date', 'payment date'],
-    principal: ['principal', 'principal amount', 'principal paid'],
-    interest: ['interest', 'interest amount', 'interest paid'],
-    outstanding: ['outstanding', 'balance', 'principal outstanding', 'outstanding principal'],
-    rate: ['rate', 'roi', 'interest rate', 'annual rate']
-  };
+  const CATEGORY_KEYWORDS = [
+    ['salary', /salary|payroll|stipend|bonus credit|neft.*salary/i],
+    ['food', /swiggy|zomato|restaurant|cafe|coffee|grocer|supermarket|food|dining|pizza|bakery/i],
+    ['transport', /uber|ola|cab|taxi|metro|fuel|petrol|diesel|parking|railway|irctc|auto rickshaw/i],
+    ['shopping', /amazon|flipkart|myntra|ajio|shop|store|mall|electronics|fashion/i],
+    ['bills', /electricity|water|gas bill|internet|broadband|mobile|recharge|bill|insurance premium|rent/i],
+    ['health', /pharmacy|medicine|hospital|clinic|doctor|health|diagnostic|lab test/i],
+    ['entertainment', /netflix|prime video|spotify|movie|cinema|game|subscription|concert/i]
+  ];
 
-  const PPF_HEADERS = {
-    fy: ['financial year', 'fy', 'year'],
-    open: ['opening balance', 'opening', 'op balance'],
-    contrib: ['contribution', 'deposit', 'amount deposited', 'contribution amount'],
-    interest: ['interest', 'interest credited', 'interest amount'],
-    close: ['closing balance', 'closing', 'cl balance']
-  };
+  function norm(value) {
+    return String(value || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  }
 
-  const EPF_HEADERS = {
-    fy: ['financial year', 'fy', 'year', 'month'],
-    emp: ['employee', "employee's share", 'employee share', 'ee share'],
-    empr: ['employer', "employer's share", 'employer share', 'er share'],
-    interest: ['interest', 'interest credited'],
-    close: ['closing balance', 'closing', 'balance']
-  };
-
-  function norm(s) {
-    return String(s || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  function detectDelimiter(text) {
+    const line = String(text || '').split(/\r?\n/).find((l) => l.trim()) || '';
+    const counts = [',', ';', '\t'].map((d) => ({ d, n: line.split(d).length - 1 }));
+    counts.sort((a, b) => b.n - a.n);
+    return counts[0].n > 0 ? counts[0].d : ',';
   }
 
   function parseCsv(text) {
     const rows = [];
-    let i = 0, field = '', row = [], inQ = false;
+    const delim = detectDelimiter(text);
     const s = String(text || '');
+    let i = 0, field = '', row = [], inQuotes = false;
     while (i < s.length) {
       const c = s[i];
-      if (inQ) {
+      if (inQuotes) {
         if (c === '"') {
           if (s[i + 1] === '"') { field += '"'; i += 2; continue; }
-          inQ = false; i++; continue;
+          inQuotes = false; i++; continue;
         }
         field += c; i++; continue;
       }
-      if (c === '"') { inQ = true; i++; continue; }
-      if (c === ',') { row.push(field); field = ''; i++; continue; }
+      if (c === '"') { inQuotes = true; i++; continue; }
+      if (c === delim) { row.push(field); field = ''; i++; continue; }
       if (c === '\n' || c === '\r') {
         if (c === '\r' && s[i + 1] === '\n') i++;
         row.push(field); field = '';
-        if (row.some(v => String(v).trim() !== '')) rows.push(row);
+        if (row.some((v) => String(v).trim() !== '')) rows.push(row);
         row = []; i++; continue;
       }
       field += c; i++;
     }
     row.push(field);
-    if (row.some(v => String(v).trim() !== '')) rows.push(row);
+    if (row.some((v) => String(v).trim() !== '')) rows.push(row);
     return rows;
   }
 
   function findCol(headers, candidates) {
-    const normed = headers.map(h => norm(h));
-    for (const c of candidates) {
-      const idx = normed.indexOf(norm(c));
+    const normalised = headers.map(norm);
+    for (const candidate of candidates) {
+      const idx = normalised.indexOf(norm(candidate));
       if (idx >= 0) return idx;
     }
     return -1;
   }
 
   function parseMoney(raw) {
-    if (raw == null || raw === '') return null;
-    let s = String(raw).trim().replace(/₹|\$|,/g, '').replace(/\s+/g, '');
+    if (raw == null || String(raw).trim() === '') return null;
+    let s = String(raw).trim().replace(/[₹$,\s]/g, '');
+    if (!s) return null;
     let sign = 1;
     if (/^\(.*\)$/.test(s)) { sign = -1; s = s.slice(1, -1); }
-    if (/\bCR\b/i.test(s)) sign = -1; // refund/credit context handled by caller; default keep
+    if (/\bDR\b/i.test(s)) sign = -1;
+    else if (/\bCR\b/i.test(s)) sign = 1;
     s = s.replace(/\b(CR|DR)\b/gi, '');
     const n = Number(s);
     if (!Number.isFinite(n)) return null;
-    return Math.round(n * 100) / 100;
+    return Math.round(n * sign * 100) / 100;
   }
 
-  function toIsoDate(raw) {
+  function toIsoDate(raw, opts) {
     const s = String(raw || '').trim();
     if (!s) return null;
-    // YYYY-MM-DD
-    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
-    // DD/MM/YYYY or DD-MM-YYYY
-    const m = s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);
-    if (m) {
-      const a = parseInt(m[1], 10), b = parseInt(m[2], 10), y = parseInt(m[3], 10);
-      if (a > 12 && b <= 12) {
-        const dd = String(a).padStart(2, '0'), mm = String(b).padStart(2, '0');
-        return `${y}-${mm}-${dd}`;
-      }
-      if (b > 12 && a <= 12) {
-        const dd = String(b).padStart(2, '0'), mm = String(a).padStart(2, '0');
-        return `${y}-${mm}-${dd}`;
-      }
-      // Ambiguous (both <=12) — reject per plan
-      return null;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+      const [y, m, d] = s.split('-').map(Number);
+      const check = new Date(Date.UTC(y, m - 1, d));
+      return check.getUTCFullYear() === y && check.getUTCMonth() + 1 === m && check.getUTCDate() === d ? s : null;
     }
-    return null;
+    const match = s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);
+    if (!match) return null;
+    const a = parseInt(match[1], 10), b = parseInt(match[2], 10), y = parseInt(match[3], 10);
+    let day, month;
+    if (opts && (opts.locale === 'US' || opts.locale === 'MDY')) { month = a; day = b; }
+    else if (opts && (opts.locale === 'DMY' || opts.locale === 'UK')) { day = a; month = b; }
+    else if (a > 12 && b <= 12) { day = a; month = b; }
+    else if (b > 12 && a <= 12) { day = b; month = a; }
+    else return null; // ambiguous without an explicit locale declaration
+    const check = new Date(Date.UTC(y, month - 1, day));
+    if (check.getUTCFullYear() !== y || check.getUTCMonth() + 1 !== month || check.getUTCDate() !== day) return null;
+    return `${y}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  }
+
+  function findAmbiguousDates(text, opts) {
+    // A declared locale makes both components deterministic, so there is
+    // nothing ambiguous left to reject.
+    if (opts && (opts.locale === 'US' || opts.locale === 'MDY' ||
+      opts.locale === 'DMY' || opts.locale === 'UK')) return [];
+    const matches = String(text || '').match(/\b\d{1,2}[\/-]\d{1,2}[\/-]\d{4}\b/g) || [];
+    return matches.filter((value) => {
+      const [a, b] = value.split(/[\/-]/).map(Number);
+      return a <= 12 && b <= 12;
+    });
   }
 
   function redact(text) {
-    let s = String(text || '');
-    s = s.replace(/\b\d{6,}\b/g, '••');
+    let s = String(text == null ? '' : text);
+    s = s.replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, '••email••');
+    s = s.replace(/\b[A-Za-z0-9._-]+@[A-Za-z]{2,}\b/g, '••upi••');
     s = s.replace(/\b[A-Z]{5}\d{4}[A-Z]\b/gi, '••PAN••');
+    s = s.replace(/\b[A-Z]{4}0[A-Z0-9]{6}\b/gi, '••IFSC••');
     s = s.replace(/\b\d{4}[\s-]?\d{4}[\s-]?\d{4}\b/g, '••');
     s = s.replace(/\b\d{10,12}\b/g, '••');
+    s = s.replace(/\b\d{6,}\b/g, '••');
     if (s.length > 80) s = s.slice(0, 77) + '…';
     return s.trim();
   }
 
-  function fingerprint(txn) {
-    const ref = String(txn.reference || '');
-    const desc = String(txn.note || '').slice(0, 40);
-    return [txn.accountId || '', txn.date || '', String(Math.round((txn.amount || 0) * 100)), ref || desc].join('|');
+  function isRedacted(value) {
+    const s = String(value || '');
+    return !/\b\d{6,}\b/.test(s) && !/\b[A-Z]{5}\d{4}[A-Z]\b/i.test(s) &&
+      !/\b[A-Za-z0-9._-]+@[A-Za-z0-9.-]+\.[A-Z]{2,}\b/i.test(s);
+  }
+
+  function categorise(note) {
+    const text = String(note || '');
+    for (const [category, pattern] of CATEGORY_KEYWORDS) {
+      if (pattern.test(text)) return category;
+    }
+    return 'other';
+  }
+
+  function extractMaskedId(text) {
+    const match = String(text || '').match(/(?:\*{2,4}|X{2,4}|••)[\s-]?(\d{3,4})/i);
+    return match ? '••' + match[1] : '';
+  }
+
+  function extractStatementMarker(text) {
+    const match = String(text || '').match(/(statement of account|account statement|transaction summary|passbook)/i);
+    return match ? match[1] : '';
+  }
+
+  function inferInstitution(text, fallback) {
+    const known = /(HDFC Bank|ICICI Bank|State Bank of India|Axis Bank|Bank of Baroda|Punjab National Bank|Canara Bank|Union Bank|IndusInd Bank|Yes Bank|Kotak Mahindra Bank|HDFC|ICICI|SBI)/i;
+    const match = String(text || '').match(known);
+    return match ? match[1] : fallback;
+  }
+
+  function monthFromDate(value) {
+    const iso = toIsoDate(value);
+    return iso ? iso.slice(0, 7) : '';
+  }
+
+  function monthFromFy(value) {
+    const match = String(value || '').match(/(\d{4})[-/](\d{2,4})/);
+    if (!match) return '';
+    const end = match[2].length === 2 ? '20' + match[2] : match[2];
+    return end + '-' + String(match[1]).slice(-2); // FY ending month; metadata only
+  }
+
+  function locateHeader(rows, signature) {
+    const groups = signature.groups.map((group) => HEADERS[signature.type === 'bank-csv' ? 'bank'
+      : signature.type === 'credit-card-csv' ? 'creditCard'
+      : signature.type === 'home-loan-csv' ? 'loan'
+      : signature.type === 'ppf-csv' ? 'ppf' : 'epf'][group]);
+    const limit = Math.min(rows.length, 30);
+    for (let i = 0; i < limit; i++) {
+      const headers = rows[i].map(norm);
+      if (groups.every((candidates) => candidates.some((c) => headers.includes(norm(c))))) return i;
+    }
+    return -1;
+  }
+
+  function missingGroups(signature) {
+    return signature.label || signature.groups.join(', ');
   }
 
   function detectType(name, text) {
     const rows = parseCsv(text);
     if (!rows.length) return { ok: false, reason: 'Empty file or no rows found.' };
-    const headers = rows[0].map(h => norm(h));
-    const headerStr = headers.join(' ');
+    for (const signature of SIGNATURES) {
+      const headerIndex = locateHeader(rows, signature);
+      if (headerIndex < 0) continue;
+      if (signature.meta && !signature.meta.test(String(text || ''))) continue;
+      return {
+        ok: true,
+        type: signature.type,
+        sourceKind: SOURCE_KIND[signature.type],
+        headerIndex,
+        filenameHint: /(bank|card|loan|ppf|epf|statement)/i.test(String(name || ''))
+      };
+    }
+    return {
+      ok: false,
+      reason: 'Unrecognized statement layout. Required column groups: ' + SIGNATURES.map(missingGroups).join('; ') + '.'
+    };
+  }
 
-    const hasDate = BANK_HEADERS.date.some(d => headers.includes(norm(d)));
-    const hasDesc = BANK_HEADERS.desc.some(d => headers.includes(norm(d)));
-    const hasBal = BANK_HEADERS.balance.some(d => headers.includes(norm(d)));
-    const hasDebit = BANK_HEADERS.debit.some(d => headers.includes(norm(d)));
-    const hasCredit = BANK_HEADERS.credit.some(d => headers.includes(norm(d)));
-    const hasAmount = BANK_HEADERS.amount.some(d => headers.includes(norm(d)));
+  function clamp01(value) {
+    return Math.max(0, Math.min(1, Number(value) || 0));
+  }
 
-    // Bank CSV
-    if (hasDate && hasDesc && hasBal && (hasDebit || hasCredit || hasAmount)) {
-      return { ok: true, type: 'bank-csv', sourceKind: 'bank-csv' };
-    }
-    // CC CSV
-    if (hasDate && hasDesc && (hasAmount || hasCredit)) {
-      if (/card|statement date|total due|min(imum)? due/i.test(text)) {
-        return { ok: true, type: 'credit-card-csv', sourceKind: 'bank-csv' };
-      }
-    }
-    // Loan CSV
-    if (LOAN_HEADERS.principal.some(h => headers.includes(norm(h))) &&
-        LOAN_HEADERS.interest.some(h => headers.includes(norm(h))) &&
-        LOAN_HEADERS.outstanding.some(h => headers.includes(norm(h)))) {
-      return { ok: true, type: 'home-loan-csv', sourceKind: 'bank-csv' };
-    }
-    // PPF CSV
-    if (PPF_HEADERS.fy.some(h => headers.includes(norm(h))) &&
-        PPF_HEADERS.open.some(h => headers.includes(norm(h))) &&
-        PPF_HEADERS.close.some(h => headers.includes(norm(h)))) {
-      return { ok: true, type: 'ppf-csv', sourceKind: 'ppf' };
-    }
-    // EPF CSV
-    if (EPF_HEADERS.fy.some(h => headers.includes(norm(h))) &&
-        EPF_HEADERS.emp.some(h => headers.includes(norm(h))) &&
-        EPF_HEADERS.empr.some(h => headers.includes(norm(h)))) {
-      return { ok: true, type: 'epf-csv', sourceKind: 'epf' };
-    }
+  function score(type, opts) {
+    const o = opts || {};
+    let value = 35; // exact header signature
+    if (o.hasMetadata) value += 15;
+    value += Math.round(25 * clamp01(o.rowSuccessRate));
+    if (o.continuity == null) value += 8;
+    else value += Math.round(15 * clamp01(o.continuity));
+    if (o.filenameHint) value += 10;
+    return Math.max(0, Math.min(100, value));
+  }
 
-    return { ok: false, reason: 'Unrecognized statement layout. Only standard CSV formats with expected headers are supported.' };
+  function balanceContinuity(rows) {
+    const withBalance = rows
+      .filter((r) => Number.isFinite(r.balance))
+      .slice()
+      .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    if (withBalance.length < 2) return null;
+    let ok = 0;
+    for (let i = 1; i < withBalance.length; i++) {
+      const previous = withBalance[i - 1], current = withBalance[i];
+      const delta = current.type === 'income' ? current.amount : -current.amount;
+      if (Math.abs(previous.balance + delta - current.balance) <= 0.01) ok++;
+    }
+    return ok / (withBalance.length - 1);
   }
 
   function parseBankCsv(text, opts) {
     opts = opts || {};
     const rows = parseCsv(text);
-    if (rows.length < 2) return { ok: false, error: 'No data rows found.' };
-    const headers = rows[0];
-    const di = findCol(headers, BANK_HEADERS.date);
-    const dei = findCol(headers, BANK_HEADERS.desc);
-    const dbi = findCol(headers, BANK_HEADERS.debit);
-    const cri = findCol(headers, BANK_HEADERS.credit);
-    const ami = findCol(headers, BANK_HEADERS.amount);
-    const bi = findCol(headers, BANK_HEADERS.balance);
-    if (di < 0 || dei < 0) return { ok: false, error: 'Missing required columns (date, description).' };
-    if (bi < 0) return { ok: false, error: 'Missing balance column.' };
-    if (dbi < 0 && cri < 0 && ami < 0) return { ok: false, error: 'Missing debit/credit/amount columns.' };
+    const headerIndex = opts.headerIndex != null ? opts.headerIndex : locateHeader(rows, SIGNATURES[0]);
+    if (headerIndex < 0) return { ok: false, error: 'Missing required bank columns (date, description, money, balance).' };
+    const headers = rows[headerIndex];
+    const di = findCol(headers, HEADERS.bank.date);
+    const dei = findCol(headers, HEADERS.bank.desc);
+    const dbi = findCol(headers, ['debit', 'withdrawal', 'withdrawal amount', 'dr']);
+    const cri = findCol(headers, ['credit', 'deposit', 'deposit amount', 'cr']);
+    const ami = findCol(headers, ['amount', 'txn amount', 'transaction amount', 'inr amount']);
+    const bi = findCol(headers, HEADERS.bank.balance);
+    const refi = findCol(headers, HEADERS.bank.reference);
 
     const out = [];
-    let parseErrors = 0;
-    for (let r = 1; r < rows.length; r++) {
+    let parseErrors = 0, considered = 0;
+    for (let r = headerIndex + 1; r < rows.length; r++) {
       const row = rows[r];
-      const date = toIsoDate(row[di]);
+      const moneyCells = [dbi, cri, ami].filter((i) => i >= 0 && String(row[i] || '').trim() !== '');
+      if (!moneyCells.length) continue; // balance carry-forward row, not a transaction
+      considered++;
+      const date = toIsoDate(row[di], opts);
       if (!date) { parseErrors++; continue; }
-      const desc = redact(row[dei] || '');
+      const note = redact(row[dei] || '');
       let amount = 0, type = 'expense';
-      if (ami >= 0 && row[ami]) {
-        const a = parseMoney(row[ami]);
-        if (a == null) { parseErrors++; continue; }
-        amount = Math.abs(a);
-        type = a >= 0 ? 'income' : 'expense';
+      if (ami >= 0 && String(row[ami] || '').trim() !== '') {
+        const parsed = parseMoney(row[ami]);
+        if (parsed == null) { parseErrors++; continue; }
+        amount = Math.abs(parsed);
+        type = parsed >= 0 ? 'income' : 'expense';
       } else {
-        const dr = dbi >= 0 ? parseMoney(row[dbi]) : null;
-        const cr = cri >= 0 ? parseMoney(row[cri]) : null;
-        if (cr != null && cr !== 0) { amount = Math.abs(cr); type = 'income'; }
-        else if (dr != null && dr !== 0) { amount = Math.abs(dr); type = 'expense'; }
+        const credit = cri >= 0 ? parseMoney(row[cri]) : null;
+        const debit = dbi >= 0 ? parseMoney(row[dbi]) : null;
+        if (credit != null && Math.abs(credit) > 0) { amount = Math.abs(credit); type = 'income'; }
+        else if (debit != null && Math.abs(debit) > 0) { amount = Math.abs(debit); type = 'expense'; }
         else { parseErrors++; continue; }
       }
-      const bal = bi >= 0 ? parseMoney(row[bi]) : null;
-      out.push({ date, note: desc, amount, type, balance: bal, raw: row });
+      const reference = refi >= 0 ? redact(row[refi] || '') : '';
+      out.push({
+        date, note, amount, type,
+        balance: bi >= 0 ? parseMoney(row[bi]) : null,
+        reference, category: categorise(note)
+      });
     }
     if (!out.length) return { ok: false, error: 'No valid transaction rows could be parsed.' };
-    const rate = out.length / (rows.length - 1);
-    const confidence = Math.round(Math.min(95, 40 + rate * 40 + (parseErrors === 0 ? 15 : 0)));
-    return { ok: true, rows: out, parseErrors, confidence };
+    const continuity = balanceContinuity(out);
+    const confidence = score('bank-csv', {
+      hasMetadata: Boolean(extractMaskedId(text) || extractStatementMarker(text) || /statement period/i.test(text)),
+      rowSuccessRate: considered ? out.length / considered : 0,
+      continuity,
+      filenameHint: opts.filenameHint
+    });
+    return { ok: true, type: 'bank-csv', rows: out, parseErrors, confidence, continuity };
   }
 
-  function parseCreditCardCsv(text) {
+  function parseCreditCardCsv(text, opts) {
+    opts = opts || {};
     const rows = parseCsv(text);
-    if (rows.length < 2) return { ok: false, error: 'No data rows found.' };
-    const headers = rows[0];
-    const di = findCol(headers, CC_HEADERS.date);
-    const dei = findCol(headers, CC_HEADERS.desc);
-    const ami = findCol(headers, CC_HEADERS.amount);
-    const cri = findCol(headers, CC_HEADERS.credit);
-    if (di < 0 || dei < 0 || (ami < 0 && cri < 0)) return { ok: false, error: 'Missing required columns (date, description, amount).' };
+    const signature = SIGNATURES[1];
+    const headerIndex = opts.headerIndex != null ? opts.headerIndex : locateHeader(rows, signature);
+    if (headerIndex < 0 || !signature.meta.test(String(text || ''))) {
+      return { ok: false, error: 'Missing credit-card columns or statement metadata.' };
+    }
+    const headers = rows[headerIndex];
+    const di = findCol(headers, HEADERS.creditCard.date);
+    const dei = findCol(headers, HEADERS.creditCard.desc);
+    const ami = findCol(headers, ['amount', 'transaction amount', 'inr amount', 'debit amount']);
+    const cri = findCol(headers, ['credit', 'credit amount', 'cr amount', 'payment', 'refund']);
     const out = [];
-    let parseErrors = 0;
-    for (let r = 1; r < rows.length; r++) {
+    let parseErrors = 0, considered = 0;
+    for (let r = headerIndex + 1; r < rows.length; r++) {
       const row = rows[r];
-      const date = toIsoDate(row[di]);
+      const hasMoney = [ami, cri].some((i) => i >= 0 && String(row[i] || '').trim() !== '');
+      if (!hasMoney) continue;
+      considered++;
+      const date = toIsoDate(row[di], opts);
       if (!date) { parseErrors++; continue; }
-      const desc = redact(row[dei] || '');
+      const note = redact(row[dei] || '');
       let amount = 0, type = 'expense';
-      if (ami >= 0 && row[ami] !== '') {
-        const a = parseMoney(row[ami]);
-        if (a == null) { parseErrors++; continue; }
-        amount = Math.abs(a);
-        type = a < 0 ? 'income' : 'expense'; // negative often means refund
-      } else if (cri >= 0 && row[cri] !== '') {
-        const cr = parseMoney(row[cri]);
-        if (cr == null) { parseErrors++; continue; }
-        amount = Math.abs(cr);
+      if (ami >= 0 && String(row[ami] || '').trim() !== '') {
+        const parsed = parseMoney(row[ami]);
+        if (parsed == null) { parseErrors++; continue; }
+        amount = Math.abs(parsed);
+        type = parsed < 0 ? 'income' : 'expense';
+      } else {
+        const credit = parseMoney(row[cri]);
+        if (credit == null) { parseErrors++; continue; }
+        amount = Math.abs(credit);
         type = 'income';
-      } else { parseErrors++; continue; }
-      out.push({ date, note: desc, amount, type });
+      }
+      out.push({ date, note, amount, type, reference: '', category: categorise(note) });
     }
     if (!out.length) return { ok: false, error: 'No valid rows parsed.' };
-    const confidence = Math.round(Math.min(90, 50 + (out.length / (rows.length - 1)) * 35));
-    return { ok: true, rows: out, parseErrors, confidence };
+    const confidence = score('credit-card-csv', {
+      hasMetadata: true,
+      rowSuccessRate: considered ? out.length / considered : 0,
+      continuity: null,
+      filenameHint: opts.filenameHint
+    });
+    return { ok: true, type: 'credit-card-csv', rows: out, parseErrors, confidence, continuity: null };
   }
 
-  function parseHomeLoanCsv(text) {
+  function lastDataRow(rows, headerIndex) {
+    for (let i = rows.length - 1; i > headerIndex; i--) {
+      if (rows[i].some((v) => String(v || '').trim() !== '')) return rows[i];
+    }
+    return null;
+  }
+
+  function monthsFromEmi(outstanding, annualRate, emi) {
+    if (!(outstanding > 0) || !(annualRate > 0) || !(emi > 0)) return 0;
+    const monthlyRate = annualRate / 100 / 12;
+    if (emi <= outstanding * monthlyRate) return 0;
+    const ratio = Math.max(0.000001, 1 - (outstanding * monthlyRate) / emi);
+    return Math.ceil(-Math.log(ratio) / Math.log(1 + monthlyRate));
+  }
+
+  function parseHomeLoanCsv(text, opts) {
+    opts = opts || {};
     const rows = parseCsv(text);
-    if (rows.length < 2) return { ok: false, error: 'No data rows found.' };
-    const headers = rows[0];
-    const pi = findCol(headers, LOAN_HEADERS.principal);
-    const ii = findCol(headers, LOAN_HEADERS.interest);
-    const oi = findCol(headers, LOAN_HEADERS.outstanding);
-    if (pi < 0 || ii < 0 || oi < 0) return { ok: false, error: 'Missing required loan columns (principal, interest, outstanding).' };
-    // Take the last row as summary snapshot
-    const last = rows[rows.length - 1];
-    const principal = parseMoney(last[pi]) || 0;
-    const interest = parseMoney(last[ii]) || 0;
-    const outstanding = parseMoney(last[oi]) || 0;
+    const headerIndex = opts.headerIndex != null ? opts.headerIndex : locateHeader(rows, SIGNATURES[2]);
+    if (headerIndex < 0) return { ok: false, error: 'Missing required loan columns (date, principal, interest, outstanding, rate).' };
+    const headers = rows[headerIndex];
+    const cols = {
+      date: findCol(headers, HEADERS.loan.date),
+      principal: findCol(headers, HEADERS.loan.principal),
+      interest: findCol(headers, HEADERS.loan.interest),
+      outstanding: findCol(headers, HEADERS.loan.outstanding),
+      rate: findCol(headers, HEADERS.loan.rate),
+      emi: findCol(headers, HEADERS.loan.emi),
+      months: findCol(headers, HEADERS.loan.months),
+      years: findCol(headers, HEADERS.loan.years)
+    };
+    const last = lastDataRow(rows, headerIndex);
+    if (!last) return { ok: false, error: 'No loan summary rows found.' };
+    const outstanding = parseMoney(last[cols.outstanding]) || 0;
     if (outstanding <= 0) return { ok: false, error: 'Cannot determine outstanding principal.' };
+    const annualRate = cols.rate >= 0 ? (parseMoney(last[cols.rate]) || 0) : 0;
+    const principalPaid = parseMoney(last[cols.principal]) || 0;
+    const interestPaid = parseMoney(last[cols.interest]) || 0;
+    const monthlyEmi = cols.emi >= 0 ? (parseMoney(last[cols.emi]) || 0) : principalPaid + interestPaid;
+    let monthsRemaining = cols.months >= 0 ? Math.round(parseMoney(last[cols.months]) || 0) : 0;
+    if (cols.years >= 0 && !monthsRemaining) monthsRemaining = Math.round((parseMoney(last[cols.years]) || 0) * 12);
+    if (!monthsRemaining) monthsRemaining = monthsFromEmi(outstanding, annualRate, monthlyEmi);
+    if (!monthsRemaining) return { ok: false, error: 'Cannot determine months remaining.' };
+    const date = cols.date >= 0 ? toIsoDate(last[cols.date], opts) : '';
     return {
       ok: true,
-      summary: { principalPaid: principal, interestPaid: interest, outstanding },
-      confidence: 75,
-      note: 'Summary extracted from last row. Review and edit before saving.'
+      type: 'home-loan-csv',
+      summary: {
+        lender: inferInstitution(text, 'Imported'),
+        maskedId: extractMaskedId(text),
+        outstanding, annualRate, monthlyEmi, monthsRemaining,
+        principalPaid, interestPaid,
+        startDate: date || new Date().toISOString().slice(0, 10),
+        periodMonth: monthFromDate(date)
+      },
+      confidence: score('home-loan-csv', { hasMetadata: true, rowSuccessRate: 1, continuity: null, filenameHint: opts.filenameHint })
     };
   }
 
-  function parsePpfCsv(text) {
+  function parsePpfCsv(text, opts) {
+    opts = opts || {};
     const rows = parseCsv(text);
-    if (rows.length < 2) return { ok: false, error: 'No data rows found.' };
-    const headers = rows[0];
-    const oi = findCol(headers, PPF_HEADERS.open);
-    const ci = findCol(headers, PPF_HEADERS.contrib);
-    const ii = findCol(headers, PPF_HEADERS.interest);
-    const cli = findCol(headers, PPF_HEADERS.close);
-    if (cli < 0) return { ok: false, error: 'Missing closing balance column.' };
-    const last = rows[rows.length - 1];
-    const opening = oi >= 0 ? (parseMoney(last[oi]) || 0) : 0;
-    const contrib = ci >= 0 ? (parseMoney(last[ci]) || 0) : 0;
-    const interest = ii >= 0 ? (parseMoney(last[ii]) || 0) : 0;
-    const closing = parseMoney(last[cli]) || 0;
+    const headerIndex = opts.headerIndex != null ? opts.headerIndex : locateHeader(rows, SIGNATURES[3]);
+    if (headerIndex < 0) return { ok: false, error: 'Missing required PPF columns (FY, opening, contribution, interest, closing).' };
+    const headers = rows[headerIndex];
+    const last = lastDataRow(rows, headerIndex);
+    if (!last) return { ok: false, error: 'No PPF summary rows found.' };
+    const fyIndex = findCol(headers, HEADERS.ppf.fy);
+    const fy = fyIndex >= 0 ? String(last[fyIndex] || '') : '';
+    const opening = parseMoney(last[findCol(headers, HEADERS.ppf.open)]) || 0;
+    const contrib = parseMoney(last[findCol(headers, HEADERS.ppf.contrib)]) || 0;
+    const interest = parseMoney(last[findCol(headers, HEADERS.ppf.interest)]) || 0;
+    const closing = parseMoney(last[findCol(headers, HEADERS.ppf.close)]) || 0;
     if (closing <= 0) return { ok: false, error: 'Invalid closing balance.' };
-    const invested = interest > 0 ? Math.max(0, closing - interest) : Math.max(0, opening + contrib);
     return {
       ok: true,
-      summary: { opening, contrib, interest, closing, invested },
-      confidence: 80
+      type: 'ppf-csv',
+      summary: {
+        maskedId: extractMaskedId(text), fy, opening, contrib, interest, closing,
+        invested: interest > 0 ? Math.max(0, closing - interest) : Math.max(0, opening + contrib),
+        periodMonth: monthFromFy(fy)
+      },
+      confidence: score('ppf-csv', { hasMetadata: true, rowSuccessRate: 1, continuity: null, filenameHint: opts.filenameHint })
     };
   }
 
-  function parseEpfCsv(text) {
+  function parseEpfCsv(text, opts) {
+    opts = opts || {};
     const rows = parseCsv(text);
-    if (rows.length < 2) return { ok: false, error: 'No data rows found.' };
-    const headers = rows[0];
-    const ei = findCol(headers, EPF_HEADERS.emp);
-    const eri = findCol(headers, EPF_HEADERS.empr);
-    const ii = findCol(headers, EPF_HEADERS.interest);
-    const cli = findCol(headers, EPF_HEADERS.close);
-    if (cli < 0) return { ok: false, error: 'Missing closing balance column.' };
-    const last = rows[rows.length - 1];
-    const emp = ei >= 0 ? (parseMoney(last[ei]) || 0) : 0;
-    const empr = eri >= 0 ? (parseMoney(last[eri]) || 0) : 0;
-    const interest = ii >= 0 ? (parseMoney(last[ii]) || 0) : 0;
-    const closing = parseMoney(last[cli]) || 0;
+    const headerIndex = opts.headerIndex != null ? opts.headerIndex : locateHeader(rows, SIGNATURES[4]);
+    if (headerIndex < 0) return { ok: false, error: 'Missing required EPF columns (FY, employee, employer, interest, closing).' };
+    const headers = rows[headerIndex];
+    const last = lastDataRow(rows, headerIndex);
+    if (!last) return { ok: false, error: 'No EPF summary rows found.' };
+    const fyIndex = findCol(headers, HEADERS.epf.fy);
+    const fy = fyIndex >= 0 ? String(last[fyIndex] || '') : '';
+    const emp = parseMoney(last[findCol(headers, HEADERS.epf.emp)]) || 0;
+    const empr = parseMoney(last[findCol(headers, HEADERS.epf.empr)]) || 0;
+    const interest = parseMoney(last[findCol(headers, HEADERS.epf.interest)]) || 0;
+    const closing = parseMoney(last[findCol(headers, HEADERS.epf.close)]) || 0;
     if (closing <= 0) return { ok: false, error: 'Invalid closing balance.' };
-    const invested = interest > 0 ? Math.max(0, closing - interest) : Math.max(0, emp + empr);
     return {
       ok: true,
-      summary: { emp, empr, interest, closing, invested },
-      confidence: 75
+      type: 'epf-csv',
+      summary: {
+        maskedId: extractMaskedId(text), fy, emp, empr, interest, closing,
+        invested: interest > 0 ? Math.max(0, closing - interest) : Math.max(0, emp + empr),
+        periodMonth: monthFromFy(fy)
+      },
+      confidence: score('epf-csv', { hasMetadata: true, rowSuccessRate: 1, continuity: null, filenameHint: opts.filenameHint })
     };
+  }
+
+  function fingerprint(txn) {
+    const reference = String(txn.reference || '');
+    const note = String(txn.note || '').slice(0, 40);
+    return [txn.accountId || '', txn.date || '', String(Math.round((txn.amount || 0) * 100)), reference || note].join('|');
+  }
+
+  function normalise(type, result, text, opts) {
+    if (!result || !result.ok) return result;
+    const o = opts || {};
+    const warning = [];
+    if (result.confidence >= 60 && result.confidence < 85) warning.push('Review required: this layout matched only some signatures. Check every row before saving.');
+    const parsed = {
+      ok: true,
+      type,
+      sourceKind: SOURCE_KIND[type] || 'unknown',
+      rows: [],
+      summary: result.summary || {},
+      confidence: result.confidence,
+      warnings: warning.concat(result.note ? [result.note] : []),
+      fileHash: o.fileHash || '',
+      periodMonth: '',
+      parseErrors: result.parseErrors || 0
+    };
+    if (type === 'bank-csv' || type === 'credit-card-csv') {
+      parsed.rows = (result.rows || []).map((row) => Object.assign({}, row, {
+        include: true,
+        status: 'new',
+        accountId: o.accountId || '',
+        category: row.category || categorise(row.note)
+      }));
+      const last = parsed.rows[parsed.rows.length - 1] || {};
+      parsed.periodMonth = monthFromDate(parsed.rows[0] && parsed.rows[0].date);
+      parsed.summary = Object.assign({
+        institution: inferInstitution(text, type === 'credit-card-csv' ? 'Credit card' : 'Bank'),
+        maskedId: extractMaskedId(text),
+        marker: extractStatementMarker(text),
+        closingBalance: Number.isFinite(last.balance) ? last.balance : 0
+      }, parsed.summary);
+      if (type === 'credit-card-csv') parsed.summary.totalDue = parsed.summary.closingBalance;
+    } else {
+      parsed.summary = Object.assign({}, parsed.summary);
+      parsed.periodMonth = parsed.summary.periodMonth || '';
+      parsed.rows = [{
+        include: true,
+        status: 'new',
+        summary: parsed.summary,
+        note: parsed.summary.note || 'Review the extracted summary before saving.'
+      }];
+    }
+    return parsed;
+  }
+
+  function validateBatch(text, parsed, opts) {
+    const o = opts || {};
+    const ambiguous = findAmbiguousDates(text, o);
+    if (ambiguous.length) {
+      return { ok: false, error: 'Ambiguous date ' + ambiguous[0] + '. Choose a date format in the import form or use YYYY-MM-DD.' };
+    }
+    if (!parsed || !parsed.ok) return parsed;
+    const rowCount = parsed.rows ? parsed.rows.length : 0;
+    if (rowCount > LIMITS.maxRows) {
+      return { ok: false, error: 'Too many rows (max ' + LIMITS.maxRows + ').' };
+    }
+    if (parsed.confidence < 60) {
+      return { ok: false, error: 'Low confidence (' + parsed.confidence + '). Only standard statement layouts are accepted.' };
+    }
+    return parsed;
+  }
+
+  async function sha256(text) {
+    if (!window.crypto || !window.crypto.subtle) throw new Error('Secure context is required for import.');
+    const bytes = new TextEncoder().encode(String(text || ''));
+    const digest = await window.crypto.subtle.digest('SHA-256', bytes);
+    return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  function buildRollbackPlan(targets, accounts) {
+    const balanceBefore = [];
+    const seen = new Set();
+    const writtenIds = {};
+    for (const target of (targets || [])) {
+      const store = target.store || 'documents';
+      (writtenIds[store] = writtenIds[store] || []).push(target.id || (target.record && target.record.id) || '<new>');
+      if (store === 'accounts' && (target.action === 'update' || target.id)) {
+        const account = (accounts || []).find((a) => a.id === target.id);
+        if (account && !seen.has(account.id)) {
+          balanceBefore.push({ accountId: account.id, balance: account.balance || 0 });
+          seen.add(account.id);
+        }
+      }
+    }
+    return { writtenIds, balanceBefore };
+  }
+
+  function rowCountBand(count) {
+    const n = Math.max(0, Number(count) || 0);
+    if (n === 0) return '0';
+    if (n === 1) return '1';
+    if (n <= 10) return '2-10';
+    if (n <= 50) return '11-50';
+    return '51+';
   }
 
   window.VMStatementParsers = {
+    LIMITS,
     parseCsv,
     detectType,
     parseBankCsv,
@@ -336,9 +640,18 @@
     parseHomeLoanCsv,
     parsePpfCsv,
     parseEpfCsv,
+    normalise,
+    validateBatch,
     redact,
+    isRedacted,
+    categorise,
     fingerprint,
+    findAmbiguousDates,
+    extractMaskedId,
     toIsoDate,
-    parseMoney
+    parseMoney,
+    sha256,
+    buildRollbackPlan,
+    rowCountBand
   };
 })();

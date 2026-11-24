@@ -1,243 +1,848 @@
-// statement-import.js — optional CSV statement import (Phase 1). All parsing client-side.
+// statement-import.js — optional, per-section statement import.
+// Files are parsed locally, reviewed in an editable table, and only written
+// after an explicit confirm. Every write goes through DataProvider batch APIs.
 (function () {
   'use strict';
 
   const $ = (id) => document.getElementById(id);
+  const P = () => window.VMStatementParsers;
 
-  let currentParsed = null;
-  let currentType = null;
+  const CATEGORIES = [
+    ['food', 'Food & dining'], ['transport', 'Transport'], ['shopping', 'Shopping'],
+    ['bills', 'Bills & utilities'], ['health', 'Health'], ['entertainment', 'Entertainment'],
+    ['salary', 'Salary'], ['other', 'Other']
+  ];
+  const TYPE_LABELS = {
+    'bank-csv': 'Bank account', 'credit-card-csv': 'Credit card',
+    'home-loan-csv': 'Home loan', 'ppf-csv': 'PPF', 'epf-csv': 'EPF'
+  };
+
+  let parsed = null;
   let currentFileText = null;
+  let currentFileHash = '';
+  let currentDetection = null;
+  let currentFileIsPdf = false;
+  let importScope = 'transactions'; // accounts | transactions | loans | investments
+  let lastBatch = null; // only a batch saved during this open page session
+  let undoArmed = false;
+  let accounts = [];
+  let existingTransactions = [];
+  let existingLoans = [];
+  let existingHoldings = [];
+  let batches = [];
+
+  function escapeHtml(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, (c) => (
+      { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+    ));
+  }
+
+  function nowMonth() {
+    return new Date().toISOString().slice(0, 7);
+  }
+
+  function showStatus(message, isError) {
+    const el = $('importStatusMsg');
+    if (!el) return;
+    el.textContent = message || '';
+    el.className = 'import-status' + (isError ? ' error' : (message ? ' ok' : ''));
+    // Errors are announced as alerts and take focus so keyboard and screen
+    // reader users see them beside the file input, not below the preview.
+    el.setAttribute('role', isError && message ? 'alert' : 'status');
+    if (isError && message) el.focus();
+  }
+
+  function getLocale() {
+    const el = $('statementLocale');
+    return el && el.value && el.value !== 'auto' ? el.value : 'auto';
+  }
+
+  function isAccountsScope() { return importScope === 'accounts'; }
+
+  function isRowImport() {
+    return parsed && (parsed.type === 'bank-csv' || parsed.type === 'credit-card-csv');
+  }
+
+  function defaultTypeForScope() {
+    if (importScope === 'loans') return 'home-loan-csv';
+    if (importScope === 'investments') return 'ppf-csv';
+    return 'bank-csv';
+  }
+
+  function allowedTypesForScope() {
+    if (importScope === 'loans') return ['home-loan-csv'];
+    if (importScope === 'investments') return ['ppf-csv', 'epf-csv'];
+    return ['bank-csv', 'credit-card-csv'];
+  }
+
+  function scopeName() {
+    if (importScope === 'accounts') return 'Accounts';
+    if (importScope === 'loans') return 'Loans';
+    if (importScope === 'investments') return 'Investments';
+    return 'Transactions';
+  }
+
+  function closingBalanceFor(type, value) {
+    const raw = Number(value) || 0;
+    return type === 'credit-card-csv' ? -Math.abs(raw) : raw;
+  }
 
   function resetImport() {
-    currentParsed = null;
-    currentType = null;
+    parsed = null;
+    undoArmed = false;
     currentFileText = null;
+    currentFileHash = '';
+    currentDetection = null;
+    currentFileIsPdf = false;
     const preview = $('importPreview');
-    if (preview) preview.innerHTML = '';
+    if (preview) preview.innerHTML = '<p class="empty-state">No parsed data yet.</p>';
     const status = $('importStatusMsg');
-    if (status) { status.textContent = ''; status.className = 'import-status'; }
+    if (status) { status.textContent = ''; status.className = 'import-status'; status.setAttribute('role', 'status'); }
     const fileInput = $('statementFile');
     if (fileInput) fileInput.value = '';
     const typeSel = $('statementType');
-    if (typeSel) typeSel.value = 'bank-csv';
+    if (typeSel) { typeSel.value = defaultTypeForScope(); typeSel.disabled = false; }
+    const localeSel = $('statementLocale');
+    if (localeSel) localeSel.value = 'auto';
+    ['importSummary', 'importWarnings', 'importDuplicateWarning'].forEach((id) => {
+      const el = $(id);
+      if (el) { el.hidden = true; el.textContent = ''; }
+    });
+    updateSaveButton();
   }
 
-  function showStatus(msg, isError) {
-    const el = $('importStatusMsg');
-    if (!el) return;
-    el.textContent = msg || '';
-    el.className = 'import-status' + (isError ? ' error' : (msg ? ' ok' : ''));
+  function updateSaveButton() {
+    const button = $('saveImportBtn');
+    if (!button) return;
+    const count = parsed
+      ? (isAccountsScope()
+        ? (parsed.accountImport && parsed.accountImport.include ? 1 : 0)
+        : parsed.rows.filter((row) => row.include).length)
+      : 0;
+    const noun = isAccountsScope() ? 'account' : 'row';
+    button.textContent = 'Save ' + count + ' reviewed ' + noun + (count === 1 ? '' : 's');
+  }
+
+  async function captureImport(parseStatus, count, meta) {
+    if (!window.Analytics || !window.Analytics.capture) return;
+    const info = meta || {};
+    const payload = {
+      periodMonth: (parsed && parsed.periodMonth) || info.periodMonth || nowMonth(),
+      sourceKind: (parsed && parsed.sourceKind) || info.sourceKind || 'unknown',
+      rowCountBand: P().rowCountBand(count),
+      parseStatus
+    };
+    try { await window.Analytics.capture('import_event', payload); } catch (e) { /* local analytics must never block an import */ }
+  }
+
+  async function loadRelated() {
+    if (!window.DataProvider || !window.DataProvider.getSession || !window.DataProvider.getSession()) return;
+    [accounts, existingTransactions, existingLoans, existingHoldings, batches] = await Promise.all([
+      DataProvider.listAccounts(),
+      DataProvider.listTransactions(),
+      DataProvider.listLoans(),
+      DataProvider.listHoldings(),
+      DataProvider.listImportBatches({ status: 'approved' })
+    ]);
+    // Undo is deliberately page-session scoped: loading the modal must not
+    // offer to roll back an unrelated import from a previous visit.
+    refreshUndoButton();
+    if (parsed && !parsed.statementAccountId && accounts.length) parsed.statementAccountId = accounts[0].id;
+    if (parsed && !parsed.balanceAccountId && accounts.length) parsed.balanceAccountId = accounts[0].id;
+  }
+
+  function refreshUndoButton() {
+    const button = $('undoImportBtn');
+    if (!button) return;
+    button.hidden = !lastBatch;
+    button.disabled = !lastBatch;
+    button.textContent = undoArmed ? 'Confirm undo' : 'Undo last import';
+    if (lastBatch) {
+      const label = (undoArmed ? 'Confirm undo: ' : 'Undo last import: ') + batchDetails(lastBatch);
+      button.title = label;
+      button.setAttribute('aria-label', label);
+    } else {
+      button.removeAttribute('title');
+      button.removeAttribute('aria-label');
+    }
+  }
+
+  function batchDetails(batch) {
+    if (!batch) return '';
+    const count = Array.isArray(batch.rows) ? batch.rows.length : 0;
+    return (TYPE_LABELS[batch.statementType] || batch.statementType || 'statement') +
+      ' · ' + count + ' reviewed row' + (count === 1 ? '' : 's') +
+      (batch.periodMonth ? ' · ' + batch.periodMonth : '');
   }
 
   function openFor(section) {
-    if (!window.VMModal) return;
-    const form = $('importForm');
-    if (!form) return;
+    if (!window.VMModal || !$('importForm')) return;
+    importScope = ['accounts', 'loans', 'investments'].includes(section) ? section : 'transactions';
     resetImport();
     const typeSel = $('statementType');
-    if (typeSel) {
-      if (section === 'loans') typeSel.value = 'home-loan-csv';
-      else if (section === 'investments') typeSel.value = 'ppf-csv';
-      else typeSel.value = 'bank-csv';
-    }
+    if (typeSel) typeSel.value = defaultTypeForScope();
     window.VMModal.open({
-      title: 'Import statement (CSV)',
-      element: form,
+      title: 'Import statement — ' + scopeName(),
+      element: $('importForm'),
       focus: '#statementType',
       onClose: resetImport
     });
+    loadRelated().catch(() => {});
   }
 
-  async function handleFileChange(e) {
-    const file = e.target.files && e.target.files[0];
+  function parseByType(type, text, detection) {
+    const opts = Object.assign({}, detection || {}, {
+      headerIndex: detection && detection.headerIndex,
+      filenameHint: Boolean(detection && detection.filenameHint),
+      locale: getLocale()
+    });
+    if (type === 'bank-csv') return P().parseBankCsv(text, opts);
+    if (type === 'credit-card-csv') return P().parseCreditCardCsv(text, opts);
+    if (type === 'home-loan-csv') return P().parseHomeLoanCsv(text, opts);
+    if (type === 'ppf-csv') return P().parsePpfCsv(text, opts);
+    if (type === 'epf-csv') return P().parseEpfCsv(text, opts);
+    return { ok: false, error: 'Unsupported statement type.' };
+  }
+
+  async function rejectFile(message, count, meta) {
+    showStatus(message, true);
+    parsed = null;
+    currentFileText = null;
+    currentFileHash = '';
+    currentDetection = null;
+    currentFileIsPdf = false;
+    const fileInput = $('statementFile');
+    if (fileInput) fileInput.value = '';
+    const typeSel = $('statementType');
+    if (typeSel) { typeSel.value = defaultTypeForScope(); typeSel.disabled = false; }
+    renderPreview();
+    await captureImport('failed', count || 0, meta);
+  }
+
+  // A locale change after a successful parse must not force a re-upload, but
+  // it must also never leave stale parsed rows on screen.
+  async function failReparse(message, meta) {
+    showStatus(message, true);
+    parsed = null;
+    renderPreview();
+    await captureImport('failed', 0, meta);
+  }
+
+  function prepareParsed() {
+    if (!currentDetection || !currentFileText) return 'Choose a statement file first.';
+    const type = currentDetection.type;
+    const raw = parseByType(type, currentFileText, currentDetection);
+    if (!raw || !raw.ok) return (raw && raw.error) || 'Could not parse file.';
+    const normalised = P().normalise(type, raw, currentFileText, {
+      fileHash: currentFileHash,
+      accountId: accounts[0] && accounts[0].id,
+      filenameHint: Boolean(currentDetection.filenameHint)
+    });
+    const checked = P().validateBatch(currentFileText, normalised, { locale: getLocale() });
+    if (!checked || !checked.ok) return (checked && checked.error) || 'Statement failed validation.';
+    parsed = checked;
+    parsed.fileKind = currentFileIsPdf ? 'pdf' : 'csv';
+    parsed.statementKey = statementKey(parsed.type, parsed.summary);
+    if (isAccountsScope()) {
+      const s = parsed.summary || {};
+      const label = parsed.type === 'credit-card-csv' ? 'Card' : 'Bank';
+      parsed.accountImport = {
+        include: true,
+        name: P().redact(String(s.institution || label) + (s.maskedId ? ' ' + s.maskedId : ' (imported)')),
+        type: parsed.type === 'credit-card-csv' ? 'credit' : 'bank',
+        balance: closingBalanceFor(parsed.type, s.closingBalance)
+      };
+    }
+    findDuplicates();
+    renderPreview();
+    showStatus('Parsed ' + parsed.type + '. Review, edit, then click Save.', false);
+    captureImport('parsed', parsed.rows.length).catch(() => {});
+    return null;
+  }
+
+  async function onLocaleChange() {
+    if (!currentFileText || !currentDetection) return;
+    const ambiguous = P().findAmbiguousDates(currentFileText, { locale: getLocale() });
+    if (ambiguous.length) {
+      await failReparse('Ambiguous date ' + ambiguous[0] + '. Choose a date format or use YYYY-MM-DD.',
+        { sourceKind: currentDetection.sourceKind });
+      return;
+    }
+    const error = prepareParsed();
+    if (error) await failReparse(error, { sourceKind: currentDetection.sourceKind });
+  }
+
+  async function handleFileChange(event) {
+    const file = event.target.files && event.target.files[0];
     if (!file) return;
     showStatus('');
-    if (file.size > 10 * 1024 * 1024) {
-      showStatus('File too large (max 10 MB).', true);
-      return;
-    }
+    parsed = null;
+    currentFileText = null;
+    currentFileHash = '';
+    currentDetection = null;
+    currentFileIsPdf = false;
+    renderPreview();
     const name = (file.name || '').toLowerCase();
     const isPdf = name.endsWith('.pdf');
-    if (!name.endsWith('.csv') && !name.endsWith('.txt') && !isPdf) {
-      showStatus('Unsupported file type. Use CSV, TXT, or text-based PDF.', true);
+    if (file.size > P().LIMITS.maxBytes) {
+      await rejectFile('File too large (max 10 MB).', 0, { sourceKind: isPdf ? 'bank-pdf' : 'bank-csv' });
       return;
     }
+    if (!name.endsWith('.csv') && !name.endsWith('.txt') && !isPdf) {
+      await rejectFile('Unsupported file type. Use CSV, TXT, or text-based PDF.', 0);
+      return;
+    }
+    let text;
     try {
       if (isPdf) {
-        if (!window.VMStatementPdf) { showStatus('PDF support not loaded.', true); return; }
+        if (!window.VMStatementPdf) throw new Error('PDF support not loaded.');
         showStatus('Reading PDF…', false);
-        currentFileText = await window.VMStatementPdf.extractText(file);
+        text = await window.VMStatementPdf.extractText(file);
       } else {
-        currentFileText = await file.text();
+        text = await file.text();
       }
-    } catch (err) {
-      showStatus(err && err.message ? err.message : 'Could not read file.', true);
-      currentParsed = null;
-      renderPreview();
+    } catch (error) {
+      await rejectFile(error && error.message ? error.message : 'Could not read file.', 0, { sourceKind: isPdf ? 'bank-pdf' : 'bank-csv' });
       return;
     }
-    const det = window.VMStatementParsers.detectType(file.name, currentFileText);
-    if (!det.ok) {
-      showStatus(det.reason || 'Unrecognized format. Only standard layouts are supported.', true);
-      currentParsed = null;
-      renderPreview();
+
+    const ambiguous = P().findAmbiguousDates(text, { locale: getLocale() });
+    if (ambiguous.length) {
+      await rejectFile('Ambiguous date ' + ambiguous[0] + '. Choose a date format in step 2 or use YYYY-MM-DD.', 0, { sourceKind: isPdf ? 'bank-pdf' : 'bank-csv' });
       return;
     }
+
+    const detection = P().detectType(file.name, text);
+    if (!detection.ok) {
+      await rejectFile(detection.reason || 'Unrecognized statement layout.', 0, { sourceKind: isPdf ? 'bank-pdf' : 'unknown' });
+      return;
+    }
+    if (!allowedTypesForScope().includes(detection.type)) {
+      await rejectFile('This is a ' + (TYPE_LABELS[detection.type] || detection.type) +
+        ' statement. Use the ' + scopeName() + ' Import button for it.', 0, { sourceKind: detection.sourceKind });
+      return;
+    }
+    currentDetection = detection;
+    currentFileText = text;
+    currentFileIsPdf = isPdf;
     const typeSel = $('statementType');
-    if (typeSel && det.type) typeSel.value = det.type;
-    currentType = det.type;
-    parseCurrent();
+    if (typeSel) { typeSel.value = detection.type; typeSel.disabled = true; }
+
+    try {
+      currentFileHash = await P().sha256(text);
+    } catch (error) {
+      await rejectFile('Secure context is required for import.', 0, { sourceKind: detection.sourceKind });
+      return;
+    }
+    await loadRelated();
+    const error = prepareParsed();
+    if (error) await rejectFile(error, 0, { sourceKind: detection.sourceKind });
   }
 
-  function parseCurrent() {
-    if (!currentFileText || !window.VMStatementParsers) return;
-    const typeSel = $('statementType');
-    const t = (typeSel && typeSel.value) || currentType || 'bank-csv';
-    currentType = t;
-    let result = null;
-    if (t === 'bank-csv') result = window.VMStatementParsers.parseBankCsv(currentFileText);
-    else if (t === 'credit-card-csv') result = window.VMStatementParsers.parseCreditCardCsv(currentFileText);
-    else if (t === 'home-loan-csv') result = window.VMStatementParsers.parseHomeLoanCsv(currentFileText);
-    else if (t === 'ppf-csv') result = window.VMStatementParsers.parsePpfCsv(currentFileText);
-    else if (t === 'epf-csv') result = window.VMStatementParsers.parseEpfCsv(currentFileText);
-    else { showStatus('Unsupported type.', true); return; }
-    if (!result || !result.ok) {
-      showStatus((result && result.error) || 'Could not parse file.', true);
-      currentParsed = null;
-      renderPreview();
-      return;
+  function statementKey(type, summary) {
+    const s = summary || {};
+    const id = s.maskedId || '';
+    if (type === 'bank-csv') return 'bank:' + String(s.institution || 'Bank') + ':' + id;
+    if (type === 'credit-card-csv') return 'card:' + String(s.institution || 'Card') + ':' + id;
+    if (type === 'home-loan-csv') return 'loan:' + String(s.lender || 'Home loan') + ':' + id;
+    if (type === 'ppf-csv') return 'ppf:' + (id || 'PPF');
+    if (type === 'epf-csv') return 'epf:' + (id || 'EPF');
+    return 'unknown';
+  }
+
+  function findDuplicates(preserveIncludes) {
+    if (!parsed) return;
+    const previous = parsed.rows.map((row) => row.include);
+    const fileDuplicate = batches.some((batch) => (
+      batch.fileHash && batch.fileHash === parsed.fileHash &&
+      batch.statementType === parsed.type &&
+      batch.periodMonth === parsed.periodMonth
+    ));
+    parsed.fileDuplicate = fileDuplicate;
+    const transactionKeys = new Set(existingTransactions.map((txn) => P().fingerprint(txn)));
+    const summaryDuplicate = existingLoans.concat(existingHoldings)
+      .some((record) => record.statementKey === parsed.statementKey);
+    parsed.rows.forEach((row, index) => {
+      if (parsed.type === 'bank-csv' || parsed.type === 'credit-card-csv') {
+        row.duplicate = transactionKeys.has(P().fingerprint({
+          accountId: row.accountId || parsed.statementAccountId || '',
+          date: row.date, amount: row.amount, reference: row.reference || ''
+        }));
+      } else {
+        row.duplicate = summaryDuplicate;
+      }
+      row.status = fileDuplicate ? 'Already imported' : (row.duplicate ? 'Duplicate' : 'New');
+      // New files default duplicates off. After a manual edit, keep the
+      // user's include choice even if the edit makes the row look duplicated.
+      row.include = preserveIncludes ? previous[index] : !(row.duplicate || fileDuplicate);
+    });
+  }
+
+  function refreshRowStatus(index) {
+    const row = parsed && parsed.rows[index];
+    const preview = $('importPreview');
+    const tr = preview && preview.querySelector('tr.import-row[data-row="' + index + '"]');
+    if (!row || !tr) return;
+    tr.classList.toggle('row-duplicate', Boolean(row.duplicate));
+    tr.classList.toggle('row-review', parsed.confidence < 85);
+    const status = tr.querySelector('.row-status');
+    if (status) status.textContent = row.include && row.duplicate ? 'Included duplicate' : row.status;
+  }
+
+  function accountOptions(selected) {
+    if (!accounts.length) return '<option value="">Create an account first</option>';
+    return accounts.map((account) => (
+      '<option value="' + escapeHtml(account.id) + '"' + (account.id === selected ? ' selected' : '') + '>' +
+      escapeHtml(account.name) + '</option>'
+    )).join('');
+  }
+
+  function categoryOptions(selected) {
+    return CATEGORIES.map(([value, label]) => (
+      '<option value="' + value + '"' + (value === selected ? ' selected' : '') + '>' + label + '</option>'
+    )).join('');
+  }
+
+  function typeOptions(selected) {
+    return [['expense', 'Expense'], ['income', 'Income']].map(([value, label]) => (
+      '<option value="' + value + '"' + (value === selected ? ' selected' : '') + '>' + label + '</option>'
+    )).join('');
+  }
+
+  function money(value) {
+    const n = Number(value) || 0;
+    return '₹' + Math.abs(n).toFixed(2);
+  }
+
+  function renderSummary() {
+    const el = $('importSummary');
+    if (!el) return;
+    if (!parsed) { el.hidden = true; return; }
+    const s = parsed.summary || {};
+    const parts = [
+      '<strong>' + escapeHtml(TYPE_LABELS[parsed.type] || parsed.type) + '</strong>',
+      parsed.fileKind === 'pdf' ? 'Text PDF' : 'CSV',
+      'Confidence ' + parsed.confidence + '%',
+      parsed.periodMonth ? 'Period ' + escapeHtml(parsed.periodMonth) : ''
+    ].filter(Boolean);
+    if (s.institution || s.lender) parts.push(escapeHtml(s.institution || s.lender));
+    if (s.maskedId) parts.push('ID ' + escapeHtml(s.maskedId));
+    let html = '<p>' + parts.join(' · ') + '</p>';
+    if (!isAccountsScope() && isRowImport()) {
+      html += '<div class="import-balance-row">' +
+        '<label for="importBalanceAccount">Statement account</label>' +
+        '<select id="importBalanceAccount">' + accountOptions(parsed.balanceAccountId) + '</select>' +
+        '<label for="importClosingBalance">Closing balance (₹)</label>' +
+        '<input type="number" step="0.01" id="importClosingBalance" value="' +
+        escapeHtml(closingBalanceFor(parsed.type, s.closingBalance)) + '">' +
+        '<label class="import-check"><input type="checkbox" id="importUpdateBalance">' +
+        ' Apply this closing balance on save</label>' +
+        '<p class="import-summary" id="importBalanceHelp">Statement rows never change balances. This applies only when checked.</p>' +
+        '</div>';
     }
-    currentParsed = { type: t, result };
-    showStatus(`Parsed ${t}. Review below, then click Save.`, false);
-    renderPreview();
+    el.innerHTML = html;
+    el.hidden = false;
+  }
+
+  function renderWarnings() {
+    const warnings = $('importWarnings');
+    const duplicate = $('importDuplicateWarning');
+    if (warnings) {
+      warnings.hidden = !parsed || !parsed.warnings.length;
+      warnings.textContent = parsed && parsed.warnings.length ? parsed.warnings.join(' ') : '';
+    }
+    if (duplicate) {
+      const text = parsed && parsed.fileDuplicate
+        ? 'You already imported this statement. Matching rows are unchecked; tick them to force a new import.'
+        : (parsed && parsed.rows.some((r) => r.duplicate)
+          ? 'Some rows match records already in this profile. They are unchecked by default.'
+          : '');
+      duplicate.hidden = !text;
+      duplicate.textContent = text;
+    }
+  }
+
+  function summaryField(label, key, value, type) {
+    return '<tr><th scope="row">' + escapeHtml(label) + '</th><td data-label="' + escapeHtml(label) + '">' +
+      '<input class="import-summary-field" data-key="' + escapeHtml(key) + '" type="' + (type || 'number') +
+      '" step="0.01" value="' + escapeHtml(value == null ? '' : value) + '" aria-label="' + escapeHtml(label) + '"></td></tr>';
+  }
+
+  function renderTransactionTable() {
+    const rows = parsed.rows;
+    let html = '<div class="import-preview-wrap"><table class="import-preview-table">' +
+      '<caption>Review ' + rows.length + ' parsed row' + (rows.length === 1 ? '' : 's') + '. Uncheck any row to exclude it.</caption>' +
+      '<thead><tr><th scope="col">Include</th><th scope="col">Date</th><th scope="col">Description</th>' +
+      '<th scope="col">Type</th><th scope="col">Amount</th><th scope="col">Target account</th>' +
+      '<th scope="col">Category</th><th scope="col">Status</th></tr></thead><tbody>';
+    rows.forEach((row, index) => {
+      const classes = ['import-row'];
+      if (row.duplicate) classes.push('row-duplicate');
+      if (parsed.confidence < 85) classes.push('row-review');
+      html += '<tr class="' + classes.join(' ') + '" data-row="' + index + '">' +
+        '<td data-label="Include"><input type="checkbox" class="import-row-include" data-row="' + index + '"' + (row.include ? ' checked' : '') +
+        ' aria-label="Include row ' + (index + 1) + '"></td>' +
+        '<td data-label="Date"><input type="date" class="import-row-date" data-row="' + index + '" value="' + escapeHtml(row.date) +
+        '" aria-label="Date for row ' + (index + 1) + '"></td>' +
+        '<td class="import-note" data-label="Description">' + escapeHtml(row.note || '') + '</td>' +
+        '<td data-label="Type"><select class="import-row-type" data-row="' + index + '" aria-label="Type for row ' + (index + 1) + '">' + typeOptions(row.type) + '</select></td>' +
+        '<td data-label="Amount"><input type="number" min="0" step="0.01" class="import-row-amount" data-row="' + index + '" value="' + escapeHtml(row.amount) +
+        '" aria-label="Amount for row ' + (index + 1) + '"></td>' +
+        '<td data-label="Target account"><select class="import-row-account" data-row="' + index + '" aria-label="Target account for row ' + (index + 1) + '">' + accountOptions(row.accountId || parsed.statementAccountId) + '</select></td>' +
+        '<td data-label="Category"><select class="import-row-category" data-row="' + index + '" aria-label="Category for row ' + (index + 1) + '">' + categoryOptions(row.category) + '</select></td>' +
+        '<td data-label="Status"><span class="row-status">' + escapeHtml(row.include && row.duplicate ? 'Included duplicate' : row.status) + '</span></td>' +
+        '</tr>';
+    });
+    html += '</tbody></table></div>';
+    return html;
+  }
+
+  function accountTypeOptions(selected) {
+    return [['bank', 'Bank'], ['credit', 'Credit card'], ['cash', 'Cash'], ['investment', 'Investment']]
+      .map(([value, label]) => (
+        '<option value="' + value + '"' + (value === selected ? ' selected' : '') + '>' + label + '</option>'
+      )).join('');
+  }
+
+  function renderAccountTable() {
+    const account = parsed.accountImport || { include: true, name: 'Imported account', type: 'bank', balance: 0 };
+    return '<div class="import-preview-wrap"><table class="import-preview-table">' +
+      '<caption>Review the account details. Nothing is saved until you click Save.</caption>' +
+      '<thead><tr><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>' +
+      '<tr><th scope="row">Include</th><td><input type="checkbox" id="importAccountInclude" aria-label="Include this account"' +
+      (account.include ? ' checked' : '') + '></td></tr>' +
+      '<tr><th scope="row">Account name</th><td><input type="text" id="importAccountName" value="' +
+      escapeHtml(account.name) + '" aria-label="Account name"></td></tr>' +
+      '<tr><th scope="row">Account type</th><td><select id="importAccountType" aria-label="Account type">' +
+      accountTypeOptions(account.type) + '</select></td></tr>' +
+      '<tr><th scope="row">Opening balance</th><td><input type="number" step="0.01" id="importAccountBalance" value="' +
+      escapeHtml(account.balance) + '" aria-label="Opening balance"></td></tr>' +
+      '<tr><th scope="row">Status</th><td><span class="row-status">Ready to review</span></td></tr>' +
+      '</tbody></table></div>';
+  }
+
+  function renderSummaryTable() {
+    const row = parsed.rows[0];
+    const summary = row.summary || {};
+    let fields = '';
+    if (parsed.type === 'home-loan-csv') {
+      fields = summaryField('Lender / record name', 'name', summary.name || (summary.lender || 'Home loan') + ' Home Loan', 'text') +
+        summaryField('Outstanding principal', 'outstanding', summary.outstanding) +
+        summaryField('Annual rate %', 'annualRate', summary.annualRate) +
+        summaryField('Months remaining', 'monthsRemaining', summary.monthsRemaining) +
+        summaryField('Monthly EMI', 'monthlyEmi', summary.monthlyEmi);
+    } else {
+      const label = parsed.type === 'ppf-csv' ? 'PPF' : 'EPF';
+      fields = summaryField('Record name', 'name', summary.name || (label + (summary.maskedId ? ' ' + summary.maskedId : ' (imported)')), 'text') +
+        summaryField('Invested', 'invested', summary.invested) +
+        summaryField('Current value', 'closing', summary.closing);
+    }
+    return '<div class="import-preview-wrap"><table class="import-preview-table">' +
+      '<caption>Review the extracted summary. Every value can be edited before saving.</caption>' +
+      '<thead><tr><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>' +
+      '<tr><th scope="row">Include</th><td data-label="Include"><input type="checkbox" id="importSummaryInclude" aria-label="Include this summary"' +
+      (row.include ? ' checked' : '') + '></td></tr>' + fields +
+      '<tr><th scope="row">Status</th><td data-label="Status"><span class="row-status">' + escapeHtml(row.status) + '</span></td></tr>' +
+      '</tbody></table></div>';
   }
 
   function renderPreview() {
     const el = $('importPreview');
     if (!el) return;
-    if (!currentParsed) { el.innerHTML = '<p class="empty-state">No parsed data yet.</p>'; return; }
-    const p = currentParsed;
-    if (p.type === 'bank-csv' || p.type === 'credit-card-csv') {
-      const rows = (p.result.rows || []).slice(0, 50);
-      let html = '<div class="import-preview-wrap"><table class="import-preview-table"><caption class="sr-only">Parsed rows</caption><thead><tr><th>Date</th><th>Type</th><th>Amount</th><th>Description</th></tr></thead><tbody>';
-      rows.forEach(r => {
-        html += `<tr><td>${escapeHtml(r.date)}</td><td>${escapeHtml(r.type)}</td><td>${Number(r.amount||0).toFixed(2)}</td><td>${escapeHtml(r.note||'')}</td></tr>`;
-      });
-      html += '</tbody></table></div>';
-      if ((p.result.rows || []).length > 50) html += `<p class="import-summary">Showing first 50 of ${p.result.rows.length} rows.</p>`;
-      el.innerHTML = html;
-    } else {
-      const s = p.result.summary || {};
-      el.innerHTML = `<div class="import-summary"><pre style="white-space:pre-wrap;font-size:12px">${escapeHtml(JSON.stringify(s, null, 2))}</pre></div>`;
+    renderSummary();
+    renderWarnings();
+    if (!parsed) {
+      el.innerHTML = '<p class="empty-state">No parsed data yet.</p>';
+      updateSaveButton();
+      return;
     }
+    if (isAccountsScope()) el.innerHTML = renderAccountTable();
+    else if (isRowImport()) el.innerHTML = renderTransactionTable();
+    else el.innerHTML = renderSummaryTable();
+    updateSaveButton();
   }
 
-  function escapeHtml(s) {
-    return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  function applyFormChange(event) {
+    if (!parsed) return;
+    const target = event.target;
+    if (target === $('statementLocale')) return; // handled by onLocaleChange
+    const dataKey = target.getAttribute && target.getAttribute('data-key');
+    if (dataKey && target.classList.contains('import-summary-field')) {
+      const summary = parsed.rows[0].summary;
+      summary[dataKey] = dataKey === 'name' ? P().redact(target.value) : Number(target.value);
+      return;
+    }
+    if (target.id === 'importSummaryInclude') {
+      parsed.rows[0].include = target.checked;
+      updateSaveButton();
+      return;
+    }
+    if (target.id === 'importAccountInclude') {
+      parsed.accountImport.include = target.checked;
+      updateSaveButton();
+      return;
+    }
+    if (target.id === 'importAccountName') {
+      parsed.accountImport.name = P().redact(target.value);
+      return;
+    }
+    if (target.id === 'importAccountType') {
+      parsed.accountImport.type = target.value;
+      return;
+    }
+    if (target.id === 'importAccountBalance') {
+      parsed.accountImport.balance = Number(target.value);
+      return;
+    }
+    if (target.id === 'importUpdateBalance') return;
+    if (target.id === 'importBalanceAccount') {
+      parsed.balanceAccountId = target.value;
+      return;
+    }
+    if (target.id === 'importClosingBalance') {
+      if (!parsed.summary) parsed.summary = {};
+      parsed.summary.closingBalance = Number(target.value);
+      return;
+    }
+    const index = Number(target.getAttribute && target.getAttribute('data-row'));
+    if (!Number.isInteger(index) || !parsed.rows[index]) return;
+    const row = parsed.rows[index];
+    if (target.classList.contains('import-row-include')) row.include = target.checked;
+    else if (target.classList.contains('import-row-date')) row.date = target.value;
+    else if (target.classList.contains('import-row-type')) row.type = target.value;
+    else if (target.classList.contains('import-row-amount')) row.amount = Math.abs(Number(target.value) || 0);
+    else if (target.classList.contains('import-row-account')) row.accountId = target.value;
+    else if (target.classList.contains('import-row-category')) row.category = target.value;
+    else return;
+    findDuplicates(true);
+    refreshRowStatus(index);
+    renderWarnings();
+    updateSaveButton();
+  }
+
+  function selectedRows() {
+    return parsed ? parsed.rows.filter((row) => row.include) : [];
+  }
+
+  function cleanString(value) {
+    return P().redact(String(value == null ? '' : value));
+  }
+
+  function buildTargetBatch() {
+    const rows = selectedRows();
+    const targets = [];
+    if (isAccountsScope()) {
+      const account = parsed.accountImport;
+      if (!account || !account.include) throw new Error('Nothing to import.');
+      const name = cleanString(account.name);
+      if (!name) throw new Error('Enter a name for the imported account.');
+      const balance = Number(account.balance);
+      if (!Number.isFinite(balance)) throw new Error('Enter a valid account balance.');
+      targets.push({
+        store: 'accounts', mode: 'upsert', sourceKind: parsed.sourceKind,
+        statementKey: parsed.statementKey,
+        record: { name, type: account.type || 'bank', balance }
+      });
+    } else if (!rows.length) {
+      throw new Error('Nothing to import.');
+    } else if (isRowImport()) {
+      if (!accounts.length) throw new Error('Create at least one account first, then import.');
+      for (const row of rows) {
+        const accountId = row.accountId || parsed.statementAccountId || accounts[0].id;
+        if (!accounts.some((account) => account.id === accountId)) throw new Error('Choose a valid target account for every row.');
+        const key = row.reference || P().fingerprint({ accountId, date: row.date, amount: row.amount });
+        targets.push({
+          store: 'transactions',
+          action: 'create',
+          sourceKind: parsed.sourceKind,
+          statementKey: cleanString(key),
+          record: {
+            type: row.type === 'income' ? 'income' : 'expense',
+            amount: Math.abs(Number(row.amount) || 0),
+            accountId,
+            date: row.date,
+            category: CATEGORIES.some(([value]) => value === row.category) ? row.category : 'other',
+            note: cleanString(row.note),
+            reference: cleanString(row.reference || key),
+            batchIdSource: 'statement-import'
+          }
+        });
+      }
+      const updateBalance = $('importUpdateBalance') && $('importUpdateBalance').checked;
+      if (updateBalance) {
+        const balanceAccountId = ($('importBalanceAccount') && $('importBalanceAccount').value) ||
+          parsed.balanceAccountId || accounts[0].id;
+        const balance = Number(parsed.summary && parsed.summary.closingBalance);
+        if (!accounts.some((account) => account.id === balanceAccountId)) {
+          throw new Error('Choose a valid account to update.');
+        }
+        if (!Number.isFinite(balance)) throw new Error('Enter a valid closing balance.');
+        const signedBalance = closingBalanceFor(parsed.type, balance);
+        targets.push({
+          store: 'accounts', action: 'update', id: balanceAccountId, balance: signedBalance,
+          sourceKind: parsed.sourceKind, statementKey: parsed.statementKey, record: {}
+        });
+      }
+    } else {
+      const summary = rows[0].summary || {};
+      if (parsed.type === 'home-loan-csv') {
+        targets.push({
+          store: 'loans', mode: 'upsert', sourceKind: parsed.sourceKind, statementKey: parsed.statementKey,
+          record: {
+            kind: 'loan',
+            name: cleanString(summary.name || (summary.lender || 'Home loan') + ' Home Loan'),
+            loanType: 'home',
+            principal: Number(summary.outstanding) || 0,
+            annualRate: Number(summary.annualRate) || 0,
+            monthsRemaining: Math.max(1, Math.round(Number(summary.monthsRemaining) || 0)),
+            monthlyEmi: Number(summary.monthlyEmi) || 0,
+            startDate: summary.startDate || new Date().toISOString().slice(0, 10)
+          }
+        });
+      } else {
+        targets.push({
+          store: 'holdings', mode: 'upsert', sourceKind: parsed.sourceKind, statementKey: parsed.statementKey,
+          record: {
+            name: cleanString(summary.name || (parsed.type === 'ppf-csv' ? 'PPF (imported)' : 'EPF (imported)')),
+            type: parsed.type === 'ppf-csv' ? 'ppf' : 'epf',
+            invested: Number(summary.invested) || 0,
+            currentValue: Number(summary.closing) || 0,
+            note: cleanString('Imported from ' + TYPE_LABELS[parsed.type] + (summary.fy ? ' · ' + summary.fy : ''))
+          }
+        });
+      }
+    }
+    const summary = parsed.summary || {};
+    const allowed = ['institution', 'maskedId', 'closingBalance', 'lender', 'outstanding', 'annualRate',
+      'monthsRemaining', 'monthlyEmi', 'invested', 'closing', 'fy', 'periodMonth'];
+    const safeSummary = {};
+    for (const key of allowed) {
+      if (summary[key] != null) safeSummary[key] = typeof summary[key] === 'string' ? cleanString(summary[key]) : summary[key];
+    }
+    const auditRows = isAccountsScope()
+      ? [{
+        date: '', type: 'account', amount: Number(parsed.accountImport.balance) || 0,
+        category: parsed.accountImport.type, note: cleanString(parsed.accountImport.name),
+        reference: '', status: 'Account import'
+      }]
+      : rows.map((row) => ({
+        date: row.date,
+        type: row.type,
+        amount: Number(row.amount) || 0,
+        category: row.category,
+        note: cleanString(row.note || (row.summary && row.summary.name) || ''),
+        reference: cleanString(row.reference || ''),
+        status: row.status
+      }));
+    return {
+      batchId: window.crypto && crypto.randomUUID ? crypto.randomUUID() : undefined,
+      sourceKind: parsed.sourceKind,
+      statementType: parsed.type,
+      importScope,
+      fileHash: parsed.fileHash,
+      periodMonth: parsed.periodMonth || nowMonth(),
+      confidence: parsed.confidence,
+      summary: safeSummary,
+      rows: auditRows,
+      targets
+    };
+  }
+
+  function notifySections() {
+    ['vm:transactions-changed', 'vm:records-changed', 'vm:holdings-changed', 'vm:external-change']
+      .forEach((name) => document.dispatchEvent(new Event(name)));
   }
 
   async function commitImport() {
-    if (!currentParsed) { showStatus('Nothing to import.', true); return; }
+    if (!parsed) { showStatus('Nothing to import.', true); return; }
     if (!window.DataProvider || !window.DataProvider.getSession || !window.DataProvider.getSession()) {
       showStatus('You must be signed in to import.', true);
       return;
     }
-    const btn = $('saveImportBtn');
-    if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+    const button = $('saveImportBtn');
+    if (button) { button.disabled = true; button.textContent = 'Saving…'; }
+    const count = isAccountsScope()
+      ? (parsed.accountImport && parsed.accountImport.include ? 1 : 0)
+      : selectedRows().length;
     try {
-      const p = currentParsed;
-      if (p.type === 'bank-csv' || p.type === 'credit-card-csv') {
-        // Need an account: use first account or prompt user to create one
-        const accounts = await DataProvider.listAccounts();
-        if (!accounts.length) {
-          showStatus('Create at least one account first, then import.', true);
-          return;
-        }
-        // For simplicity, use the first account; a full UI would let user pick
-        const accountId = accounts[0].id;
-        let imported = 0;
-        for (const row of (p.result.rows || [])) {
-          await DataProvider.saveTransaction({
-            type: row.type,
-            amount: row.amount,
-            accountId,
-            date: row.date,
-            category: 'other',
-            note: row.note || ''
-          });
-          // adjust balance manually
-          const acc = accounts.find(a => a.id === accountId);
-          if (acc) {
-            const delta = row.type === 'income' ? row.amount : -row.amount;
-            acc.balance = (acc.balance || 0) + delta;
-            await DataProvider.saveAccount(acc);
-          }
-          imported++;
-        }
-        document.dispatchEvent(new Event('vm:transactions-changed'));
-        showStatus(`Imported ${imported} transaction(s) into "${accounts[0].name}".`, false);
-      } else if (p.type === 'home-loan-csv') {
-        const s = p.result.summary || {};
-        await DataProvider.saveLoan({
-          name: 'Imported Home Loan',
-          loanType: 'home',
-          principal: s.outstanding || 0,
-          annualRate: 0,
-          monthsRemaining: 120,
-          monthlyEmi: 0,
-          startDate: new Date().toISOString().slice(0, 10)
-        });
-        document.dispatchEvent(new Event('vm:records-changed'));
+      const batch = buildTargetBatch();
+      const result = await DataProvider.commitImportBatch(batch);
+      lastBatch = result.batch;
+      refreshUndoButton();
+      notifySections();
+      if (isAccountsScope()) {
+        showStatus('Imported 1 account from the statement.', false);
+      } else if (isRowImport()) {
+        showStatus('Imported ' + count + ' transaction(s).', false);
+      } else if (parsed.type === 'home-loan-csv') {
         showStatus('Imported loan summary (please edit details).', false);
-      } else if (p.type === 'ppf-csv' || p.type === 'epf-csv') {
-        const s = p.result.summary || {};
-        await DataProvider.saveHolding({
-          name: p.type === 'ppf-csv' ? 'PPF (imported)' : 'EPF (imported)',
-          type: p.type === 'ppf-csv' ? 'ppf' : 'epf',
-          invested: s.invested || 0,
-          currentValue: s.closing || s.invested || 0,
-          note: 'Imported from statement'
-        });
-        document.dispatchEvent(new Event('vm:holdings-changed'));
+      } else {
         showStatus('Imported holding summary (please edit details).', false);
       }
-      // Tell every dashboard module to reload from DataProvider so imported
-      // rows are visible immediately, without a manual page refresh.
-      document.dispatchEvent(new Event('vm:external-change'));
-      currentParsed = null;
+      await captureImport('approved', count);
+      parsed = null;
       renderPreview();
-    } catch (err) {
-      showStatus(err && err.message ? err.message : 'Import failed.', true);
+    } catch (error) {
+      showStatus(error && error.message ? error.message : 'Import failed.', true);
+      await captureImport('failed', count);
     } finally {
-      if (btn) { btn.disabled = false; btn.textContent = 'Save import'; }
+      if (button) { button.disabled = false; }
+      updateSaveButton();
+    }
+  }
+
+  async function undoImport() {
+    if (!lastBatch) { showStatus('No import to undo in this session.', true); return; }
+    const button = $('undoImportBtn');
+    if (!undoArmed) {
+      undoArmed = true;
+      refreshUndoButton();
+      showStatus('Undo ' + batchDetails(lastBatch) + '. Click Confirm undo again to proceed.', false);
+      return;
+    }
+    undoArmed = false;
+    if (button) button.disabled = true;
+    try {
+      const undone = await DataProvider.rollbackImportBatch(lastBatch.batchId);
+      lastBatch = null;
+      refreshUndoButton();
+      notifySections();
+      const count = Object.values(undone.writtenIds || {}).reduce((sum, list) => sum + list.length, 0);
+      showStatus('Undid last import. Restored ' + count + ' record(s).', false);
+    } catch (error) {
+      showStatus(error && error.message ? error.message : 'Could not undo import.', true);
+    } finally {
+      if (button) button.disabled = false;
     }
   }
 
   function init() {
-    const typeSel = $('statementType');
+    const form = $('importForm');
     const fileInput = $('statementFile');
-    const saveBtn = $('saveImportBtn');
-    const cancelBtn = $('cancelImportBtn');
-    if (typeSel) typeSel.addEventListener('change', parseCurrent);
+    const localeSel = $('statementLocale');
+    if (form) form.addEventListener('change', applyFormChange);
     if (fileInput) fileInput.addEventListener('change', handleFileChange);
+    if (localeSel) localeSel.addEventListener('change', onLocaleChange);
+    const saveBtn = $('saveImportBtn');
     if (saveBtn) saveBtn.addEventListener('click', commitImport);
+    const undoBtn = $('undoImportBtn');
+    if (undoBtn) undoBtn.addEventListener('click', undoImport);
+    const cancelBtn = $('cancelImportBtn');
     if (cancelBtn) cancelBtn.addEventListener('click', () => { if (window.VMModal) window.VMModal.close(); });
 
-    const ibA = $('importAccountsBtn');
-    if (ibA) ibA.addEventListener('click', () => openFor('accounts'));
-    const ibT = $('importTxBtn');
-    if (ibT) ibT.addEventListener('click', () => openFor('transactions'));
-    const ibL = $('importLoansBtn');
-    if (ibL) ibL.addEventListener('click', () => openFor('loans'));
-    const ibH = $('importHoldingsBtn');
-    if (ibH) ibH.addEventListener('click', () => openFor('investments'));
+    const buttons = [
+      ['importAccountsBtn', 'accounts'], ['importTxBtn', 'transactions'],
+      ['importLoansBtn', 'loans'], ['importHoldingsBtn', 'investments']
+    ];
+    for (const [id, section] of buttons) {
+      const el = $(id);
+      if (el) el.addEventListener('click', () => openFor(section));
+    }
+    refreshUndoButton();
   }
 
-  window.VMStatementImport = { openFor, resetImport };
+  window.VMStatementImport = { openFor, resetImport, commitImport, undoImport };
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-  } else {
-    init();
-  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
 })();

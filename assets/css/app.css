@@ -653,3 +653,145 @@ button.danger.sm:hover { color: var(--negative); border-color: var(--negative); 
 }
 .import-status.error { color: var(--negative); }
 .import-status.ok { color: var(--positive); }
+
+.import-fieldset {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 14px;
+  margin: 0 0 14px;
+}
+.import-fieldset legend {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+  padding: 0 6px;
+}
+.import-warning {
+  border-left: 3px solid var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  margin-bottom: 12px;
+}
+.import-warning[hidden], .import-summary[hidden] { display: none; }
+.import-balance-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+.import-balance-row label { margin: 0; }
+.import-balance-row select { min-width: 170px; }
+.import-balance-row .import-summary { width: 100%; margin: 2px 0 0; }
+.import-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+}
+.import-check input { margin: 0; }
+.import-preview-table input,
+.import-preview-table select {
+  width: 100%;
+  min-width: 92px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 5px 6px;
+}
+.import-preview-table input[type="checkbox"] { width: 16px; min-width: 16px; }
+.import-preview-table caption {
+  text-align: left;
+  font-size: 12px;
+  color: var(--text-muted);
+  padding: 8px;
+  background: var(--panel);
+}
+.import-preview-table th[scope="row"] {
+  font-family: var(--font-body);
+  font-size: 12px;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--text-muted);
+  position: static;
+  background: transparent;
+  width: 40%;
+}
+.import-preview-table .import-note {
+  min-width: 200px;
+  max-width: 320px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.import-row.row-duplicate { background: var(--accent-soft); }
+.import-row.row-review .row-status { color: var(--accent-text); }
+.row-status {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--positive);
+  white-space: nowrap;
+}
+.row-duplicate .row-status { color: var(--accent-text); }
+.import-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+.import-actions button[hidden] { display: none; }
+
+@media (max-width: 640px) {
+  .vm-modal { padding: 8px; }
+  .vm-modal-dialog { max-height: 96vh; padding: 18px 14px 22px; }
+  .import-fieldset { padding: 12px; }
+  .import-preview-wrap { max-height: none; overflow: visible; }
+  .import-preview-table,
+  .import-preview-table tbody,
+  .import-preview-table tr,
+  .import-preview-table td { display: block; width: 100%; min-width: 0; }
+  .import-preview-table thead,
+  .import-preview-table th[scope="row"] { display: none; }
+  .import-preview-table caption { font-size: 12px; }
+  .import-preview-table tr.import-row,
+  .import-preview-table tbody tr {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    margin-bottom: 10px;
+    padding: 8px 10px;
+  }
+  .import-preview-table td {
+    display: grid;
+    grid-template-columns: minmax(92px, 38%) 1fr;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .import-preview-table td::before {
+    content: attr(data-label);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+  }
+  .import-preview-table input,
+  .import-preview-table select { width: 100%; min-width: 0; }
+  .import-preview-table input[type="checkbox"] { width: 16px; min-width: 16px; justify-self: start; }
+  .import-preview-table .import-note { min-width: 0; max-width: none; overflow-wrap: anywhere; }
+  .import-preview-table .row-status { white-space: normal; }
+  .import-balance-row { display: grid; grid-template-columns: 1fr; align-items: stretch; }
+  .import-balance-row select,
+  .import-balance-row input { width: 100%; }
+}

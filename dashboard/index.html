@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/css/base.css?v=36">
-<link rel="stylesheet" href="../assets/css/app.css?v=36">
+<link rel="stylesheet" href="../assets/css/base.css?v=37">
+<link rel="stylesheet" href="../assets/css/app.css?v=37">
 </head>
 <body>
 
@@ -673,26 +673,48 @@
 
   <!-- Statement import form (hidden, moved into VMModal) -->
   <form class="form-card" id="importForm" style="display:none;margin-top:12px">
-    <h3 id="importFormTitle" style="margin:0 0 12px">Import statement (CSV)</h3>
-    <p class="import-summary">Upload a standard CSV or text-based PDF (bank, credit card, home loan, PPF, or EPF). Scanned/image PDFs are not supported. Only known layouts are parsed; nothing is saved until you confirm.</p>
-    <div class="form-group">
-      <label for="statementType">Statement type</label>
-      <select id="statementType">
-        <option value="bank-csv">Bank (savings/current)</option>
-        <option value="credit-card-csv">Credit card</option>
-        <option value="home-loan-csv">Home loan</option>
-        <option value="ppf-csv">PPF</option>
-        <option value="epf-csv">EPF</option>
-      </select>
-    </div>
-    <div class="form-group">
-      <label for="statementFile">Statement file (CSV or PDF)</label>
-      <input type="file" id="statementFile" accept=".csv,.txt,.pdf">
-    </div>
-    <div class="error" id="importStatusMsg" role="status" aria-live="polite"></div>
-    <div id="importPreview" style="margin:12px 0"></div>
-    <div style="display:flex;gap:12px;margin-top:8px">
-      <button class="calc-btn" id="saveImportBtn" type="button">Save import</button>
+    <fieldset class="import-fieldset">
+      <legend>1. Statement type</legend>
+      <p class="import-summary" id="importTypeHelp">The layout is detected from the file. Unknown layouts are rejected before anything is saved; nothing is written until you confirm the review table.</p>
+      <div class="form-group">
+        <label for="statementType">Statement type</label>
+        <select id="statementType" aria-describedby="importTypeHelp">
+          <option value="bank-csv">Bank (savings/current)</option>
+          <option value="credit-card-csv">Credit card</option>
+          <option value="home-loan-csv">Home loan</option>
+          <option value="ppf-csv">PPF</option>
+          <option value="epf-csv">EPF</option>
+        </select>
+      </div>
+    </fieldset>
+    <fieldset class="import-fieldset">
+      <legend>2. Choose file</legend>
+      <div class="form-group">
+        <label for="statementFile">Statement file (CSV or PDF)</label>
+        <input type="file" id="statementFile" accept=".csv,.txt,.pdf" aria-describedby="importFileHelp">
+        <p class="import-summary" id="importFileHelp">Maximum 10 MB. Text-based PDFs only; scanned/image-only files are rejected. The file stays in this browser and is never uploaded.</p>
+      </div>
+      <div class="error" id="importStatusMsg" role="status" aria-live="polite" tabindex="-1"></div>
+      <div class="form-group">
+        <label for="statementLocale">Date format</label>
+        <select id="statementLocale" aria-describedby="importLocaleHelp">
+          <option value="auto">Automatic (ISO / unambiguous dates)</option>
+          <option value="DMY">DD/MM/YYYY or DD-MM-YYYY</option>
+          <option value="US">MM/DD/YYYY or MM-DD-YYYY</option>
+        </select>
+        <p class="import-summary" id="importLocaleHelp">Only choose a format when the statement uses it. Ambiguous dates such as 03/04/2026 are rejected in Automatic mode.</p>
+      </div>
+    </fieldset>
+    <fieldset class="import-fieldset">
+      <legend>3. Review and edit</legend>
+      <div class="import-summary" id="importSummary" hidden></div>
+      <div class="import-warning" id="importWarnings" hidden></div>
+      <div class="import-warning" id="importDuplicateWarning" hidden></div>
+      <div class="import-preview" id="importPreview"><p class="empty-state">No parsed data yet.</p></div>
+    </fieldset>
+    <div class="import-actions">
+      <button class="calc-btn" id="saveImportBtn" type="button">Save 0 reviewed rows</button>
+      <button class="outline" id="undoImportBtn" type="button" hidden>Undo last import</button>
       <button class="outline" id="cancelImportBtn" type="button">Cancel</button>
     </div>
   </form>
@@ -734,26 +756,26 @@
 
 <script src="../assets/js/theme.js"></script>
 <script src="../assets/js/currency.js"></script>
-<script src="../assets/js/store.js?v=36"></script>
+<script src="../assets/js/store.js?v=37"></script>
 <script src="../assets/js/crypto.js"></script>
-<script src="../assets/js/auth.js?v=36"></script>
-<script src="../assets/js/analytics.js?v=36"></script>
-<script src="../assets/js/data-provider.js?v=36"></script>
-<script src="../assets/js/finance.js?v=36"></script>
-<script src="../assets/js/plan.js?v=36"></script>
-<script src="../assets/js/app.js?v=36"></script>
-<script src="../assets/js/sw-register.js?v=36"></script>
-<script src="../assets/js/modal.js?v=36"></script>
-<script src="../assets/js/dashboard-overview.js?v=36"></script>
-<script src="../assets/js/dashboard-nav.js?v=36"></script>
-<script src="../assets/js/dashboard-budget.js?v=36"></script>
-<script src="../assets/js/dashboard-insights.js?v=36"></script>
-<script src="../assets/js/dashboard.js?v=36"></script>
-<script src="../assets/js/dashboard-records.js?v=36"></script>
-<script src="../assets/js/dashboard-holdings.js?v=36"></script>
-<script src="../assets/js/statement-parsers.js?v=36"></script>
-<script src="../assets/js/statement-pdf.js?v=36"></script>
-<script src="../assets/js/statement-import.js?v=36"></script>
-<script src="../assets/js/dashboard-plan.js?v=36"></script>
+<script src="../assets/js/auth.js?v=37"></script>
+<script src="../assets/js/analytics.js?v=37"></script>
+<script src="../assets/js/data-provider.js?v=37"></script>
+<script src="../assets/js/finance.js?v=37"></script>
+<script src="../assets/js/plan.js?v=37"></script>
+<script src="../assets/js/app.js?v=37"></script>
+<script src="../assets/js/sw-register.js?v=37"></script>
+<script src="../assets/js/modal.js?v=37"></script>
+<script src="../assets/js/dashboard-overview.js?v=37"></script>
+<script src="../assets/js/dashboard-nav.js?v=37"></script>
+<script src="../assets/js/dashboard-budget.js?v=37"></script>
+<script src="../assets/js/dashboard-insights.js?v=37"></script>
+<script src="../assets/js/dashboard.js?v=37"></script>
+<script src="../assets/js/dashboard-records.js?v=37"></script>
+<script src="../assets/js/dashboard-holdings.js?v=37"></script>
+<script src="../assets/js/statement-parsers.js?v=37"></script>
+<script src="../assets/js/statement-pdf.js?v=37"></script>
+<script src="../assets/js/statement-import.js?v=37"></script>
+<script src="../assets/js/dashboard-plan.js?v=37"></script>
 </body>
 </html>

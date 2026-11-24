@@ -55,9 +55,18 @@ test.describe('dashboard records', () => {
     await expect(page.locator('#goalList')).toContainText('Emergency Fund');
     await expect(page.locator('#goalList')).toContainText('50,000.00');
 
-    await page.locator('.goal-row').filter({ hasText: 'Emergency Fund' })
-      .getByRole('button', { name: /Edit goal/ }).click();
+    // Click and sample focus in one task: modal focus must be synchronous,
+    // otherwise a fast fill can land in the previously focused field.
+    const focusAfterEdit = await page.evaluate(() => {
+      const row = Array.from(document.querySelectorAll('.goal-row'))
+        .find((el) => el.textContent.includes('Emergency Fund'));
+      row.querySelector('[data-edit-goal]').click();
+      return document.activeElement && document.activeElement.id;
+    });
+    expect(focusAfterEdit).toBe('goalName');
+    await expect(page.locator('#goalName')).toHaveValue('Emergency Fund');
     await page.fill('#goalSaved', '75000');
+    await expect(page.locator('#goalName')).toHaveValue('Emergency Fund');
     await page.click('#saveGoalBtn');
     await expect(page.locator('#goalList')).toContainText('75,000.00');
 

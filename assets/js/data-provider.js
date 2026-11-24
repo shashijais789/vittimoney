@@ -57,11 +57,16 @@ const DataProvider = {
   saveHolding(h) { this._check(); return this._impl.saveHolding(h); },
   deleteHolding(id) { this._check(); return this._impl.deleteHolding(id); },
 
-  // Imported documents
+  // Imported documents and statement-import batches
   listDocuments(filter) { this._check(); return this._impl.listDocuments(filter); },
   saveDocument(doc) { this._check(); return this._impl.saveDocument(doc); },
   approveDocument(id) { this._check(); return this._impl.approveDocument(id); },
   deleteDocument(id) { this._check(); return this._impl.deleteDocument(id); },
+  listImportBatches(filter) { this._check(); return this._impl.listImportBatches(filter); },
+  saveImportBatch(batch) { this._check(); return this._impl.saveImportBatch(batch); },
+  commitImportBatch(batch) { this._check(); return this._impl.commitImportBatch(batch); },
+  rollbackImportBatch(id, opts) { this._check(); return this._impl.rollbackImportBatch(id, opts); },
+  deleteImportBatch(id) { this._check(); return this._impl.deleteImportBatch(id); },
 
   // Monthly snapshots
   listSnapshots(filter) { this._check(); return this._impl.listSnapshots(filter); },
@@ -265,6 +270,167 @@ class LocalProvider {
     return doc;
   }
   deleteDocument(id) { return this.store.delete('documents', id); }
+
+  // Statement import batches live in the encrypted `documents` store. Only id
+  // and profileId are indexable; batch/status/type filters are exact matches
+  // after decryption. No parser runs here and no DOM events are dispatched.
+  _batchSavers() {
+    return {
+      accounts: (record) => this.saveAccount(record),
+      transactions: (record) => this.saveTransaction(record),
+      loans: (record) => this.saveLoan(record),
+      holdings: (record) => this.saveHolding(record)
+    };
+  }
+
+  _batchDeleters() {
+    return {
+      accounts: (id) => this.deleteAccount(id),
+      transactions: (id) => this.deleteTransaction(id),
+      loans: (id) => this.deleteLoan(id),
+      holdings: (id) => this.deleteHolding(id)
+    };
+  }
+
+  async _listForStore(store) {
+    if (store === 'accounts') return this.listAccounts();
+    if (store === 'transactions') return this.listTransactions();
+    if (store === 'loans') return this.listLoans();
+    if (store === 'holdings') return this.listHoldings();
+    return this._listFrom(store);
+  }
+
+  async _findInStore(store, id) {
+    const records = await this._listForStore(store);
+    return records.find((r) => r.id === id) || null;
+  }
+
+  listImportBatches(filter) {
+    return this._listFrom('documents', Object.assign({ kind: 'statement-import' }, filter || {}));
+  }
+
+  saveImportBatch(batch) {
+    return this._saveIn('documents', Object.assign({ kind: 'statement-import' }, batch || {}));
+  }
+
+  async commitImportBatch(batch) {
+    if (!batch || !Array.isArray(batch.targets) || !batch.targets.length) {
+      throw new Error('No rows selected for import.');
+    }
+    const savers = this._batchSavers();
+    const written = { accounts: [], transactions: [], loans: [], holdings: [] };
+    const prior = {};
+    const balanceBefore = [];
+    const balanceSeen = new Set();
+    const batchId = batch.batchId || this.crypto.generateId();
+
+    try {
+      for (const target of batch.targets) {
+        if (!savers[target.store]) throw new Error('Unsupported import target: ' + target.store);
+        let record = Object.assign({}, target.record || {});
+        record.batchId = batchId;
+        if (target.sourceKind || batch.sourceKind) record.sourceKind = target.sourceKind || batch.sourceKind;
+        if (target.statementKey) record.statementKey = target.statementKey;
+        if (target.store === 'transactions' && target.statementKey && !record.reference) {
+          record.reference = target.statementKey;
+        }
+
+        if (target.mode === 'upsert') {
+          const existing = await this._findInStore(target.store, target.statementKey
+            ? undefined : (target.id || record.id)) || (target.statementKey
+              ? (await this._listForStore(target.store)).find((r) => r.statementKey === target.statementKey) || null
+              : null);
+          if (existing) {
+            prior[target.store] = prior[target.store] || {};
+            prior[target.store][existing.id] = existing;
+            if (target.store === 'accounts' && !balanceSeen.has(existing.id)) {
+              balanceBefore.push({ accountId: existing.id, balance: existing.balance || 0 });
+              balanceSeen.add(existing.id);
+            }
+            record.id = existing.id;
+            record.createdAt = existing.createdAt;
+          }
+        } else if (target.store === 'accounts' && target.id) {
+          const account = await this._findInStore('accounts', target.id);
+          if (!account) throw new Error('The target account no longer exists.');
+          if (!balanceSeen.has(account.id)) {
+            balanceBefore.push({ accountId: account.id, balance: account.balance || 0 });
+            balanceSeen.add(account.id);
+          }
+          record = Object.assign({}, account, record, { id: account.id, balance: target.balance });
+        }
+
+        const saved = await savers[target.store](record);
+        written[target.store].push({
+          id: saved.id,
+          updatedAt: saved.updatedAt,
+          action: target.mode === 'upsert' ? 'upsert' : (target.action === 'update' ? 'update' : 'create')
+        });
+      }
+
+      const documentRecord = Object.assign({}, batch, {
+        kind: 'statement-import',
+        batchId,
+        status: 'approved',
+        writtenIds: written,
+        balanceBefore,
+        priorRecords: prior,
+        approvedAt: new Date().toISOString()
+      });
+      const savedBatch = await this._saveIn('documents', documentRecord);
+      return { batch: savedBatch, writtenIds: written };
+    } catch (error) {
+      await this._rollbackWritten(written, balanceBefore, prior).catch(() => {});
+      throw error;
+    }
+  }
+
+  async _rollbackWritten(written, balanceBefore, prior) {
+    const savers = this._batchSavers();
+    const deleters = this._batchDeleters();
+    for (const [store, entries] of Object.entries(written || {})) {
+      for (const entry of entries) {
+        const restored = prior && prior[store] && prior[store][entry.id];
+        if (restored) {
+          await savers[store](Object.assign({}, restored));
+        } else if (entry.action !== 'update' && deleters[store]) {
+          await deleters[store](entry.id);
+        }
+      }
+    }
+    for (const item of (balanceBefore || [])) {
+      const account = await this._findInStore('accounts', item.accountId);
+      if (account) {
+        account.balance = item.balance;
+        await this.saveAccount(account);
+      }
+    }
+  }
+
+  async rollbackImportBatch(batchId, opts) {
+    const batches = await this.listImportBatches({ batchId });
+    const batch = batches[0];
+    if (!batch) throw new Error('Import batch not found.');
+    if (batch.status === 'rolled-back') throw new Error('This import has already been undone.');
+
+    if (!(opts && opts.force)) {
+      for (const [store, entries] of Object.entries(batch.writtenIds || {})) {
+        for (const entry of entries) {
+          const record = await this._findInStore(store, entry.id);
+          if (record && record.updatedAt !== entry.updatedAt) {
+            throw new Error('This import was edited since it was saved. Review those records manually before undoing.');
+          }
+        }
+      }
+    }
+
+    await this._rollbackWritten(batch.writtenIds, batch.balanceBefore || [], batch.priorRecords || {});
+    batch.status = 'rolled-back';
+    batch.rolledBackAt = new Date().toISOString();
+    return this._saveIn('documents', batch);
+  }
+
+  deleteImportBatch(id) { return this.store.delete('documents', id); }
 
   // Monthly snapshots. A baseline drives the FIRE plan; net-worth records are
   // a separate history used only by the dashboard trend. Both stay encrypted

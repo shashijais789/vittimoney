@@ -235,7 +235,7 @@
         </p>
       </div>
       <p class="auth-note">
-        🔒 Your data is encrypted on this device. We cannot recover a lost passphrase.
+        🔒 Your data is encrypted on this device. Optional statement imports are parsed locally from standard CSV/text-PDF layouts only; files are never uploaded. We cannot recover a lost passphrase.
       </p>
     `;
     document.getElementById('unlockBtn').addEventListener('click', async () => {

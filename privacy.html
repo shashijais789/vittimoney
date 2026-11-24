@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=36">
-<link rel="stylesheet" href="assets/css/legal.css?v=36">
+<link rel="stylesheet" href="assets/css/base.css?v=37">
+<link rel="stylesheet" href="assets/css/legal.css?v=37">
 </head>
 <body>
 
@@ -69,6 +69,12 @@
     <h2>Local storage</h2>
     <p>To remember your last calculator inputs across visits on the same device, VittiMoney uses your browser's <em>localStorage</em>. Your optional account — profile name, accounts, transactions, loans, goals, budgets, holdings, snapshots and calculator runs — is kept in <em>IndexedDB</em> on your device, encrypted with a key derived from your passphrase (PBKDF2 + AES-GCM). Anonymous insights are kept in separate IndexedDB stores without a profile link. The passphrase itself is never stored. This data never leaves your browser, is not readable by this site's server, and you can clear it anytime through your browser's settings or the Delete account option.</p>
 
+    <h3>Optional statement import</h3>
+    <p>Statement import is opt-in and lives in individual dashboard sections. Parsing happens entirely in your browser: files are never uploaded. We only accept known standard CSV layouts and text-based PDFs; scanned, password-protected or unknown formats are rejected before anything is saved. We store redacted, normalised rows and a one-way SHA-256 hash of the file contents for duplicate detection — never the original file, its name, or raw account/card/UAN numbers. If you enable local insights, the import records only broad metadata such as type, period month and a row-count band.</p>
+
+    <h3>Exports are plaintext</h3>
+    <p>The “Export data” button creates a JSON backup with decrypted records, including any imported statement rows. That file is generated on your device and is only as private as where you save it. VittiMoney never receives it.</p>
+
     <h2>Losing your passphrase</h2>
     <p>Because we never receive your passphrase or your data, we cannot reset or recover either one. If you forget your passphrase, the only way back in is an export file you saved yourself. Keep one somewhere safe.</p>
 
@@ -87,13 +93,13 @@
 
 <script src="assets/js/theme.js"></script>
 <script src="assets/js/currency.js"></script>
-<script src="assets/js/store.js?v=36"></script>
+<script src="assets/js/store.js?v=37"></script>
 <script src="assets/js/crypto.js"></script>
-<script src="assets/js/auth.js?v=36"></script>
-<script src="assets/js/data-provider.js?v=36"></script>
-<script src="assets/js/analytics.js?v=36"></script>
-<script src="assets/js/app.js?v=36"></script>
-<script src="assets/js/sw-register.js?v=36"></script>
-<script src="assets/js/privacy.js?v=36"></script>
+<script src="assets/js/auth.js?v=37"></script>
+<script src="assets/js/data-provider.js?v=37"></script>
+<script src="assets/js/analytics.js?v=37"></script>
+<script src="assets/js/app.js?v=37"></script>
+<script src="assets/js/sw-register.js?v=37"></script>
+<script src="assets/js/privacy.js?v=37"></script>
 </body>
 </html>

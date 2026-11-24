@@ -115,11 +115,12 @@
     document.body.classList.add('vm-modal-open');
     dialog.scrollTop = 0;
 
-    requestAnimationFrame(() => {
-      const preferred = opts.focus ? dialog.querySelector(opts.focus) : null;
-      const first = preferred || dialog.querySelector(FOCUSABLE);
-      (first || closeBtn).focus();
-    });
+    // Focus synchronously. Deferring to requestAnimationFrame can steal focus
+    // after a fast user interaction (for example typing immediately after an
+    // Edit click), which would send input into the wrong field.
+    const preferred = opts.focus ? dialog.querySelector(opts.focus) : null;
+    const first = preferred || dialog.querySelector(FOCUSABLE);
+    (first || closeBtn).focus();
   }
 
   function close(silent) {

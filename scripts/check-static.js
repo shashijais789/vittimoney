@@ -10,10 +10,16 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
+const EXPECTED_VERSION = 37;
 const SKIP = new Set([
   '.git', 'node_modules', 'playwright-report', 'test-results',
   'vendor', 'check-static.js',
 ]);
+const STATEMENT_MODULES = [
+  'assets/js/statement-parsers.js',
+  'assets/js/statement-pdf.js',
+  'assets/js/statement-import.js',
+];
 const failures = [];
 
 function walk(dir, out = []) {
@@ -41,6 +47,12 @@ for (const file of jsFiles) {
   if (/document\.write\s*\(/.test(src)) failures.push(`${path.relative(ROOT, file)}: document.write() is not allowed`);
 }
 
+for (const file of STATEMENT_MODULES) {
+  const src = fs.readFileSync(path.join(ROOT, file), 'utf8');
+  const forbidden = src.match(/\b(?:fetch|XMLHttpRequest|sendBeacon|WebSocket)\s*\(|\b(?:localStorage|sessionStorage)\b/g) || [];
+  if (forbidden.length) failures.push(`${file}: statement modules must not use network or browser storage (${forbidden.join(', ')})`);
+}
+
 for (const file of htmlFiles) {
   const html = fs.readFileSync(file, 'utf8');
   const rel = path.relative(ROOT, file);
@@ -51,6 +63,16 @@ for (const file of htmlFiles) {
   if (rootAbsolute.length) failures.push(`${rel}: root-absolute links: ${rootAbsolute.join(', ')}`);
   const inline = html.match(/<script\b(?![^>]*\bsrc\s*=)[^>]*>/gi) || [];
   if (inline.length) failures.push(`${rel}: inline script tags: ${inline.join(', ')}`);
+  const stale = html.match(/[?&]v=(\d+)/g) || [];
+  for (const query of stale) {
+    const version = Number(query.split('=')[1]);
+    if (version !== EXPECTED_VERSION) failures.push(`${rel}: stale cache version ${query} (expected v${EXPECTED_VERSION})`);
+  }
+}
+
+const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+if (!sw.includes(`vittimoney-v${EXPECTED_VERSION}`)) {
+  failures.push(`sw.js: expected CACHE_NAME vittimoney-v${EXPECTED_VERSION}`);
 }
 
 try {
