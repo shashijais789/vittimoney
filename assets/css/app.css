@@ -418,7 +418,12 @@ button.danger.sm:hover { color: var(--negative); border-color: var(--negative); 
 #overviewHero .dash-stats { grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); }
 #overviewSection { scroll-margin-top:24px; }
 .plan-setup-head { display:flex; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; gap:12px 16px; }
+.plan-setup-head > div:first-child { flex:1 1 auto; min-width:0; }
 .plan-setup-head h2 { margin:0 0 6px; }
+/* Reuse the dashboard's data-row look rather than a bordered table. */
+.snapshot-table { margin:18px 0 0; }
+.snapshot-row dd { margin:0; overflow-wrap:anywhere; }
+.snapshot-table[hidden], #planSetupHint[hidden] { display:none; }
 #planSetupBody[hidden] { display:none; }
 
 /* --- Goals + loans --- */

@@ -31,6 +31,20 @@
     ));
   }
 
+  function prettyDate(value) {
+    const parts = String(value || '').split('-');
+    if (parts.length !== 3 || parts.some((part) => !Number(part))) return value || '—';
+    const date = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    if (Number.isNaN(date.getTime())) return value;
+    return date.toLocaleDateString('default', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+
+  function snapshotRow(label, value, className) {
+    return '<div class="dash-mini snapshot-row"><dt class="dash-mini-label">'
+      + escapeHtml(label) + '</dt><dd class="dash-mini-val'
+      + (className ? ' ' + className : '') + '">' + value + '</dd></div>';
+  }
+
   function setDobLimits() {
     const dob = $('setupDob');
     if (!dob) return;
@@ -114,12 +128,23 @@
       const monthly = inputs.incomePeriod === 'annual'
         ? Math.round((Number(inputs.income) || 0) / 12)
         : (Number(inputs.income) || 0);
-      $('planSetupSummary').textContent =
-        money(monthly) + '/mo income · ' + money(inputs.expenses) + '/mo expenses · born ' +
-        (inputs.dob || '—') + '. Tap the pencil to update.';
+      const expenses = Number(inputs.expenses) || 0;
+      const age = window.VMPlan ? window.VMPlan.ageFromDob(inputs.dob) : NaN;
+      const dobValue = escapeHtml(prettyDate(inputs.dob))
+        + (Number.isFinite(age) ? ' · ' + age + ' yrs' : '');
+      $('planSetupHint').hidden = true;
+      $('planSetupSummary').hidden = false;
+      $('planSetupSummary').innerHTML = [
+        snapshotRow('Income / month', money(monthly)),
+        snapshotRow('Expenses / month', money(expenses)),
+        snapshotRow('Surplus / month', money(monthly - expenses), monthly - expenses >= 0 ? 'positive' : 'negative'),
+        snapshotRow('Date of birth', dobValue)
+      ].join('');
     } else {
       $('planSetupTitle').textContent = 'Set up your money snapshot';
-      $('planSetupSummary').textContent = 'Three details shape every projection on this page.';
+      $('planSetupHint').hidden = false;
+      $('planSetupSummary').hidden = true;
+      $('planSetupSummary').innerHTML = '';
     }
 
     // Do not yank the form out from under an open overlay (e.g. a holdings
