@@ -11,6 +11,10 @@
     return false;
   })();
 
+  // Account calculator pages register a DOM prefill handler. The run itself is
+  // always decrypted through DataProvider before the handler sees it.
+  let prefillHandler = null;
+
   function monthKey() {
     const d = new Date();
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
@@ -44,6 +48,19 @@
       // Local, consented analytics only; capture never makes a network call.
       await window.Analytics.capture('calculator_run', payload.analytics);
     }
+    return run;
+  }
+
+  function registerPrefill(handler) {
+    prefillHandler = typeof handler === 'function' ? handler : null;
+  }
+
+  async function loadRun(id) {
+    if (!(await canSave())) throw new Error('Unlock a profile before opening a saved run.');
+    if (!id) throw new Error('This saved run is no longer available.');
+    const run = await window.DataProvider.getRun(id);
+    if (!run || !run.tool) throw new Error('This saved run is no longer available.');
+    if (prefillHandler) await prefillHandler(run);
     return run;
   }
 
@@ -214,6 +231,8 @@
     ready,
     canSave,
     saveRun,
+    loadRun,
+    registerPrefill,
     applyToPlan,
     attachApply,
     setStatus

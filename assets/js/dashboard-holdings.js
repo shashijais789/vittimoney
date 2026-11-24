@@ -129,9 +129,50 @@
       render();
     }
 
+    // Show every investment option, including the ones with ₹0 invested, so
+    // the section is an actionable list rather than an illustrative projection.
+    function renderInvestmentTypes() {
+      const el = $('investmentTypeList');
+      if (!el) return;
+      const totals = Object.fromEntries(TYPES.map((type) => [type.key, { invested: 0, value: 0, count: 0 }]));
+      holdings.forEach((holding) => {
+        const key = TYPES.some((type) => type.key === holding.type) ? holding.type : 'other';
+        totals[key].invested += number(holding.invested);
+        totals[key].value += number(holding.currentValue);
+        totals[key].count += 1;
+      });
+      const ordered = TYPES.slice().sort((a, b) => {
+        const aFunded = totals[a.key].value > 0;
+        const bFunded = totals[b.key].value > 0;
+        if (aFunded !== bFunded) return aFunded ? -1 : 1;
+        if (aFunded) return totals[b.key].value - totals[a.key].value;
+        return TYPES.indexOf(a) - TYPES.indexOf(b);
+      });
+      el.innerHTML = ordered.map((type) => {
+        const total = totals[type.key];
+        return `<div class="investment-type-row">
+          <span class="investment-type-dot" style="background:${type.color}" aria-hidden="true"></span>
+          <div class="investment-type-main">
+            <strong>${escapeHtml(type.label)}</strong>
+            <span>${total.count ? total.count + (total.count === 1 ? ' holding' : ' holdings') : 'Nothing invested yet'}</span>
+          </div>
+          <div class="investment-type-figures">
+            <span class="investment-type-label">Invested</span>
+            <strong>${escapeHtml(money(total.invested))}</strong>
+          </div>
+          <div class="investment-type-figures">
+            <span class="investment-type-label">Current</span>
+            <strong>${escapeHtml(money(total.value))}</strong>
+          </div>
+          <a class="investment-type-add" href="add/index.html?type=${encodeURIComponent(type.key)}" aria-label="Add ${escapeHtml(type.label)}">+</a>
+        </div>`;
+      }).join('');
+    }
+
     function render() {
       document.querySelectorAll('#holdingForm [data-suffix]').forEach((el) => { el.dataset.suffix = symbol(); });
       const info = summary(holdings);
+      renderInvestmentTypes();
       $('holdingCount').textContent = info.count + (info.count === 1 ? ' holding' : ' holdings');
       $('holdingValue').textContent = money(info.currentValue);
       $('holdingInvested').textContent = money(info.invested);

@@ -87,7 +87,10 @@ window.AppReady = (async function () {
         <a href="${dashboardHref('dashboard/index.html#goalsSection')}">Goals</a>
         <a href="${dashboardHref('dashboard/index.html#loansSection')}">Loans</a>
         <a href="${dashboardHref('dashboard/index.html#holdingsSection')}">Portfolio</a>
-        <a href="${dashboardHref('dashboard/index.html#savedRunsSection')}">Saved runs</a>
+        ${Auth.isLoggedIn()
+          ? `<a href="${base}dashboard/tools/index.html">My tools</a>
+             <a href="${dashboardHref('dashboard/index.html#myToolsSection')}">Saved runs</a>`
+          : ''}
         <p class="nav-dropdown-group">Calculators</p>
         <a href="${base}calculators/income-tax/index.html">Income tax</a>
         <a href="${base}calculators/sip-goal/index.html">SIP goal</a>

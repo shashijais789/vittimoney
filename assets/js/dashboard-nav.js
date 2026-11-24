@@ -6,11 +6,18 @@
   'use strict';
 
   const GROUPS = [
-    { label: 'Overview', items: [['overviewSection', 'Snapshot'], ['planSetup', 'Setup']] },
+    {
+      label: 'Net worth',
+      items: [
+        ['overviewSection', 'Net worth'],
+        ['monthlySnapshots', 'Monthly snapshots'],
+        ['planSetup', 'Setup']
+      ]
+    },
     {
       label: 'Money',
       items: [
-        ['cashflowSection', 'Net worth'],
+        ['cashflowSection', 'Net worth detail'],
         ['budgetSection', 'Budget'],
         ['spendingSection', 'Insights']
       ]
@@ -24,6 +31,7 @@
         ['holdingsSection', 'Investments']
       ]
     },
+    { label: 'Tools', items: [['myToolsSection', 'My tools']] },
     { label: 'Data', items: [['dataSection', 'Backup']] }
   ];
 

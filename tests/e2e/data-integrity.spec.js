@@ -95,7 +95,11 @@ test('calculator run is saved to the unlocked dashboard', async ({ page }) => {
 
   await page.goto('/dashboard/index.html');
   await expect(page.locator('#planRuns')).not.toContainText('No saved runs yet');
-  await expect(page.locator('#planRuns')).toContainText('sip-goal');
+  const run = page.locator('#planRuns [data-run-id]');
+  await expect(run).toContainText('SIP goal planner');
+  await expect(run.locator('a.outline.sm').first()).toHaveAttribute(
+    'href', /tools\/sip-goal\/index\.html\?run=/
+  );
   expect(errors).toEqual([]);
 });
 

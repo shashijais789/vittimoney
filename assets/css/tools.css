@@ -80,7 +80,9 @@
   font-size:10.5px;
   letter-spacing:0.08em;
   text-transform:uppercase;
-  color:var(--live-dot);
+  /* --live-dot is tuned as a glowing indicator, not as small text: on the
+     light theme it falls below 4.5:1 on white. Use the semantic text token. */
+  color:var(--positive);
 }
 .status-pill.soon{ color:var(--text-faint); }
 .status-pill .d{ width:5px; height:5px; border-radius:50%; }

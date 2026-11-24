@@ -445,6 +445,10 @@ select{ cursor:pointer; }
 .error{ color:var(--negative); font-size:13px; margin-top:10px; }
 .error:empty{ margin-top:0; }
 
+.account-crosslink{ margin-top:10px; font-size:13px; color:var(--text-muted); }
+.account-crosslink a{ color:var(--accent-text); text-decoration-thickness:1px; text-underline-offset:3px; }
+.account-crosslink a:hover{ text-decoration-thickness:2px; }
+
 /* ---- Shared snapshot panel + KPI strip (homepage and dashboard) ---- */
 .dash{
   position:relative;

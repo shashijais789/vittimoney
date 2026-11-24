@@ -90,17 +90,15 @@
     goal: null,
     holdings: [],
     loans: [],
-    runs: [],
     sips: []
   };
 
   async function load() {
-    const [snapshots, goals, holdings, loans, runs, sips] = await Promise.all([
+    const [snapshots, goals, holdings, loans, sips] = await Promise.all([
       window.DataProvider.listBaselineSnapshots(),
       window.DataProvider.listGoals(),
       window.DataProvider.listHoldings(),
       window.DataProvider.listLoans(),
-      window.DataProvider.listRuns(),
       window.DataProvider.listSips()
     ]);
 
@@ -111,7 +109,6 @@
     state.goal = linkedGoal || goals.find((g) => g.kind === 'fire') || null;
     state.holdings = holdings;
     state.loans = loans;
-    state.runs = runs;
     state.sips = sips;
 
     // The card stays in the DOM so Plan-menu anchors always have a target.
@@ -124,7 +121,7 @@
 
     if (state.snapshot) {
       const inputs = state.snapshot.inputs || {};
-      $('planSetupTitle').textContent = 'Your money snapshot';
+      $('planSetupTitle').textContent = 'Money snapshot';
       const monthly = inputs.incomePeriod === 'annual'
         ? Math.round((Number(inputs.income) || 0) / 12)
         : (Number(inputs.income) || 0);
@@ -141,7 +138,8 @@
         snapshotRow('Date of birth', dobValue)
       ].join('');
     } else {
-      $('planSetupTitle').textContent = 'Set up your money snapshot';
+      $('planSetupTitle').textContent = 'Money snapshot';
+      $('planSetupHint').textContent = 'Add your income, expenses and date of birth to unlock your plan.';
       $('planSetupHint').hidden = false;
       $('planSetupSummary').hidden = true;
       $('planSetupSummary').innerHTML = '';
@@ -150,7 +148,7 @@
     // Do not yank the form out from under an open overlay (e.g. a holdings
     // change firing while the user is editing).
     const inOverlay = state.editing || (window.VMModal && window.VMModal.isOpen());
-    if (!inOverlay) setSetupBodyVisible(!state.snapshot);
+    if (!inOverlay) setSetupBodyVisible(false);
 
     render();
     scrollToHash();
@@ -192,13 +190,7 @@
         : fire.requiredMonthlySip
     });
 
-    const allocation = finance.allocation({
-      monthlyAmount: cash.savingsCapacity,
-      riskProfile: goal.riskProfile || inputs.riskProfile || 'regular',
-      holdings: state.holdings
-    });
-
-    return { tax, fire, cash, allocation, emiOutflow };
+    return { tax, fire, cash, emiOutflow };
   }
 
   function render() {
@@ -212,16 +204,12 @@
       $('planFireAge').textContent = 'No target yet';
       $('planSavingsRate').textContent = 'Add your income and expenses to unlock your plan.';
       $('planGap').innerHTML = '<p class="empty-state">Set up your snapshot to see your plan.</p>';
-      $('planAllocation').innerHTML = '<p class="empty-state">No allocation yet.</p>';
-      $('planRuns').innerHTML = state.runs.length
-        ? ''
-        : '<p class="empty-state">No saved runs yet. Calculators will appear here.</p>';
       return;
     }
 
     const inputs = state.snapshot.inputs || {};
     const goal = state.goal || {};
-    const { tax, fire, cash, allocation } = derive();
+    const { tax, fire, cash } = derive();
 
     const rulesetName = tax.ruleset.replace(/^FY(\d{4})_(\d{2})$/, 'FY $1-$2');
     $('planRuleset').textContent = rulesetName + ' · ' + (tax.statusLabel || 'Estimated');
@@ -269,64 +257,34 @@
       </div>` : ''}
     `;
 
-    const allocationEl = $('planAllocation');
-    if (!allocation.ladder.length) {
-      allocationEl.innerHTML = '<p class="empty-state">No allocation yet.</p>';
-    } else {
-      allocationEl.innerHTML = allocation.ladder.map((row) => `
-        <div class="ladder-row">
-          <div class="ladder-label">
-            <strong>${escapeHtml(row.instrument)}</strong>
-            <span>${escapeHtml(row.rationale)} · ${escapeHtml(row.taxNote)}</span>
-          </div>
-          <div class="ladder-bar" aria-hidden="true"><i style="width:${Math.max(0, Math.min(100, row.weight))}%"></i></div>
-          <span class="ladder-value">${money(row.monthlyAmount)}<small>${row.weight}%</small></span>
-        </div>
-      `).join('');
-    }
-
-    const runsEl = $('planRuns');
-    if (!state.runs.length) {
-      runsEl.innerHTML = '<p class="empty-state">No saved runs yet. Calculators will appear here.</p>';
-    } else {
-      runsEl.innerHTML = state.runs.slice(0, 6).map((run) => {
-        const output = run.outputs || {};
-        const headline = output.total != null ? output.total
-          : output.tax != null ? output.tax
-          : output.targetAtRetirement != null ? output.targetAtRetirement
-          : output.futureValue != null ? output.futureValue
-          : null;
-        const when = String(run.createdAt || '').slice(0, 10);
-        return `
-          <div class="runs-row">
-            <div>
-              <strong>${escapeHtml(run.tool || 'Calculator')}</strong>
-              <span>${escapeHtml(when)}${run.ruleset ? ' · ' + escapeHtml(run.ruleset) : ''}</span>
-            </div>
-            <span class="ladder-value">${headline != null ? money(headline) : 'Saved'}</span>
-          </div>`;
-      }).join('');
-    }
+    // Saved runs are rendered by account-tools.js so the dashboard and the
+    // My tools hub share one actionable run list.
   }
 
   function setSetupBodyVisible(show) {
     const body = $('planSetupBody');
     body.style.display = show ? 'block' : 'none';
     const editBtn = $('editSnapshotBtn');
-    editBtn.hidden = show || !state.snapshot;
+    // The assumptions card is always collapsed on the page; editing happens
+    // in a modal, including the first-run case. Keep the trigger available so
+    // a new profile can still create its snapshot.
+    editBtn.hidden = show;
     editBtn.setAttribute('aria-expanded', String(show));
+    const label = editBtn.querySelector('.pencil-label');
+    if (label) label.textContent = state.snapshot ? 'Edit' : 'Set up';
+    editBtn.setAttribute('aria-label', state.snapshot ? 'Edit money snapshot' : 'Set up money snapshot');
+    editBtn.setAttribute('title', state.snapshot ? 'Edit money snapshot' : 'Set up money snapshot');
     $('cancelSnapshotBtn').hidden = !show;
   }
 
   function collapseEdit() {
     state.editing = false;
-    setSetupBodyVisible(!state.snapshot);
+    setSetupBodyVisible(false);
     $('planSetupError').textContent = '';
   }
 
   function showEdit() {
-    if (!state.snapshot) return;
-    const inputs = state.snapshot.inputs || {};
+    const inputs = (state.snapshot && state.snapshot.inputs) || {};
     setDobLimits();
     $('setupIncomePeriod').value = inputs.incomePeriod || 'monthly';
     $('setupIncome').value = inputs.grossIncome != null ? inputs.grossIncome : (inputs.income || '');
@@ -335,7 +293,7 @@
     $('planSetupError').textContent = '';
     state.editing = true;
     window.VMModal.open({
-      title: 'Edit money snapshot',
+      title: state.snapshot ? 'Edit money snapshot' : 'Set up money snapshot',
       element: $('planSetupBody'),
       focus: '#setupIncome',
       onClose: collapseEdit
@@ -378,7 +336,7 @@
   $('editSnapshotBtn').addEventListener('click', showEdit);
   $('editFireBtn').addEventListener('click', showEdit);
   $('cancelSnapshotBtn').addEventListener('click', () => window.VMModal.close());
-  // Holdings determine whether the allocation plan already has tax savers.
+  // Holdings, loans and goals all feed the plan figures, so refresh on change.
   document.addEventListener('vm:holdings-changed', load);
   window.VMPlanRender = render;
 

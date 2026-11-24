@@ -163,4 +163,40 @@ test.describe('accessibility', () => {
     expect(data.schemaVersion).toBe(2);
     expect(data.profile.name).toBe('Shashi');
   });
+
+  test('account workspace pages are accessible and fit a 390px screen', async ({ page }) => {
+    // beforeEach has already created the profile and signed in. Disable
+    // transitions so axe never samples a half-applied theme (base.css honours
+    // prefers-reduced-motion with near-zero transition durations).
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+
+    async function fits(label) {
+      const widths = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+      }));
+      expect(widths.scrollWidth, `${label} scrollWidth ${widths.scrollWidth} at 390px`)
+        .toBeLessThanOrEqual(widths.innerWidth + 1);
+    }
+
+    await page.goto('/dashboard/tools/index.html');
+    await expect(page.locator('h1')).toHaveText('My tools');
+    await audit(page, 'mobile My tools hub');
+    await fits('My tools hub');
+
+    await page.click('#btn-light');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await page.waitForTimeout(250);
+    await audit(page, 'light My tools hub');
+
+    await page.goto('/dashboard/tools/fire-number/index.html');
+    await expect(page.locator('#accountBanner')).toBeVisible();
+    await audit(page, 'mobile account calculator');
+
+    await page.goto('/dashboard/add/index.html?type=ppf');
+    await expect(page.locator('#addTitle')).toHaveText('Add PPF');
+    await audit(page, 'mobile focused add page');
+    await fits('focused add page');
+  });
 });

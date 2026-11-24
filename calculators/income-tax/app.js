@@ -210,7 +210,8 @@ const empSalaried = document.getElementById('empSalaried');
         monthlyIncome: gti / 12,
         annualIncome: gti,
         salaried,
-        deductions
+        deductions,
+        form: formSnapshot()
       },
       outputs: {
         oldTax: oldR.total,
@@ -344,8 +345,8 @@ const empSalaried = document.getElementById('empSalaried');
     });
   }
 
-  function saveToStorage() {
-    const data = {
+  function formSnapshot() {
+    return {
       employment: empSalaried.checked ? 'salaried' : 'self',
       gross: gross.value,
       basic: basic.value, hra: hra.value, allow: allow.value, lta: lta.value,
@@ -354,7 +355,10 @@ const empSalaried = document.getElementById('empSalaried');
       d80c: d80c.value, nps: nps.value, health: health.value, homeLoan: homeLoan.value,
       eduLoan: eduLoan.value, donation: donation.value, savingsInt: savingsInt.value, otherDed: otherDed.value
     };
-    localStorage.setItem('incomeTaxCalc', JSON.stringify(data));
+  }
+
+  function saveToStorage() {
+    localStorage.setItem('incomeTaxCalc', JSON.stringify(formSnapshot()));
   }
 
   function showSaved() {

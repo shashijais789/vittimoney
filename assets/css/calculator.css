@@ -11,7 +11,7 @@
   font-size:12px;
   letter-spacing:0.14em;
   text-transform:uppercase;
-  color:var(--accent);
+  color:var(--accent-text);
   display:flex;
   align-items:center;
   gap:9px;
@@ -81,7 +81,7 @@
   cursor:pointer;
   transition:border-color 0.15s ease, color 0.15s ease;
 }
-.save-btn:hover{ border-color:var(--accent); color:var(--accent); }
+.save-btn:hover{ border-color:var(--accent); color:var(--accent-text); }
 
 .save-msg{
   font-size:12px;
@@ -121,8 +121,8 @@
   transition:background 0.15s ease, color 0.15s ease;
   user-select:none;
 }
-.segmented label:hover{ color:var(--accent); }
-.segmented input:checked + label{ background:var(--accent-soft); color:var(--accent); }
+.segmented label:hover{ color:var(--accent-text); }
+.segmented input:checked + label{ background:var(--accent-soft); color:var(--accent-text); }
 .segmented.sm label{ padding:6px 12px; font-size:12px; }
 
 /* ---------- EVENTS LAYOUT ---------- */
@@ -155,7 +155,7 @@
   cursor:pointer;
   transition:border-color 0.15s ease, color 0.15s ease;
 }
-#downloadPdf:hover{ border-color:var(--accent); color:var(--accent); }
+#downloadPdf:hover{ border-color:var(--accent); color:var(--accent-text); }
 
 /* ---------- RESULTS ---------- */
 .results{
@@ -171,7 +171,7 @@
 .result-row{ display:flex; justify-content:space-between; align-items:baseline; padding:7px 0; }
 .result-label{ color:var(--text-muted); font-size:13px; }
 .result-value{ font-weight:700; color:var(--text); font-size:15px; font-variant-numeric:tabular-nums; font-family:var(--font-mono); }
-.result-value.highlight{ color:var(--accent); font-size:19px; }
+.result-value.highlight{ color:var(--accent-text); font-size:19px; }
 .result-value.result-date{ font-weight:600; color:var(--text-muted); font-size:14px; }
 
 /* ---------- STATUS ---------- */
@@ -405,9 +405,9 @@
 .schedule-wrap tr.paid td{ background:color-mix(in srgb, var(--live-dot) 8%, transparent) !important; }
 .schedule-wrap tr.paid td:nth-child(2){ font-weight:600; color:var(--live-dot); }
 .schedule-wrap tr.active td{ background:var(--accent-soft) !important; }
-.schedule-wrap tr.active td:nth-child(2){ font-weight:700; color:var(--accent); }
+.schedule-wrap tr.active td:nth-child(2){ font-weight:700; color:var(--accent-text); }
 .schedule-wrap tr.prepay td{ background:color-mix(in srgb, var(--accent) 14%, transparent) !important; }
-.schedule-wrap tr.prepay td:nth-child(2){ font-weight:600; color:var(--accent); }
+.schedule-wrap tr.prepay td:nth-child(2){ font-weight:600; color:var(--accent-text); }
 .schedule-wrap tr.topup td{ background:color-mix(in srgb, var(--topup) 13%, transparent) !important; }
 .schedule-wrap tr.topup td:nth-child(2){ font-weight:600; color:var(--topup); }
 .schedule-wrap tr.rate-change td{ background:color-mix(in srgb, #D98B4A 12%, transparent) !important; }
@@ -438,7 +438,7 @@
   word-break:break-word;
 }
 .formula-box strong{ color:var(--text); font-weight:600; }
-.formula-box .f-result{ color:var(--accent); display:block; margin-top:6px; }
+.formula-box .f-result{ color:var(--accent-text); display:block; margin-top:6px; }
 
 /* ---------- GROWTH CHART ---------- */
 .chart-box{
@@ -479,7 +479,7 @@
 }
 .chart-tooltip strong{ font-weight:600; }
 .chart-tooltip .tt-invested{ color:var(--text-muted); }
-.chart-tooltip .tt-corpus{ color:var(--accent); }
+.chart-tooltip .tt-corpus{ color:var(--accent-text); }
 
 /* ---------- INCOME TAX COMPARISON TABLE ---------- */
 .cmp-wrap{ overflow-x:auto; border:1px solid var(--border); border-radius:var(--radius-sm); }
@@ -513,7 +513,7 @@
 .legend-dot.slab{ background:var(--border-strong); }
 .legend-dot.surcharge{ background:var(--accent); }
 .legend-dot.cess{ background:var(--live-dot); }
-.chart-tooltip .tt-total{ color:var(--accent); font-weight:600; }
+.chart-tooltip .tt-total{ color:var(--accent-text); font-weight:600; }
 
 /* ---------- RESPONSIVE ---------- */
 @media (max-width:1000px){
@@ -566,6 +566,7 @@
     --text-muted:#555;
     --text-faint:#999;
     --accent:#9C7A3C;
+    --accent-text:#7A5A22;
     --accent-soft:rgba(156,122,60,0.10);
     --live-dot:#2C9760;
     --saved:#2C9760;

@@ -39,6 +39,7 @@ const DataProvider = {
 
   // Calculator runs
   listRuns(filter) { this._check(); return this._impl.listRuns(filter); },
+  getRun(id) { this._check(); return this._impl.getRun(id); },
   saveRun(run) { this._check(); return this._impl.saveRun(run); },
   deleteRun(id) { this._check(); return this._impl.deleteRun(id); },
 
@@ -236,6 +237,11 @@ class LocalProvider {
 
   // Calculator runs
   listRuns(filter) { return this._listFrom('calculatorRuns', filter); }
+  async getRun(id) {
+    const stored = await this.store.get('calculatorRuns', id);
+    if (!stored || stored.profileId !== this.auth.currentProfileId) return null;
+    return this._decrypt(stored);
+  }
   saveRun(run) { return this._saveIn('calculatorRuns', run); }
   deleteRun(id) { return this.store.delete('calculatorRuns', id); }
 

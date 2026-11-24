@@ -10,7 +10,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const EXPECTED_VERSION = 40;
+const EXPECTED_VERSION = 41;
 const SKIP = new Set([
   '.git', 'node_modules', 'playwright-report', 'test-results',
   'vendor', 'check-static.js',
@@ -87,6 +87,45 @@ for (const file of htmlFiles) {
   for (const query of versionQueries(html)) {
     const version = Number(query.split('=')[1]);
     if (version !== EXPECTED_VERSION) failures.push(`${rel}: stale cache version ${query} (expected v${EXPECTED_VERSION})`);
+  }
+}
+
+// Account calculators are generated from the public ones. Compare their
+// element ids and calculator script so a future edit cannot silently drift.
+const ACCOUNT_TOOLS = [
+  'fire-number', 'home-loan', 'income-tax', 'other-loan', 'ppf', 'sip-goal'
+];
+function htmlIds(file) {
+  const src = fs.readFileSync(path.join(ROOT, file), 'utf8');
+  return (src.match(/\bid="[^"]+"/g) || []).sort().join(',');
+}
+for (const tool of ACCOUNT_TOOLS) {
+  const publicFile = `calculators/${tool}/index.html`;
+  const accountFile = `dashboard/tools/${tool}/index.html`;
+  const account = fs.readFileSync(path.join(ROOT, accountFile), 'utf8');
+  if (!account.includes('data-requires-auth="true"')) {
+    failures.push(`${accountFile}: missing auth gate`);
+  }
+  if (!account.includes(`data-account-tool="${tool}"`)) {
+    failures.push(`${accountFile}: missing account tool marker`);
+  }
+  if (!/name="robots" content="noindex"/.test(account)) {
+    failures.push(`${accountFile}: account page must be noindex`);
+  }
+  if (!account.includes('assets/js/account-tools.js')) {
+    failures.push(`${accountFile}: missing account tools bridge`);
+  }
+  if (htmlIds(publicFile) !== htmlIds(accountFile)) {
+    failures.push(`${accountFile}: element ids drifted from ${publicFile}`);
+  }
+  const publicApp = fs.readFileSync(path.join(ROOT, publicFile), 'utf8');
+  const appScript = /calculators\/[^"']+\/app\.js/.exec(publicApp);
+  if (!appScript || !account.includes(appScript[0])) {
+    failures.push(`${accountFile}: calculator app script drifted from ${publicFile}`);
+  } else if (account.indexOf('assets/js/account-tools.js') < account.indexOf(appScript[0])) {
+    // Loaded before the calculator app, prefill clicks fire before any
+    // calculator-runs handler exists and silently do nothing.
+    failures.push(`${accountFile}: account-tools.js must load after the calculator app script`);
   }
 }
 
