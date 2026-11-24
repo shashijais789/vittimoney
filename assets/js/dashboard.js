@@ -563,5 +563,8 @@
     }
   });
 
+  // Statement imports and other external writes must refresh this module too.
+  document.addEventListener('vm:external-change', () => { load().catch(() => {}); });
+
   await load();
 })();

@@ -1,0 +1,67 @@
+// check-static.js — fast, dependency-free release gate.
+// Catches the regressions that static HTML/JS must never reintroduce:
+// syntax errors, CSP removal, root-absolute links, inline scripts, eval/write
+// and whitespace errors in the commit.
+
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const { execFileSync } = require('child_process');
+
+const ROOT = path.resolve(__dirname, '..');
+const SKIP = new Set([
+  '.git', 'node_modules', 'playwright-report', 'test-results',
+  'vendor', 'check-static.js',
+]);
+const failures = [];
+
+function walk(dir, out = []) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (SKIP.has(entry.name)) continue;
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) walk(full, out);
+    else out.push(full);
+  }
+  return out;
+}
+
+const all = walk(ROOT);
+const jsFiles = all.filter((f) => f.endsWith('.js'));
+const htmlFiles = all.filter((f) => f.endsWith('.html'));
+
+for (const file of jsFiles) {
+  try {
+    execFileSync(process.execPath, ['--check', file], { stdio: 'pipe' });
+  } catch (e) {
+    failures.push(`${path.relative(ROOT, file)}: ${String(e.stderr || e.message).trim()}`);
+  }
+  const src = fs.readFileSync(file, 'utf8');
+  if (/\beval\s*\(/.test(src)) failures.push(`${path.relative(ROOT, file)}: eval() is not allowed`);
+  if (/document\.write\s*\(/.test(src)) failures.push(`${path.relative(ROOT, file)}: document.write() is not allowed`);
+}
+
+for (const file of htmlFiles) {
+  const html = fs.readFileSync(file, 'utf8');
+  const rel = path.relative(ROOT, file);
+  if (!/http-equiv=["']Content-Security-Policy["']/i.test(html)) {
+    failures.push(`${rel}: missing Content-Security-Policy meta tag`);
+  }
+  const rootAbsolute = html.match(/(?:href|src)="\/[^"]*"/gi) || [];
+  if (rootAbsolute.length) failures.push(`${rel}: root-absolute links: ${rootAbsolute.join(', ')}`);
+  const inline = html.match(/<script\b(?![^>]*\bsrc\s*=)[^>]*>/gi) || [];
+  if (inline.length) failures.push(`${rel}: inline script tags: ${inline.join(', ')}`);
+}
+
+try {
+  execFileSync('git', ['diff', '--check'], { cwd: ROOT, stdio: 'pipe' });
+} catch (e) {
+  failures.push(`git diff --check: ${String(e.stdout || e.stderr || e.message).trim()}`);
+}
+
+if (failures.length) {
+  console.error('Static checks FAILED:\n- ' + failures.join('\n- '));
+  process.exit(1);
+}
+
+console.log(`Static checks OK: ${jsFiles.length} JS files parsed, ${htmlFiles.length} HTML files checked, git diff --check clean.`);

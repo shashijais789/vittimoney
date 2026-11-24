@@ -280,6 +280,9 @@
     });
 
     if (window.VittiCurrency) window.VittiCurrency.onChange(render);
+
+    document.addEventListener('vm:external-change', () => { load().catch(() => {}); });
+
     await load();
   })();
 })();

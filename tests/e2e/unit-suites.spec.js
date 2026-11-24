@@ -1,0 +1,24 @@
+// Every existing in-browser unit suite becomes part of the release gate.
+
+const { test, expect } = require('@playwright/test');
+const { attachDiagnostics, stubExternal } = require('./helpers');
+
+const SUITES = [
+  'analytics', 'budget', 'finance', 'holdings',
+  'insights', 'overview', 'plan', 'records',
+];
+
+for (const suite of SUITES) {
+  test(`${suite} unit suite`, async ({ page }) => {
+    const errors = attachDiagnostics(page);
+    await stubExternal(page);
+    await page.goto(`/tests/${suite}.test.html`);
+    await expect(page.locator('#summary')).toHaveText(/^\d+\/\d+ passed$/);
+
+    const summary = (await page.locator('#summary').textContent()).trim();
+    const [passed, total] = summary.split(' passed')[0].split('/').map(Number);
+    expect(passed, `${suite}: ${summary}`).toBe(total);
+    expect(await page.locator('#results strong').filter({ hasText: 'FAIL' }).count()).toBe(0);
+    expect(errors, `${suite} console errors`).toEqual([]);
+  });
+}

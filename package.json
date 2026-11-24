@@ -1,0 +1,12 @@
+{
+  "name": "vittimoney",
+  "private": true,
+  "scripts": {
+    "test:static": "node scripts/check-static.js",
+    "test:e2e": "playwright test",
+    "test": "npm run test:static && npm run test:e2e"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1"
+  }
+}

@@ -34,11 +34,36 @@
     for (let i = 1; i <= doc.numPages; i++) {
       const page = await doc.getPage(i);
       const content = await page.getTextContent();
-      const strings = (content.items || []).map(it => it.str || '').join(' ');
-      full += strings + '\n';
+      // pdf.js returns positioned fragments, not whole lines. Rebuild each
+      // line from its y coordinate and x gaps so CSV commas survive intact.
+      const lines = [];
+      let line = '';
+      let lastY = null;
+      let lastRight = null;
+      for (const item of (content.items || [])) {
+        const y = item.transform && item.transform[5];
+        const x = item.transform && item.transform[4];
+        if (lastY != null && y != null && Math.abs(y - lastY) > 2) {
+          lines.push(line.trim());
+          line = '';
+          lastRight = null;
+        }
+        if (lastRight != null && x != null && x - lastRight > 1.5) line += ' ';
+        line += item.str || '';
+        lastY = y;
+        lastRight = x != null && item.width ? x + item.width : null;
+        if (item.hasEOL) {
+          lines.push(line.trim());
+          line = '';
+          lastY = null;
+          lastRight = null;
+        }
+      }
+      if (line.trim()) lines.push(line.trim());
+      full += lines.join('\n') + '\n';
     }
     try { await doc.destroy(); } catch (e) {}
-    if (full.replace(/\s/g, '').length < 200) {
+    if (full.replace(/\s/g, '').length < 20) {
       throw new Error('This appears to be a scanned/image-only PDF. OCR is not supported. Please export a CSV or text-based PDF.');
     }
     return full;

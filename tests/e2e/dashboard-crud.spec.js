@@ -1,0 +1,114 @@
+// Full authenticated dashboard CRUD and filters, driven through the real UI.
+
+const { test, expect } = require('@playwright/test');
+const {
+  attachDiagnostics, createProfile, addAccount, addTransaction,
+} = require('./helpers');
+
+test.describe('dashboard records', () => {
+  test.beforeEach(async ({ page }) => {
+    await createProfile(page);
+  });
+
+  test('accounts and transactions: balances, filters, edit and delete', async ({ page }) => {
+    const errors = attachDiagnostics(page);
+    await addAccount(page, { name: 'HDFC Savings', balance: '100000' });
+
+    await addTransaction(page, { amount: '1500', note: 'Lunch test', category: 'food' });
+    await expect(page.locator('#accountsList')).toContainText('98,500.00');
+    await expect(page.locator('#monthExpense')).toContainText('1,500.00');
+
+    await addTransaction(page, { type: 'income', amount: '5000', note: 'Salary test', category: 'other' });
+    await expect(page.locator('#accountsList')).toContainText('1,03,500.00');
+    await expect(page.locator('#monthIncome')).toContainText('5,000.00');
+
+    await page.fill('#txSearch', 'Lunch');
+    await expect(page.locator('#txCount')).toHaveText('Showing 1 of 1 transactions');
+    await page.selectOption('#txTypeFilter', 'income');
+    await expect(page.locator('#txList')).toContainText('No transactions match these filters.');
+    await page.click('#txReset');
+    await expect(page.locator('#txCount')).toHaveText('Showing 2 of 2 transactions');
+
+    const lunch = page.locator('.tx-row').filter({ hasText: 'Lunch test' });
+    await lunch.getByRole('button', { name: /Edit transaction/ }).click();
+    await page.fill('#txAmount', '2000');
+    await page.click('#saveTxBtn');
+    await expect(page.locator('#accountsList')).toContainText('1,03,000.00');
+
+    const edited = page.locator('.tx-row').filter({ hasText: 'Lunch test' });
+    await edited.getByRole('button', { name: /Delete transaction/ }).click();
+    await expect(page.locator('#txList')).not.toContainText('Lunch test');
+    await expect(page.locator('#accountsList')).toContainText('1,05,000.00');
+    expect(errors).toEqual([]);
+  });
+
+  test('goals and loans: add, edit, totals and delete', async ({ page }) => {
+    const errors = attachDiagnostics(page);
+
+    await page.click('#addGoalBtn');
+    await page.fill('#goalName', 'Emergency Fund');
+    await page.fill('#goalTarget', '200000');
+    await page.fill('#goalSaved', '50000');
+    await page.fill('#goalDate', '2027-12-31');
+    await page.fill('#goalMonthly', '5000');
+    await page.click('#saveGoalBtn');
+    await expect(page.locator('#goalList')).toContainText('Emergency Fund');
+    await expect(page.locator('#goalList')).toContainText('50,000.00');
+
+    await page.locator('.goal-row').filter({ hasText: 'Emergency Fund' })
+      .getByRole('button', { name: /Edit goal/ }).click();
+    await page.fill('#goalSaved', '75000');
+    await page.click('#saveGoalBtn');
+    await expect(page.locator('#goalList')).toContainText('75,000.00');
+
+    await page.click('#addLoanBtn');
+    await page.fill('#loanName', 'Home Loan');
+    await page.selectOption('#loanType', 'home');
+    await page.fill('#loanPrincipal', '3000000');
+    await page.fill('#loanRate', '8.5');
+    await page.fill('#loanMonths', '240');
+    await page.click('#saveLoanBtn');
+    await expect(page.locator('#loanList')).toContainText('Home Loan');
+    await expect(page.locator('#loanTotalOutstanding')).toContainText('30,00,000.00');
+
+    await page.locator('.loan-row').filter({ hasText: 'Home Loan' })
+      .getByRole('button', { name: /Delete loan/ }).click();
+    await expect(page.locator('#loanList')).toContainText('No loans yet');
+    await expect(page.locator('#loanTotalOutstanding')).toContainText('₹0.00');
+    expect(errors).toEqual([]);
+  });
+
+  test('budget actuals and holdings: totals, month navigation, delete', async ({ page }) => {
+    const errors = attachDiagnostics(page);
+    await addAccount(page, { name: 'Cash', type: 'cash', balance: '10000' });
+    await addTransaction(page, { amount: '1500', note: 'Groceries', category: 'food' });
+
+    await page.click('#editBudgetBtn');
+    await page.fill('#budget_food', '5000');
+    await page.click('#saveBudgetBtn');
+    await expect(page.locator('#budgetTotalLimit')).toContainText('5,000.00');
+    await expect(page.locator('#budgetTotalActual')).toContainText('1,500.00');
+    await expect(page.locator('#budgetStatus')).toHaveText('On track');
+
+    await page.click('#budgetPrev');
+    await expect(page.locator('#budgetStatus')).toHaveText('No budget set for this month');
+    await page.click('#budgetToday');
+    await expect(page.locator('#budgetStatus')).toHaveText('On track');
+
+    await page.click('#addHoldingBtn');
+    await page.fill('#holdingName', 'PPF');
+    await page.selectOption('#holdingType', 'ppf');
+    await page.fill('#holdingInvestedInput', '100000');
+    await page.fill('#holdingCurrent', '120000');
+    await page.click('#saveHoldingBtn');
+    await expect(page.locator('#holdingCount')).toHaveText('1 holding');
+    await expect(page.locator('#holdingValue')).toContainText('1,20,000.00');
+    await expect(page.locator('#holdingGain')).toContainText('+20%');
+
+    await page.locator('.holding-row').filter({ hasText: 'PPF' })
+      .getByRole('button', { name: /Edit holding/ }).click();
+    await page.click('#deleteHoldingBtn');
+    await expect(page.locator('#holdingCount')).toHaveText('0 holdings');
+    expect(errors).toEqual([]);
+  });
+});

@@ -201,6 +201,9 @@
         document.dispatchEvent(new Event('vm:holdings-changed'));
         showStatus('Imported holding summary (please edit details).', false);
       }
+      // Tell every dashboard module to reload from DataProvider so imported
+      // rows are visible immediately, without a manual page refresh.
+      document.dispatchEvent(new Event('vm:external-change'));
       currentParsed = null;
       renderPreview();
     } catch (err) {

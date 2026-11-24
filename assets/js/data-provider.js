@@ -341,7 +341,7 @@ class LocalProvider {
       ['calculatorRuns', (x) => x && x.tool, (x) => this.saveRun(x)],
       ['sips', (x) => x && x.amount != null, (x) => this.saveSip(x)],
       ['budgets', (x) => x && x.month, (x) => this.saveBudget(x)],
-      ['holdings', (x) => x && x.type && x.value != null, (x) => this.saveHolding(x)],
+      ['holdings', (x) => x && x.type && (x.currentValue != null || x.value != null), (x) => this.saveHolding(x)],
       ['documents', (x) => x && x.kind, (x) => this.saveDocument(x)],
       ['snapshots', (x) => x && x.month, (x) => this.saveSnapshot(x)],
       ['categoryRules', (x) => x && x.pattern && x.category, (x) => this.saveCategoryRule(x)]

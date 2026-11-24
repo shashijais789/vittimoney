@@ -425,6 +425,8 @@
       window.VittiCurrency.onChange(() => { currencySymbol = window.VittiCurrency.symbol; render(); });
     }
 
+    document.addEventListener('vm:external-change', () => { load().catch(() => {}); });
+
     await load();
   })();
 })();
