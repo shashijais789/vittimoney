@@ -311,6 +311,8 @@
 
   $('planSetupForm').addEventListener('submit', saveSetup);
   $('editFireBtn').addEventListener('click', showEdit);
+  // Holdings determine whether the allocation plan already has tax savers.
+  document.addEventListener('vm:holdings-changed', load);
   window.VMPlanRender = render;
 
   await load();

@@ -21,6 +21,7 @@ ACL lock blocked unlink/rename on old `index.html`, `calculators/home-loan/index
 - [x] Goals and loans UI
 - [x] Monthly budget with category limits and actual-vs-budget tracking
 - [x] Spending insights: category breakdown and six-month trend
+- [x] Encrypted investment holdings / portfolio UI
 
 ## 🔜 Next tools (marked "Soon" on the site)
 - (none — all five tools live. Roadmap ideas welcome.)
