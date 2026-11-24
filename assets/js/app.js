@@ -96,7 +96,12 @@ window.AppReady = (async function () {
         <a href="${base}calculators/index.html">All calculators</a>
       </div>
     `;
-    const toolsLink = navLinks.querySelector('a[href$="tools/index.html"]');
+    // The Tools self-link is just "index.html", so match by label as well as
+    // href. Without this, /tools/ appends Plan after the controls and it can
+    // look like the menu vanished on narrow screens.
+    const toolsLink = Array.from(navLinks.querySelectorAll('a')).find((a) => (
+      a.textContent.trim() === 'Tools' || /tools\/index\.html$/.test(a.getAttribute('href') || '')
+    ));
     if (toolsLink && toolsLink.nextSibling) navLinks.insertBefore(plan, toolsLink.nextSibling);
     else navLinks.appendChild(plan);
 

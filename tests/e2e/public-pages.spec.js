@@ -35,6 +35,17 @@ for (const url of PAGES) {
     expect(await page.locator('meta[http-equiv="Content-Security-Policy"]').count(), `${url} CSP`).toBe(1);
     expect(await page.locator('script:not([src])').count(), `${url} inline scripts`).toBe(0);
     expect(await page.locator('a[href^="/"], script[src^="/"], link[href^="/"]').count(), `${url} root-absolute links`).toBe(0);
+
+    await expect(page.locator('.plan-nav')).toHaveCount(1);
+    await expect(page.locator('.plan-nav .nav-dropdown-trigger')).toBeVisible();
+    const planAfterTools = await page.evaluate(() => {
+      const children = Array.from(document.querySelector('.nav-links').children);
+      const tools = children.find((el) => el.tagName === 'A' && el.textContent.trim() === 'Tools');
+      const plan = children.find((el) => el.classList.contains('plan-nav'));
+      return Boolean(tools && plan && children.indexOf(plan) === children.indexOf(tools) + 1);
+    });
+    expect(planAfterTools, `${url} Plan nav placement`).toBe(true);
+
     expect(errors, `${url} console errors`).toEqual([]);
   });
 }
