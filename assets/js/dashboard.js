@@ -160,8 +160,9 @@
   }
 
   async function adjustBalance(accountId, delta) {
+    if (!delta) return;
     const acc = accounts.find((a) => a.id === accountId);
-    if (!acc || !delta) return acc;
+    if (!acc) throw new Error('Account not found for balance update.');
     acc.balance = (acc.balance || 0) + delta;
     return await DataProvider.saveAccount(acc);
   }
@@ -452,7 +453,6 @@
     btn.disabled = true;
     btn.textContent = 'Saving...';
     try {
-      await DataProvider.saveTransaction(record);
       if (editing) {
         if (editing.accountId === accountId) {
           await adjustBalance(accountId, nextDelta - oldDelta);
@@ -460,8 +460,26 @@
           await adjustBalance(editing.accountId, -oldDelta);
           await adjustBalance(accountId, nextDelta);
         }
+        try {
+          await DataProvider.saveTransaction(record);
+        } catch (saveErr) {
+          // Revert balance changes
+          if (editing.accountId === accountId) {
+            await adjustBalance(accountId, oldDelta - nextDelta);
+          } else {
+            await adjustBalance(accountId, -nextDelta);
+            await adjustBalance(editing.accountId, oldDelta);
+          }
+          throw saveErr;
+        }
       } else {
         await adjustBalance(accountId, nextDelta);
+        try {
+          await DataProvider.saveTransaction(record);
+        } catch (saveErr) {
+          await adjustBalance(accountId, -nextDelta);
+          throw saveErr;
+        }
       }
       hideTxForm();
       await load();
