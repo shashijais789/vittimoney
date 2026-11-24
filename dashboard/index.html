@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/css/base.css?v=33">
-<link rel="stylesheet" href="../assets/css/app.css?v=33">
+<link rel="stylesheet" href="../assets/css/base.css?v=34">
+<link rel="stylesheet" href="../assets/css/app.css?v=34">
 </head>
 <body>
 
@@ -353,7 +353,10 @@
   <!-- Accounts -->
   <div class="section-label-row" id="accountsSection" style="margin-top:24px">
     <span class="section-label">Accounts</span>
-    <button class="pencil-btn" id="addAccountPencil" type="button" aria-label="Edit accounts" title="Edit accounts"><span class="pencil-glyph" aria-hidden="true">&#9998;</span> <span class="pencil-label">Edit</span></button>
+    <span style="display:flex;gap:6px;align-items:center">
+      <button class="import-btn" id="importAccountsBtn" type="button" aria-label="Import statement into accounts">Import CSV</button>
+      <button class="pencil-btn" id="addAccountPencil" type="button" aria-label="Edit accounts" title="Edit accounts"><span class="pencil-glyph" aria-hidden="true">&#9998;</span> <span class="pencil-label">Edit</span></button>
+    </span>
   </div>
   <div class="dash-card">
     <div id="accountsList" class="accounts-list">
@@ -395,7 +398,10 @@
   <!-- Transactions -->
   <div class="section-label-row" id="transactionsSection" style="margin-top:24px">
     <span class="section-label">Transactions</span>
-    <button class="pencil-btn" id="addTxPencil" type="button" aria-label="Edit transactions" title="Edit transactions"><span class="pencil-glyph" aria-hidden="true">&#9998;</span> <span class="pencil-label">Edit</span></button>
+    <span style="display:flex;gap:6px;align-items:center">
+      <button class="import-btn" id="importTxBtn" type="button" aria-label="Import statement into transactions">Import CSV</button>
+      <button class="pencil-btn" id="addTxPencil" type="button" aria-label="Edit transactions" title="Edit transactions"><span class="pencil-glyph" aria-hidden="true">&#9998;</span> <span class="pencil-label">Edit</span></button>
+    </span>
   </div>
   <div class="dash-card">
     <div class="tx-toolbar">
@@ -510,7 +516,10 @@
   <!-- Loans -->
   <div class="section-label-row" id="loansSection" style="margin-top:24px">
     <span class="section-label">Loans</span>
-    <button class="pencil-btn" id="addLoanPencil" type="button" aria-label="Edit loans" title="Edit loans"><span class="pencil-glyph" aria-hidden="true">&#9998;</span> <span class="pencil-label">Edit</span></button>
+    <span style="display:flex;gap:6px;align-items:center">
+      <button class="import-btn" id="importLoansBtn" type="button" aria-label="Import loan statement">Import CSV</button>
+      <button class="pencil-btn" id="addLoanPencil" type="button" aria-label="Edit loans" title="Edit loans"><span class="pencil-glyph" aria-hidden="true">&#9998;</span> <span class="pencil-label">Edit</span></button>
+    </span>
   </div>
   <div class="dash-card">
     <div class="dash-row" style="margin-bottom:16px">
@@ -583,7 +592,10 @@
   <!-- Investments -->
   <div class="section-label-row" id="holdingsSection" style="margin-top:24px">
     <span class="section-label">Investments</span>
-    <button class="pencil-btn" id="addHoldingPencil" type="button" aria-label="Edit holdings" title="Edit holdings"><span class="pencil-glyph" aria-hidden="true">&#9998;</span> <span class="pencil-label">Edit</span></button>
+    <span style="display:flex;gap:6px;align-items:center">
+      <button class="import-btn" id="importHoldingsBtn" type="button" aria-label="Import PPF or EPF statement">Import CSV</button>
+      <button class="pencil-btn" id="addHoldingPencil" type="button" aria-label="Edit holdings" title="Edit holdings"><span class="pencil-glyph" aria-hidden="true">&#9998;</span> <span class="pencil-label">Edit</span></button>
+    </span>
   </div>
   <div class="dash-card">
     <div class="dash-card-head">
@@ -659,6 +671,32 @@
     </div>
   </form>
 
+  <!-- Statement import form (hidden, moved into VMModal) -->
+  <form class="form-card" id="importForm" style="display:none;margin-top:12px">
+    <h3 id="importFormTitle" style="margin:0 0 12px">Import statement (CSV)</h3>
+    <p class="import-summary">Upload a standard CSV export (bank, credit card, home loan, PPF, or EPF). Only known layouts are parsed; nothing is saved until you confirm.</p>
+    <div class="form-group">
+      <label for="statementType">Statement type</label>
+      <select id="statementType">
+        <option value="bank-csv">Bank (savings/current) CSV</option>
+        <option value="credit-card-csv">Credit card CSV</option>
+        <option value="home-loan-csv">Home loan CSV</option>
+        <option value="ppf-csv">PPF CSV</option>
+        <option value="epf-csv">EPF CSV</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="statementFile">CSV file</label>
+      <input type="file" id="statementFile" accept=".csv,.txt">
+    </div>
+    <div class="error" id="importStatusMsg" role="status" aria-live="polite"></div>
+    <div id="importPreview" style="margin:12px 0"></div>
+    <div style="display:flex;gap:12px;margin-top:8px">
+      <button class="calc-btn" id="saveImportBtn" type="button">Save import</button>
+      <button class="outline" id="cancelImportBtn" type="button">Cancel</button>
+    </div>
+  </form>
+
   <!-- Actions -->
   <div class="dash-actions" id="dataSection">
     <button class="outline" id="lockBtn">🔒 Lock</button>
@@ -696,23 +734,25 @@
 
 <script src="../assets/js/theme.js"></script>
 <script src="../assets/js/currency.js"></script>
-<script src="../assets/js/store.js?v=33"></script>
+<script src="../assets/js/store.js?v=34"></script>
 <script src="../assets/js/crypto.js"></script>
-<script src="../assets/js/auth.js?v=33"></script>
-<script src="../assets/js/analytics.js?v=33"></script>
-<script src="../assets/js/data-provider.js?v=33"></script>
-<script src="../assets/js/finance.js?v=33"></script>
-<script src="../assets/js/plan.js?v=33"></script>
-<script src="../assets/js/app.js?v=33"></script>
-<script src="../assets/js/sw-register.js?v=33"></script>
-<script src="../assets/js/modal.js?v=33"></script>
-<script src="../assets/js/dashboard-overview.js?v=33"></script>
-<script src="../assets/js/dashboard-nav.js?v=33"></script>
-<script src="../assets/js/dashboard-budget.js?v=33"></script>
-<script src="../assets/js/dashboard-insights.js?v=33"></script>
-<script src="../assets/js/dashboard.js?v=33"></script>
-<script src="../assets/js/dashboard-records.js?v=33"></script>
-<script src="../assets/js/dashboard-holdings.js?v=33"></script>
-<script src="../assets/js/dashboard-plan.js?v=33"></script>
+<script src="../assets/js/auth.js?v=34"></script>
+<script src="../assets/js/analytics.js?v=34"></script>
+<script src="../assets/js/data-provider.js?v=34"></script>
+<script src="../assets/js/finance.js?v=34"></script>
+<script src="../assets/js/plan.js?v=34"></script>
+<script src="../assets/js/app.js?v=34"></script>
+<script src="../assets/js/sw-register.js?v=34"></script>
+<script src="../assets/js/modal.js?v=34"></script>
+<script src="../assets/js/dashboard-overview.js?v=34"></script>
+<script src="../assets/js/dashboard-nav.js?v=34"></script>
+<script src="../assets/js/dashboard-budget.js?v=34"></script>
+<script src="../assets/js/dashboard-insights.js?v=34"></script>
+<script src="../assets/js/dashboard.js?v=34"></script>
+<script src="../assets/js/dashboard-records.js?v=34"></script>
+<script src="../assets/js/dashboard-holdings.js?v=34"></script>
+<script src="../assets/js/statement-parsers.js?v=34"></script>
+<script src="../assets/js/statement-import.js?v=34"></script>
+<script src="../assets/js/dashboard-plan.js?v=34"></script>
 </body>
 </html>

@@ -592,3 +592,64 @@ button.danger.sm:hover { color: var(--negative); border-color: var(--negative); 
   .account-row, .tx-row, .goal-row, .loan-row, .holding-row { padding: 10px; }
   .dash-mini-val { font-size: 15px; }
 }
+
+/* ---------- Statement import ---------- */
+.import-btn {
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 6px 10px;
+  cursor: pointer;
+}
+.import-btn:hover {
+  color: var(--text);
+  border-color: var(--text-faint);
+}
+.import-summary {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin-bottom: 12px;
+  line-height: 1.5;
+}
+.import-preview-wrap {
+  max-height: 280px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  margin-bottom: 12px;
+}
+.import-preview-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.import-preview-table th,
+.import-preview-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+.import-preview-table th {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+  background: var(--panel);
+  position: sticky;
+  top: 0;
+}
+.import-preview-table tr:last-child td { border-bottom: none; }
+.import-row-bad { color: var(--negative); }
+.import-status {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin-top: 8px;
+}
+.import-status.error { color: var(--negative); }
+.import-status.ok { color: var(--positive); }
