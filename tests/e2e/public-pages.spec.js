@@ -56,13 +56,14 @@ test('protected dashboard redirects to login with a safe return path', async ({ 
   await page.goto('/dashboard/index.html');
   await page.waitForURL(/\/login\/index\.html\?redirect=/);
   expect(page.url()).toContain(encodeURIComponent('/dashboard/index.html'));
-  await expect(page.locator('#createForm')).toBeVisible();
+  await expect(page.locator('#unlockPass')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
 test('external redirect parameter cannot leave the site', async ({ page }) => {
   await stubExternal(page);
   await page.goto('/login/index.html?redirect=https%3A%2F%2Fexample.com%2Fsteal');
+  await page.click('#showCreate');
   await page.fill('#newName', 'Redirect Test');
   await page.fill('#newPass', '12345678');
   await page.fill('#newPass2', '12345678');

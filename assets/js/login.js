@@ -209,7 +209,10 @@
 
   async function showUnlock() {
     const profiles = await DataProvider.listProfiles();
-    if (profiles.length === 0) { showCreate(); return; }
+    const hasProfiles = profiles.length > 0;
+    // The passphrase form is the default entry point. When no profile exists
+    // on this device, keep it visible and explain how to create one instead of
+    // silently switching the page out from under the user.
     card.innerHTML = `
       <div class="auth-brand">
         <div class="brand-mark">v</div>
@@ -217,13 +220,14 @@
         <p>${pendingRedirect ? 'Unlock to continue to your dashboard.' : 'Sign in to your VittiMoney account.'}</p>
       </div>
       <div class="form-card">
-        ${profiles.length > 1 ? `
+        ${hasProfiles && profiles.length > 1 ? `
         <div class="form-group">
           <label for="profileSelect">Profile</label>
           <select id="profileSelect">
             ${profiles.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join('')}
           </select>
-        </div>` : `<input type="hidden" id="profileSelect" value="${escapeHtml(profiles[0].id)}">`}
+        </div>` : `<input type="hidden" id="profileSelect" value="${escapeHtml(hasProfiles ? profiles[0].id : '')}">`}
+        ${hasProfiles ? '' : '<p class="auth-note">No profile found on this device. Create one with the link below, then sign in here.</p>'}
         <div class="form-group">
           <label for="unlockPass">Passphrase</label>
           <input type="password" id="unlockPass" placeholder="••••••••" autocomplete="current-password" autofocus>
@@ -245,6 +249,10 @@
       const btn = document.getElementById('unlockBtn');
       err.textContent = '';
       const profile = profiles.find(p => p.id === profileId);
+      if (!profile) {
+        err.textContent = 'No profile found on this device. Create a profile first.';
+        return;
+      }
       btn.disabled = true;
       btn.textContent = 'Unlocking...';
       try {
@@ -281,7 +289,5 @@
     return;
   }
 
-  const profiles = await DataProvider.listProfiles();
-  if (profiles.length === 0) showCreate();
-  else showUnlock();
+  await showUnlock();
 })();

@@ -37,6 +37,18 @@ test('wrong passphrase is rejected, lock and unlock work', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('login opens the passphrase form directly when a profile exists', async ({ page }) => {
+  const errors = attachDiagnostics(page);
+  await createProfile(page, { name: 'Direct Login' });
+  await page.click('#lockBtn');
+  await page.waitForURL(/\/login\/index\.html/);
+
+  await expect(page.locator('#unlockPass')).toBeVisible();
+  await expect(page.locator('#createForm')).toHaveCount(0);
+  await expect(page.locator('#showCreate')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('a new tab does not inherit the session key', async ({ context, page }) => {
   await stubExternal(page);
   await createProfile(page, { name: 'Tab Tester' });
@@ -53,6 +65,8 @@ test('validation blocks a short passphrase', async ({ page }) => {
   const errors = attachDiagnostics(page);
   await stubExternal(page);
   await page.goto('/login/index.html');
+  await expect(page.locator('#unlockPass')).toBeVisible();
+  await page.click('#showCreate');
   await expect(page.locator('#createForm')).toBeVisible();
   await page.fill('#newName', 'Short Pass');
   await page.fill('#newPass', 'short');

@@ -38,6 +38,8 @@ async function createProfile(page, opts = {}) {
   } = opts;
   await stubExternal(page);
   await page.goto('/login/index.html');
+  await expect(page.locator('#unlockPass')).toBeVisible();
+  await page.click('#showCreate');
   await expect(page.locator('#createForm')).toBeVisible();
   await page.fill('#newName', name);
   await page.fill('#newPass', passphrase);
