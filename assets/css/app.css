@@ -539,12 +539,13 @@ button.danger.sm:hover { color: var(--negative); border-color: var(--negative); 
 .ladder-list, .runs-list { display: grid; gap: 12px; }
 .ladder-row, .runs-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 90px auto;
   gap: 12px;
   align-items: center;
   padding-bottom: 10px;
   border-bottom: 1px solid var(--border);
 }
+.ladder-row { grid-template-columns: minmax(0, 1fr) 90px auto; }
+.runs-row { grid-template-columns: minmax(0, 1fr) minmax(0, auto); }
 .ladder-row:last-child, .runs-row:last-child { border-bottom: 0; padding-bottom: 0; }
 .ladder-label, .runs-row > div { display: grid; gap: 3px; min-width: 0; }
 .ladder-label strong, .runs-row strong { font-size: 14px; color: var(--text); }
@@ -567,9 +568,10 @@ button.danger.sm:hover { color: var(--negative); border-color: var(--negative); 
   text-align: right;
 }
 .ladder-value small { display: block; color: var(--text-faint); font-size: 11px; }
+.runs-row .ladder-value { white-space: normal; overflow-wrap: anywhere; }
 
 @media (max-width: 640px) {
-  .ladder-row, .runs-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .ladder-row { grid-template-columns: minmax(0, 1fr) auto; }
   .ladder-bar { grid-column: 1 / -1; grid-row: 2; }
 }
 

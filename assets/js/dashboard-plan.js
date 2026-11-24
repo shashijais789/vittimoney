@@ -223,7 +223,8 @@
     const goal = state.goal || {};
     const { tax, fire, cash, allocation } = derive();
 
-    $('planRuleset').textContent = tax.ruleset + ' · ' + (tax.status || 'estimated');
+    const rulesetName = tax.ruleset.replace(/^FY(\d{4})_(\d{2})$/, 'FY $1-$2');
+    $('planRuleset').textContent = rulesetName + ' · ' + (tax.statusLabel || 'Estimated');
     $('planNetMonthly').textContent = money(cash.netMonthly);
     $('planTax').textContent = money(tax.tax);
     $('planSavings').textContent = money(cash.savingsCapacity);

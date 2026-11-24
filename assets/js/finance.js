@@ -49,12 +49,14 @@
     FY2025_26: Object.assign({}, TAX_BASE, {
       id: 'FY2025_26',
       status: 'baseline-from-existing-calculator',
+      statusLabel: 'Baseline slabs',
       asOf: 'FY 2025-26',
       note: 'FY 2025-26 baseline. Verify before filing.'
     }),
     FY2026_27: Object.assign({}, TAX_BASE, {
       id: 'FY2026_27',
       status: 'official-pib-carryforward',
+      statusLabel: 'Official slabs',
       asOf: 'FY 2026-27 / AY 2027-28',
       note: 'Slabs from PIB Budget 2025-26; Budget 2026-27 announced no personal-slab change. Verify before filing.',
       sources: [
@@ -172,6 +174,7 @@
       return {
         ruleset: rules.id,
         status: rules.status,
+        statusLabel: rules.statusLabel,
         asOf: rules.asOf,
         annualIncome: 0,
         old: computeRegime(0, rules.slabsOld, rules.surchargeOld, rules.rebateOld, rules),
@@ -223,6 +226,7 @@
     return {
       ruleset: rules.id,
       status: rules.status,
+      statusLabel: rules.statusLabel,
       asOf: rules.asOf,
       annualIncome: roundMoney(annualIncome),
       deductionsUsed: roundMoney(oldDeductions),

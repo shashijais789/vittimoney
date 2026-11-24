@@ -29,6 +29,8 @@ ACL lock blocked unlink/rename on old `index.html`, `calculators/home-loan/index
 - [x] Sticky, grouped dashboard section index with active-link tracking
 - [x] Transaction search + type/category/month filters, result count and Show all
 - [x] Encrypted monthly net-worth history powering the six-month trend
+- [x] Friendly tax-status labels instead of raw internal `status` strings
+- [x] Fix "Desired vs actual" value overflow on all screen sizes
 
 ## 📱 Mobile app (separate future project — NOT part of this web app)
 The web app stays local-first and device-only. SMS parsing and biometrics are
