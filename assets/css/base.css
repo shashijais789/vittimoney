@@ -26,6 +26,15 @@
   --positive:#4FB07A;
   --negative:#E0655A;
 
+  /* ---- categorical palette (decorative chart swatches) ---- */
+  --chart-1:#C9A15A;
+  --chart-2:#5B9BD5;
+  --chart-3:#4FB07A;
+  --chart-4:#B07AD5;
+  --chart-5:#E0655A;
+  --chart-6:#D98F4E;
+  --chart-7:#7B8794;
+
   /* ---- shape / elevation ---- */
   --radius-sm:8px;
   --radius:14px;
@@ -61,6 +70,13 @@ html[data-theme="light"]{
   --saved:#2C9760;
   --positive:#1F7A4D;
   --negative:#C0392B;
+  --chart-1:#9C7A3C;
+  --chart-2:#2F6FB0;
+  --chart-3:#1F7A4D;
+  --chart-4:#7D4FA8;
+  --chart-5:#C0392B;
+  --chart-6:#A9651F;
+  --chart-7:#5E6670;
   --shadow:0 1px 2px rgba(20,22,26,0.04), 0 12px 28px rgba(20,22,26,0.06);
 }
 
