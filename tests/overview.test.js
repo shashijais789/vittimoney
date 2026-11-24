@@ -67,6 +67,26 @@
     return eq(flows[1].net, 75000);
   });
 
+  check('netWorthSeries carries history forward and overrides current month', function () {
+    const series = M.netWorthSeries([
+      { month: '2026-09', value: 100000 },
+      { month: '2026-11', value: 90000 }
+    ], [{ type: 'bank', balance: 120000 }], 3, now);
+    eq(series.map((p) => p.month).join(','), '2026-09,2026-10,2026-11');
+    eq(series.map((p) => p.value).join(','), '100000,100000,120000');
+    return eq(M.netWorthSeries([], [], 3, now).length, 3);
+  });
+
+  check('netWorthRecord only writes changed months and keeps their id', function () {
+    const worth = { assets: 120000, liabilities: 20000, value: 100000 };
+    eq(M.netWorthRecord([{ month: '2026-11', assets: 120000, liabilities: 20000, value: 100000 }], worth, now), null);
+    const record = M.netWorthRecord([{ month: '2026-11', id: 'abc', value: 99000 }], worth, now);
+    eq(record.id, 'abc');
+    eq(record.month, '2026-11');
+    eq(record.value, 100000);
+    return eq(record.assets, 120000);
+  });
+
   check('pctChange handles zero baseline', function () {
     eq(M.pctChange(100, 0), null);
     return eq(M.pctChange(110, 100), 10);
@@ -107,6 +127,23 @@
     const paths = M.sparkPath(flows);
     if (!/^M[\d., ]+ L/.test(paths.line)) throw new Error('Invalid line path: ' + paths.line);
     return near(paths.area.length, paths.line.length + ' L320,96 L0,96 Z'.length, 0);
+  });
+
+  check('sparkPath accepts saved net-worth values', function () {
+    const paths = M.sparkPath([{ value: 100 }, { value: 300 }]);
+    if (!paths.line.startsWith('M0.0,62.7 L320.0,12.0')) {
+      throw new Error('Expected value-based path, got ' + paths.line);
+    }
+    return paths.line;
+  });
+
+  check('summarize uses saved history for the net-worth delta', function () {
+    const info = M.summarize({
+      accounts: [{ type: 'bank', balance: 120000 }],
+      netWorthHistory: [{ month: '2026-10', value: 100000 }]
+    }, now);
+    eq(info.trend[info.trend.length - 2].value, 100000);
+    return eq(info.netWorthDelta, 20);
   });
 
   check('empty data still produces a flat line', function () {

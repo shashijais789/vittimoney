@@ -35,11 +35,13 @@
 
   const ACCOUNT_TYPES = { bank: 'Bank', cash: 'Cash', credit: 'Credit card', investment: 'Investment', loan: 'Loan' };
   const LIABILITY_TYPES = new Set(['credit', 'loan']);
+  const TX_LIMIT = 8;
 
   let accounts = [];
   let transactions = [];
   let editingAccountId = null;
   let editingTxId = null;
+  let txFilters = { search: '', type: 'all', category: 'all', month: 'all', showAll: false };
 
   const $ = (id) => document.getElementById(id);
 
@@ -60,6 +62,61 @@
 
   function prettyCategory(value) {
     return String(value || '').replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+  }
+
+  function monthLabel(value) {
+    const parts = String(value || '').split('-');
+    if (parts.length !== 2) return value;
+    const date = new Date(Number(parts[0]), Number(parts[1]) - 1, 1);
+    return Number.isNaN(date.getTime())
+      ? value
+      : date.toLocaleString('default', { month: 'short', year: 'numeric' });
+  }
+
+  function fillFilterOptions(select, values, allLabel, labelFor, selected) {
+    select.innerHTML = '';
+    select.add(new Option(allLabel, 'all'));
+    values.forEach((value) => select.add(new Option(labelFor(value), value)));
+    const next = values.includes(selected) ? selected : 'all';
+    select.value = next;
+    return next;
+  }
+
+  function populateTxFilterOptions() {
+    const categories = Array.from(new Set(transactions.map((t) => String(t.category || 'other')))).sort();
+    const months = Array.from(new Set(transactions
+      .map((t) => String(t.date || '').slice(0, 7))
+      .filter((month) => /^\d{4}-\d{2}$/.test(month)))).sort().reverse();
+    txFilters.category = fillFilterOptions(
+      $('txCategoryFilter'), categories, 'All categories', prettyCategory, txFilters.category
+    );
+    txFilters.month = fillFilterOptions(
+      $('txMonthFilter'), months, 'All months', monthLabel, txFilters.month
+    );
+  }
+
+  function matchesTxFilters(txn) {
+    if (txFilters.type !== 'all' && txn.type !== txFilters.type) return false;
+    if (txFilters.category !== 'all' && String(txn.category || 'other') !== txFilters.category) return false;
+    if (txFilters.month !== 'all' && String(txn.date || '').slice(0, 7) !== txFilters.month) return false;
+    const terms = txFilters.search.toLowerCase().split(/\s+/).filter(Boolean);
+    if (!terms.length) return true;
+    const account = accounts.find((a) => a.id === txn.accountId);
+    const haystack = [txn.category, txn.note, txn.date, txn.amount, account && account.name]
+      .join(' ').toLowerCase();
+    return terms.every((term) => haystack.includes(term));
+  }
+
+  function filteredTransactions() {
+    return transactions.filter(matchesTxFilters).sort((a, b) => (
+      String(b.date || '').localeCompare(String(a.date || ''))
+      || String(b.id || '').localeCompare(String(a.id || ''))
+    ));
+  }
+
+  function hasActiveTxFilters() {
+    return txFilters.search !== '' || txFilters.type !== 'all'
+      || txFilters.category !== 'all' || txFilters.month !== 'all' || txFilters.showAll;
   }
 
   function setAccountFormVisible(show) {
@@ -113,6 +170,7 @@
     accounts = await DataProvider.listAccounts();
     accounts.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
     transactions = await DataProvider.listTransactions();
+    populateTxFilterOptions();
     render();
     // The budget section derives its actuals from transactions; keep it in
     // sync after any add/edit/delete without coupling the two modules.
@@ -189,49 +247,65 @@
     }
 
     // Transactions list
-    const txList = $('txList');
-    const recent = transactions.slice(0, 20);
-    if (recent.length === 0) {
-      txList.innerHTML = '<p class="empty-state">No transactions yet.</p>';
-    } else {
-      txList.innerHTML = recent.map(t => {
-        const acc = accounts.find(a => a.id === t.accountId);
-        const cls = t.type === 'income' ? 'positive' : 'negative';
-        const sign = t.type === 'income' ? '+' : '−';
-        const label = escapeHtml(t.category || 'other') + ' on ' + escapeHtml(t.date || 'unknown date');
-        return `<div class="tx-row">
-          <div class="tx-info">
-            <span class="tx-cat">${escapeHtml(t.category || 'other')}</span>
-            <span class="tx-note">${escapeHtml(t.note || '')}</span>
-            <span class="tx-meta">${escapeHtml(acc ? acc.name : '')} · ${escapeHtml(t.date || '')}</span>
-          </div>
-          <span class="tx-amount ${cls}">${sign}${formatMoney(t.amount || 0)}</span>
-          <div class="row-actions">
-            <button class="row-action sm" data-edit-tx="${escapeHtml(t.id)}" title="Edit" aria-label="Edit transaction: ${label}">Edit</button>
-            <button class="danger sm" data-del-tx="${escapeHtml(t.id)}" title="Delete" aria-label="Delete transaction: ${label}">&times;</button>
-          </div>
-        </div>`;
-      }).join('');
-      txList.querySelectorAll('[data-edit-tx]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const tx = transactions.find(t => t.id === btn.dataset.editTx);
-          if (tx) showTxForm(tx);
-        });
-      });
-      txList.querySelectorAll('[data-del-tx]').forEach(btn => {
-        btn.addEventListener('click', async () => {
-          const txId = btn.dataset.delTx;
-          const tx = transactions.find(t => t.id === txId);
-          if (!confirm('Delete this transaction?')) return;
-          if (tx) await adjustBalance(tx.accountId, -balanceDelta(tx.type, tx.amount || 0));
-          await DataProvider.deleteTransaction(txId);
-          await load();
-        });
-      });
-    }
+    renderTransactions();
 
     // Keep the transaction account dropdown in sync with account edits.
     populateAccountSelect();
+  }
+
+  function renderTransactions() {
+    const txList = $('txList');
+    const matches = filteredTransactions();
+    const shown = txFilters.showAll ? matches : matches.slice(0, TX_LIMIT);
+
+    $('txCount').textContent = matches.length
+      ? 'Showing ' + shown.length + ' of ' + matches.length + ' transactions'
+      : (transactions.length ? 'No transactions match these filters.' : 'No transactions yet.');
+    $('txShowAll').hidden = matches.length <= TX_LIMIT;
+    $('txShowAll').textContent = txFilters.showAll ? 'Show fewer' : 'Show all (' + matches.length + ')';
+    $('txReset').hidden = !hasActiveTxFilters();
+
+    if (!shown.length) {
+      txList.innerHTML = '<p class="empty-state">'
+        + (transactions.length ? 'No transactions match these filters.' : 'No transactions yet.')
+        + '</p>';
+      return;
+    }
+
+    txList.innerHTML = shown.map(t => {
+      const acc = accounts.find(a => a.id === t.accountId);
+      const cls = t.type === 'income' ? 'positive' : 'negative';
+      const sign = t.type === 'income' ? '+' : '−';
+      const label = escapeHtml(t.category || 'other') + ' on ' + escapeHtml(t.date || 'unknown date');
+      return `<div class="tx-row">
+        <div class="tx-info">
+          <span class="tx-cat">${escapeHtml(t.category || 'other')}</span>
+          <span class="tx-note">${escapeHtml(t.note || '')}</span>
+          <span class="tx-meta">${escapeHtml(acc ? acc.name : '')} · ${escapeHtml(t.date || '')}</span>
+        </div>
+        <span class="tx-amount ${cls}">${sign}${formatMoney(t.amount || 0)}</span>
+        <div class="row-actions">
+          <button class="row-action sm" data-edit-tx="${escapeHtml(t.id)}" title="Edit" aria-label="Edit transaction: ${label}">Edit</button>
+          <button class="danger sm" data-del-tx="${escapeHtml(t.id)}" title="Delete" aria-label="Delete transaction: ${label}">&times;</button>
+        </div>
+      </div>`;
+    }).join('');
+    txList.querySelectorAll('[data-edit-tx]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const tx = transactions.find(t => t.id === btn.dataset.editTx);
+        if (tx) showTxForm(tx);
+      });
+    });
+    txList.querySelectorAll('[data-del-tx]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const txId = btn.dataset.delTx;
+        const tx = transactions.find(t => t.id === txId);
+        if (!confirm('Delete this transaction?')) return;
+        if (tx) await adjustBalance(tx.accountId, -balanceDelta(tx.type, tx.amount || 0));
+        await DataProvider.deleteTransaction(txId);
+        await load();
+      });
+    });
   }
 
   // Add / edit account
@@ -324,6 +398,32 @@
     $('txError').textContent = '';
     setTxFormVisible(false);
   }
+
+  $('txSearch').addEventListener('input', (event) => {
+    txFilters.search = event.target.value;
+    txFilters.showAll = false;
+    renderTransactions();
+  });
+  [['txTypeFilter', 'type'], ['txCategoryFilter', 'category'], ['txMonthFilter', 'month']]
+    .forEach(([id, key]) => {
+      $(id).addEventListener('change', (event) => {
+        txFilters[key] = event.target.value;
+        txFilters.showAll = false;
+        renderTransactions();
+      });
+    });
+  $('txReset').addEventListener('click', () => {
+    txFilters = { search: '', type: 'all', category: 'all', month: 'all', showAll: false };
+    $('txSearch').value = '';
+    $('txTypeFilter').value = 'all';
+    $('txCategoryFilter').value = 'all';
+    $('txMonthFilter').value = 'all';
+    renderTransactions();
+  });
+  $('txShowAll').addEventListener('click', () => {
+    txFilters.showAll = !txFilters.showAll;
+    renderTransactions();
+  });
 
   $('addTxBtn').addEventListener('click', () => showTxForm(null));
   $('addTxPencil').addEventListener('click', () => showTxForm(null));

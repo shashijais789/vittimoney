@@ -1,0 +1,107 @@
+// dashboard-nav.js — sticky, grouped index for the long dashboard page.
+// Links use the section ids that already exist in dashboard/index.html; the
+// active link follows scroll position and is exposed with aria-current.
+
+(function () {
+  'use strict';
+
+  const GROUPS = [
+    { label: 'Overview', items: [['overviewSection', 'Snapshot'], ['planSetup', 'Setup']] },
+    {
+      label: 'Money',
+      items: [
+        ['cashflowSection', 'Net worth'],
+        ['budgetSection', 'Budget'],
+        ['spendingSection', 'Insights']
+      ]
+    },
+    { label: 'Records', items: [['accountsSection', 'Accounts'], ['transactionsSection', 'Transactions']] },
+    {
+      label: 'Planning',
+      items: [
+        ['goalsSection', 'Goals'],
+        ['loansSection', 'Loans'],
+        ['holdingsSection', 'Investments']
+      ]
+    },
+    { label: 'Data', items: [['dataSection', 'Backup']] }
+  ];
+
+  const rail = document.getElementById('dashRail');
+  if (!rail) return;
+
+  const sections = [];
+  GROUPS.forEach((group) => {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'dash-rail-group';
+    const label = document.createElement('span');
+    label.className = 'dash-rail-label';
+    label.textContent = group.label;
+    wrapper.appendChild(label);
+
+    group.items.forEach(([id, text]) => {
+      const target = document.getElementById(id);
+      if (!target) return;
+      const link = document.createElement('a');
+      link.href = '#' + id;
+      link.textContent = text;
+      link.addEventListener('click', (event) => {
+        event.preventDefault();
+        setActive(link);
+        target.scrollIntoView({ block: 'start' });
+        try { history.replaceState(null, '', '#' + id); } catch (e) { /* file:// */ }
+      });
+      wrapper.appendChild(link);
+      sections.push({ link, target });
+    });
+    if (wrapper.querySelector('a')) rail.appendChild(wrapper);
+  });
+  if (!sections.length) {
+    rail.hidden = true;
+    return;
+  }
+
+  function keepLinkVisible(link) {
+    if (!rail.scrollTo) return;
+    const left = link.offsetLeft - 12;
+    const right = left + link.offsetWidth + 24 - rail.clientWidth;
+    if (left < rail.scrollLeft) rail.scrollTo({ left, behavior: 'smooth' });
+    else if (right > rail.scrollLeft) rail.scrollTo({ left: right, behavior: 'smooth' });
+  }
+
+  function setActive(link) {
+    sections.forEach((section) => {
+      const active = section.link === link;
+      section.link.classList.toggle('active', active);
+      if (active) section.link.setAttribute('aria-current', 'location');
+      else section.link.removeAttribute('aria-current');
+    });
+    keepLinkVisible(link);
+  }
+
+  function update() {
+    const navHeight = parseFloat(getComputedStyle(document.documentElement)
+      .getPropertyValue('--nav-height')) || 68;
+    const line = navHeight + rail.getBoundingClientRect().height + 20;
+    let current = sections[0].link;
+    const atBottom = window.innerHeight + window.scrollY
+      >= document.documentElement.scrollHeight - 4;
+    if (atBottom) {
+      current = sections[sections.length - 1].link;
+    } else {
+      sections.forEach((section) => {
+        if (section.target.getBoundingClientRect().top <= line) current = section.link;
+      });
+    }
+    setActive(current);
+  }
+
+  // Eleven small sections are cheap to measure, so avoid a requestAnimationFrame
+  // handle that can stay pending when the tab loads in the background.
+  function schedule() { update(); }
+
+  window.addEventListener('scroll', schedule, { passive: true });
+  window.addEventListener('resize', schedule);
+  if (window.AppReady) Promise.resolve(window.AppReady).then(schedule);
+  schedule();
+})();

@@ -20,12 +20,15 @@ ACL lock blocked unlink/rename on old `index.html`, `calculators/home-loan/index
 - [x] Spending insights: category breakdown and six-month trend
 - [x] Encrypted investment holdings / portfolio UI
 
-## 🎛️ Dashboard overview polish (v27)
+## 🎛️ Dashboard overview polish (v28)
 - [x] Homepage-style snapshot hero (sparkline + Saved/Invested/EMIs) and 4-KPI strip
 - [x] Fix permanently-open, blank "Edit your money snapshot" panel
 - [x] Compact snapshot card; signup's dedicated snapshot step remains first-run form
 - [x] Pencil-icon overlay edit for snapshot, accounts, transactions, budget, goals, loans, holdings
 - [x] Fluid layouts from 320px up (auto-fit grids, small-screen spacing, focus-safe modal)
+- [x] Sticky, grouped dashboard section index with active-link tracking
+- [x] Transaction search + type/category/month filters, result count and Show all
+- [x] Encrypted monthly net-worth history powering the six-month trend
 
 ## 📱 Mobile app (separate future project — NOT part of this web app)
 The web app stays local-first and device-only. SMS parsing and biometrics are

@@ -168,6 +168,7 @@
     // A baseline edit replaces the current snapshot, not the user's history.
     if (existing && existing.id) await window.DataProvider.deleteSnapshot(existing.id);
     const saved = await window.DataProvider.saveSnapshot({
+      kind: 'baseline',
       month: monthKey(),
       ruleset: window.VMFinance ? window.VMFinance.activeRuleset : 'FY2026_27',
       fireGoalId: goal.id,

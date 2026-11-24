@@ -49,6 +49,7 @@
   /* ---- motion / layout ---- */
   --ease:cubic-bezier(.3,.8,.4,1);
   --nav-height:68px;
+  --rail-height:52px;
 }
 
 html[data-theme="light"]{
@@ -103,7 +104,7 @@ button, input, select, textarea{ font-family:inherit; }
 }
 @media (max-width:640px){ .container{ padding:0 18px; } }
 /* Sticky nav should never cover dashboard anchor targets. */
-main [id]{ scroll-margin-top:calc(var(--nav-height) + 16px); }
+main [id]{ scroll-margin-top:calc(var(--nav-height) + var(--rail-height) + 16px); }
 
 @media (prefers-reduced-motion:reduce){
   html{ scroll-behavior:auto; }

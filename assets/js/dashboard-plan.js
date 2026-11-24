@@ -82,7 +82,7 @@
 
   async function load() {
     const [snapshots, goals, holdings, loans, runs, sips] = await Promise.all([
-      window.DataProvider.listSnapshots(),
+      window.DataProvider.listBaselineSnapshots(),
       window.DataProvider.listGoals(),
       window.DataProvider.listHoldings(),
       window.DataProvider.listLoans(),

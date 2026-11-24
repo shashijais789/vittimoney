@@ -64,9 +64,12 @@ const DataProvider = {
   deleteDocument(id) { this._check(); return this._impl.deleteDocument(id); },
 
   // Monthly snapshots
-  listSnapshots() { this._check(); return this._impl.listSnapshots(); },
+  listSnapshots(filter) { this._check(); return this._impl.listSnapshots(filter); },
+  listBaselineSnapshots() { this._check(); return this._impl.listBaselineSnapshots(); },
+  listNetWorthHistory() { this._check(); return this._impl.listNetWorthHistory(); },
   getLatestSnapshot() { this._check(); return this._impl.getLatestSnapshot(); },
   saveSnapshot(s) { this._check(); return this._impl.saveSnapshot(s); },
+  saveNetWorthSnapshot(s) { this._check(); return this._impl.saveNetWorthSnapshot(s); },
   deleteSnapshot(id) { this._check(); return this._impl.deleteSnapshot(id); },
 
   // Categorisation rules
@@ -263,13 +266,27 @@ class LocalProvider {
   }
   deleteDocument(id) { return this.store.delete('documents', id); }
 
-  // Monthly snapshots
-  listSnapshots() { return this._listFrom('snapshots'); }
+  // Monthly snapshots. A baseline drives the FIRE plan; net-worth records are
+  // a separate history used only by the dashboard trend. Both stay encrypted
+  // in the same store, distinguished by the plaintext-in-record `kind` field.
+  listSnapshots(filter) { return this._listFrom('snapshots', filter); }
+  async listBaselineSnapshots() {
+    const all = await this.listSnapshots();
+    return all.filter((s) => !s.kind || s.kind === 'baseline');
+  }
+  async listNetWorthHistory() {
+    const all = await this.listSnapshots({ kind: 'networth' });
+    return all.sort((a, b) => String(a.month || '').localeCompare(String(b.month || ''))
+      || String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+  }
   async getLatestSnapshot() {
-    const snapshots = await this.listSnapshots();
+    const snapshots = await this.listBaselineSnapshots();
     return snapshots[0] || null;
   }
   saveSnapshot(s) { return this._saveIn('snapshots', s); }
+  saveNetWorthSnapshot(s) {
+    return this._saveIn('snapshots', Object.assign({}, s, { kind: 'networth' }));
+  }
   deleteSnapshot(id) { return this.store.delete('snapshots', id); }
 
   // Categorisation rules

@@ -48,7 +48,7 @@
   }
 
   async function latestSnapshot() {
-    const snapshots = await window.DataProvider.listSnapshots();
+    const snapshots = await window.DataProvider.listBaselineSnapshots();
     return snapshots[0] || null;
   }
 

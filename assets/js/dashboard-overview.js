@@ -64,6 +64,46 @@
     }));
   }
 
+  // Encrypted month-end net-worth records plus the live current value.
+  // Missing months carry the last known value forward, so the sparkline is a
+  // real history rather than a decorative cash-flow sketch.
+  function netWorthSeries(history, accounts, count, now) {
+    const months = lastMonths(count || MONTHS, monthKey(now));
+    const values = new Map();
+    for (const record of Array.isArray(history) ? history : []) {
+      if (record && record.month && Number.isFinite(Number(record.value)) && !values.has(record.month)) {
+        values.set(record.month, Number(record.value));
+      }
+    }
+    values.set(months[months.length - 1], netWorth(accounts).value);
+    let carry = 0;
+    return months.map((month) => {
+      if (values.has(month)) carry = values.get(month);
+      return { month, value: carry };
+    });
+  }
+
+  // Returns a record when the current month is new or changed; null means the
+  // stored value already matches and no write is needed.
+  function netWorthRecord(history, worth, now) {
+    const month = monthKey(now);
+    const existing = (Array.isArray(history) ? history : []).find((r) => r && r.month === month);
+    const same = existing
+      && Number(existing.assets) === worth.assets
+      && Number(existing.liabilities) === worth.liabilities
+      && Number(existing.value) === worth.value;
+    if (same) return null;
+    const record = {
+      month,
+      assets: worth.assets,
+      liabilities: worth.liabilities,
+      value: worth.value,
+      recordedAt: new Date(now).toISOString()
+    };
+    if (existing && existing.id) record.id = existing.id;
+    return record;
+  }
+
   function pctChange(current, previous) {
     if (!Number.isFinite(previous) || previous <= 0) return null;
     return Math.round(((current - previous) / previous) * 100);
@@ -95,14 +135,21 @@
       .filter((loan) => (Number(loan && loan.principal) || 0) > 0);
     const emi = loans.reduce((sum, loan) => sum + loanEmi(loan), 0);
 
+    const trend = netWorthSeries(input.netWorthHistory, input.accounts, MONTHS, now);
+    const prior = trend.length > 1 ? trend[trend.length - 2].value : null;
+    const netWorthDelta = prior !== null
+      ? pctChange(worth.value, prior)
+      : pctChange(worth.value, worth.value - thisFlow.net);
+
     return {
       netWorth: worth,
       flows,
+      trend,
       saved: thisFlow.net,
       income: thisFlow.income,
       expense: thisFlow.expense,
       savingsDelta: pctChange(thisFlow.net, prevFlow.net),
-      netWorthDelta: pctChange(worth.value, worth.value - thisFlow.net),
+      netWorthDelta,
       invested: currentValue,
       cost: invested,
       portfolioReturn: pctChange(currentValue, invested),
@@ -111,8 +158,10 @@
     };
   }
 
-  function sparkPath(flows) {
-    const values = (Array.isArray(flows) ? flows : []).map((f) => Number(f && f.net) || 0);
+  function sparkPath(series) {
+    const values = (Array.isArray(series) ? series : []).map((point) => (
+      Number(point && (point.value != null ? point.value : point.net)) || 0
+    ));
     if (!values.length) return { line: '', area: '' };
     const min = Math.min(0, ...values);
     const max = Math.max(1, ...values);
@@ -128,7 +177,7 @@
 
   window.VMOverviewMath = {
     LIABILITY_TYPES, MONTHS, monthKey, shiftMonth, lastMonths,
-    netWorth, flowByMonth, pctChange, loanEmi, summarize, sparkPath
+    netWorth, flowByMonth, netWorthSeries, netWorthRecord, pctChange, loanEmi, summarize, sparkPath
   };
 
   (async function init() {
@@ -162,13 +211,26 @@
     }
 
     async function refresh() {
-      const [accounts, transactions, holdings, loans] = await Promise.all([
+      const now = new Date();
+      const [accounts, transactions, holdings, loans, history] = await Promise.all([
         DataProvider.listAccounts(),
         DataProvider.listTransactions(),
         DataProvider.listHoldings(),
-        DataProvider.listLoans()
+        DataProvider.listLoans(),
+        DataProvider.listNetWorthHistory()
       ]);
-      const info = summarize({ accounts, transactions, holdings, loans }, new Date());
+      const info = summarize({ accounts, transactions, holdings, loans, netWorthHistory: history }, now);
+
+      // Store one encrypted value per month; the live figure overwrites the
+      // current month until the next month begins.
+      const record = netWorthRecord(history, info.netWorth, now);
+      if (record) {
+        try {
+          await DataProvider.saveNetWorthSnapshot(record);
+        } catch (e) {
+          console.warn('Could not save net-worth history:', e);
+        }
+      }
 
       $('overviewNetWorth').textContent = money(info.netWorth.value);
       $('overviewSaved').textContent = money(info.saved);
@@ -201,11 +263,11 @@
         ? money(info.invested) + ' invested'
         : 'No holdings yet';
 
-      const paths = sparkPath(info.flows);
+      const paths = sparkPath(info.trend);
       $('overviewSparkLine').setAttribute('d', paths.line);
       $('overviewSparkArea').setAttribute('d', paths.area);
-      $('overviewSpark').setAttribute('aria-label', 'Net cash flow over the last six months: ' + info.flows
-        .map((f) => f.month + ' ' + money(f.net)).join(', '));
+      $('overviewSpark').setAttribute('aria-label', 'Net worth over the last six months: ' + info.trend
+        .map((point) => point.month + ' ' + money(point.value)).join(', '));
     }
 
     document.addEventListener('vm:transactions-changed', refresh);

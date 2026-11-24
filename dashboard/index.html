@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/css/base.css?v=27">
-<link rel="stylesheet" href="../assets/css/app.css?v=27">
+<link rel="stylesheet" href="../assets/css/base.css?v=28">
+<link rel="stylesheet" href="../assets/css/app.css?v=28">
 </head>
 <body>
 
@@ -44,6 +44,7 @@
 </nav>
 
 <main class="container">
+  <nav class="dash-rail" id="dashRail" aria-label="Dashboard sections"></nav>
   <header class="page-head">
     <p class="page-eyebrow">Dashboard</p>
     <h1 id="welcomeTitle">Your finances</h1>
@@ -56,9 +57,9 @@
       <div class="dash-head">
         <div>
           <p class="dash-label">Monthly snapshot</p>
-          <p class="dash-sub">Live · derived from your encrypted data</p>
+          <p class="dash-sub">Live · six-month history saved on this device</p>
         </div>
-        <span class="delta up" id="overviewDelta" title="Estimated from this month's net cash flow">—</span>
+        <span class="delta up" id="overviewDelta" title="Change from the previous recorded month">—</span>
       </div>
       <div class="dash-value" id="overviewNetWorth">₹0.00</div>
       <svg class="spark" id="overviewSpark" viewBox="0 0 320 96" preserveAspectRatio="none" role="img" aria-label="Net cash flow over the last six months">
@@ -392,12 +393,23 @@
 
   <!-- Transactions -->
   <div class="section-label-row" id="transactionsSection" style="margin-top:24px">
-    <span class="section-label">Recent transactions</span>
+    <span class="section-label">Transactions</span>
     <button class="pencil-btn" id="addTxPencil" type="button" aria-label="Edit transactions" title="Edit transactions"><span class="pencil-glyph" aria-hidden="true">&#9998;</span> <span class="pencil-label">Edit</span></button>
   </div>
   <div class="dash-card">
+    <div class="tx-toolbar">
+      <label class="tx-filter"><span>Search</span><input type="search" id="txSearch" placeholder="Category, note or amount"></label>
+      <label class="tx-filter"><span>Type</span><select id="txTypeFilter"><option value="all">All types</option><option value="income">Income</option><option value="expense">Expense</option></select></label>
+      <label class="tx-filter"><span>Category</span><select id="txCategoryFilter"><option value="all">All categories</option></select></label>
+      <label class="tx-filter"><span>Month</span><select id="txMonthFilter"><option value="all">All months</option></select></label>
+      <button class="outline tx-reset" id="txReset" type="button" hidden>Reset</button>
+    </div>
     <div id="txList" class="tx-list">
       <p class="empty-state">No transactions yet.</p>
+    </div>
+    <div class="tx-footer">
+      <span class="dash-card-sub" id="txCount" aria-live="polite"></span>
+      <button class="outline" id="txShowAll" type="button" hidden>Show all</button>
     </div>
     <button class="outline" id="addTxBtn" style="margin-top:12px" aria-controls="txForm" aria-expanded="false">+ Add transaction</button>
   </div>
@@ -647,7 +659,7 @@
   </form>
 
   <!-- Actions -->
-  <div class="dash-actions">
+  <div class="dash-actions" id="dataSection">
     <button class="outline" id="lockBtn">🔒 Lock</button>
     <button class="outline" id="exportBtn">Export data</button>
     <button class="outline" id="importBtn">Import data</button>
@@ -683,22 +695,23 @@
 
 <script src="../assets/js/theme.js"></script>
 <script src="../assets/js/currency.js"></script>
-<script src="../assets/js/store.js?v=27"></script>
+<script src="../assets/js/store.js?v=28"></script>
 <script src="../assets/js/crypto.js"></script>
-<script src="../assets/js/auth.js?v=27"></script>
-<script src="../assets/js/analytics.js?v=27"></script>
-<script src="../assets/js/data-provider.js?v=27"></script>
-<script src="../assets/js/finance.js?v=27"></script>
-<script src="../assets/js/plan.js?v=27"></script>
-<script src="../assets/js/app.js?v=27"></script>
-<script src="../assets/js/sw-register.js?v=27"></script>
-<script src="../assets/js/modal.js?v=27"></script>
-<script src="../assets/js/dashboard-overview.js?v=27"></script>
-<script src="../assets/js/dashboard-budget.js?v=27"></script>
-<script src="../assets/js/dashboard-insights.js?v=27"></script>
-<script src="../assets/js/dashboard.js?v=27"></script>
-<script src="../assets/js/dashboard-records.js?v=27"></script>
-<script src="../assets/js/dashboard-holdings.js?v=27"></script>
-<script src="../assets/js/dashboard-plan.js?v=27"></script>
+<script src="../assets/js/auth.js?v=28"></script>
+<script src="../assets/js/analytics.js?v=28"></script>
+<script src="../assets/js/data-provider.js?v=28"></script>
+<script src="../assets/js/finance.js?v=28"></script>
+<script src="../assets/js/plan.js?v=28"></script>
+<script src="../assets/js/app.js?v=28"></script>
+<script src="../assets/js/sw-register.js?v=28"></script>
+<script src="../assets/js/modal.js?v=28"></script>
+<script src="../assets/js/dashboard-overview.js?v=28"></script>
+<script src="../assets/js/dashboard-nav.js?v=28"></script>
+<script src="../assets/js/dashboard-budget.js?v=28"></script>
+<script src="../assets/js/dashboard-insights.js?v=28"></script>
+<script src="../assets/js/dashboard.js?v=28"></script>
+<script src="../assets/js/dashboard-records.js?v=28"></script>
+<script src="../assets/js/dashboard-holdings.js?v=28"></script>
+<script src="../assets/js/dashboard-plan.js?v=28"></script>
 </body>
 </html>
