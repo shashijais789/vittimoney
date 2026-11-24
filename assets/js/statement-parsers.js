@@ -144,13 +144,19 @@
 
   function parseMoney(raw) {
     if (raw == null || String(raw).trim() === '') return null;
-    let s = String(raw).trim().replace(/[₹$,\s]/g, '');
-    if (!s) return null;
+    let s = String(raw).trim();
     let sign = 1;
-    if (/^\(.*\)$/.test(s)) { sign = -1; s = s.slice(1, -1); }
-    if (/\bDR\b/i.test(s)) sign = -1;
-    else if (/\bCR\b/i.test(s)) sign = 1;
-    s = s.replace(/\b(CR|DR)\b/gi, '');
+    // Read CR/DR from the original text: stripping separators first turns
+    // `1,234.56 CR` into `1234.56CR`, losing the word boundary that marked
+    // the suffix, so the marker would be parsed as part of the number.
+    const marker = s.match(/(CR|DR)\s*$/i) || s.match(/\b(CR|DR)\b/i);
+    if (marker) {
+      sign = /^DR$/i.test(marker[1]) ? -1 : 1;
+      s = s.replace(marker[0], '');
+    }
+    s = s.replace(/[₹$,\s]/g, '');
+    if (!s) return null;
+    if (/^\(.*\)$/.test(s)) { sign = -sign; s = s.slice(1, -1); }
     const n = Number(s);
     if (!Number.isFinite(n)) return null;
     return Math.round(n * sign * 100) / 100;
@@ -239,10 +245,16 @@
   }
 
   function monthFromFy(value) {
-    const match = String(value || '').match(/(\d{4})[-/](\d{2,4})/);
+    const s = String(value || '').trim();
+    if (/^\d{4}-(0[1-9]|1[0-2])$/.test(s)) return s; // already an explicit month
+    const match = s.match(/\b(\d{4})\s*[-/]\s*(\d{2}|20\d{2})\b/);
     if (!match) return '';
-    const end = match[2].length === 2 ? '20' + match[2] : match[2];
-    return end + '-' + String(match[1]).slice(-2); // FY ending month; metadata only
+    const start = Number(match[1]);
+    const end = match[2].length === 2 ? 2000 + Number(match[2]) : Number(match[2]);
+    // Indian financial years end in March of the second year. Anything else
+    // is unknown and must never leak an invalid YYYY-MM into metadata.
+    if (!(end >= 2000) || end - start !== 1) return '';
+    return end + '-03';
   }
 
   function locateHeader(rows, signature) {

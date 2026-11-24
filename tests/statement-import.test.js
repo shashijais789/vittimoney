@@ -133,6 +133,67 @@
     return 'loan months/rate, PPF ₹1,97,000, EPF ₹2,10,000';
   });
 
+  await check('parseMoney accepts CR/DR suffixes after separators', function () {
+    eq(P.parseMoney('1,234.56 CR'), 1234.56);
+    eq(P.parseMoney('250 DR'), -250);
+    eq(P.parseMoney('₹2,000.00 DR'), -2000);
+    eq(P.parseMoney('DR 250'), -250);
+    eq(P.parseMoney('(1,234.56)'), -1234.56);
+    return 'CR/DR suffixes parsed before separator stripping';
+  });
+
+  await check('bank CSV keeps CR/DR suffix rows with the right sign', function () {
+    const text = [
+      'Date,Description,Amount,Balance',
+      '2026-11-01,Opening balance,,100000',
+      '2026-11-02,Refund credit,"1,234.56 CR",101234.56',
+      '2026-11-03,Coffee shop,250 DR,100984.56'
+    ].join('\n');
+    const detection = P.detectType('suffix.csv', text);
+    ok(detection.ok, 'detection failed: ' + detection.reason);
+    const raw = P.parseBankCsv(text, { headerIndex: detection.headerIndex, filenameHint: true });
+    ok(raw.ok, 'parse failed: ' + raw.error);
+    eq(raw.rows.length, 2);
+    eq(raw.rows[0].type, 'income');
+    eq(raw.rows[0].amount, 1234.56);
+    eq(raw.rows[1].type, 'expense');
+    eq(raw.rows[1].amount, 250);
+    return '₹1,234.56 CR income, ₹250 DR expense';
+  });
+
+  await check('PPF/EPF FY maps to a valid YYYY-MM periodMonth', function () {
+    const ppfRaw = P.parsePpfCsv(PPF, { filenameHint: true });
+    const epfRaw = P.parseEpfCsv(EPF, { filenameHint: true });
+    const month = /^\d{4}-(0[1-9]|1[0-2])$/;
+    ok(month.test(ppfRaw.summary.periodMonth), 'PPF periodMonth invalid: ' + ppfRaw.summary.periodMonth);
+    ok(month.test(epfRaw.summary.periodMonth), 'EPF periodMonth invalid: ' + epfRaw.summary.periodMonth);
+    eq(ppfRaw.summary.periodMonth, '2026-03');
+    eq(epfRaw.summary.periodMonth, '2026-03');
+    const unknown = P.parsePpfCsv([
+      'Financial Year,Opening Balance,Contribution,Interest,Closing Balance',
+      '2026-25,1,2,3,10'
+    ].join('\n'), {});
+    eq(unknown.summary.periodMonth, '');
+    return 'FY 2025-26 → 2026-03; invalid FY omitted';
+  });
+
+  await check('invalid rows are counted as skipped while valid rows survive', function () {
+    const text = [
+      'Date,Description,Debit,Credit,Balance',
+      '2026-11-01,Opening balance,,,100000',
+      '2026-11-02,Coffee shop,250,,99750',
+      '2026-11-03,Bad amount,abc,,99750',
+      '2026-11-04,Salary credit,,50000,149750'
+    ].join('\n');
+    const raw = P.parseBankCsv(text, { filenameHint: true });
+    ok(raw.ok, 'parse failed: ' + raw.error);
+    eq(raw.rows.length, 2);
+    eq(raw.parseErrors, 1);
+    const normalised = P.normalise('bank-csv', raw, text);
+    eq(normalised.parseErrors, 1);
+    return '2 valid rows, 1 skipped';
+  });
+
   await check('rollback plan captures written ids and balances before', function () {
     const targets = [
       { store: 'transactions', record: { id: 'tx-1' } },

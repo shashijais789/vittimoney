@@ -12,7 +12,6 @@ const PAGES = [
   '/terms.html',
   '/about/index.html',
   '/tools/index.html',
-  '/calculators/index.html',
   '/calculators/fire-number/index.html',
   '/calculators/home-loan/index.html',
   '/calculators/income-tax/index.html',
@@ -49,6 +48,33 @@ for (const url of PAGES) {
     expect(errors, `${url} console errors`).toEqual([]);
   });
 }
+
+// This legacy URL is a client-side redirect, so it must not be treated as a
+// normal rendered page (the generic assertions above would run on Tools).
+test('calculators/index.html redirects to /tools/index.html', async ({ page }) => {
+  const errors = attachDiagnostics(page);
+  await stubExternal(page);
+  await page.goto('/calculators/index.html', { waitUntil: 'domcontentloaded' }).catch((err) => {
+    // location.replace while the document is still loading can abort the
+    // original navigation in Chromium; the destination is what matters.
+    if (!/ERR_ABORTED|interrupted/i.test(String(err.message))) throw err;
+  });
+  await page.waitForURL(/\/tools\/index\.html$/);
+  expect(new URL(page.url()).pathname).toBe('/tools/index.html');
+  await expect(page).toHaveTitle(/Tools/);
+  expect(errors).toEqual([]);
+});
+
+test('public tools page has no horizontal overflow at 390px', async ({ page }) => {
+  await stubExternal(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/tools/index.html');
+  const widths = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: window.innerWidth,
+  }));
+  expect(widths.scrollWidth, `document scrollWidth ${widths.scrollWidth} at 390px`).toBeLessThanOrEqual(widths.innerWidth + 1);
+});
 
 test('protected dashboard redirects to login with a safe return path', async ({ page }) => {
   const errors = attachDiagnostics(page);

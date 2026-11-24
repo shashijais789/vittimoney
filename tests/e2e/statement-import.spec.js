@@ -49,6 +49,35 @@ const SENSITIVE_CSV = [
   '2026-11-02,Payment to account 987654321012,250,,99750',
 ].join('\n');
 
+const SUFFIX_CSV = [
+  'Date,Description,Amount,Balance',
+  '2026-11-01,Opening balance,,100000',
+  '2026-11-02,Refund credit,"1,234.56 CR",101234.56',
+  '2026-11-03,Coffee shop,250 DR,100984.56',
+].join('\n');
+
+const OVERLAP_CSV = BANK_CSV + '\n2026-11-05,Extra purchase,300,,145450';
+
+const MIXED_CSV = [
+  'Date,Description,Debit,Credit,Balance',
+  '2026-11-01,Opening balance,,,100000',
+  '2026-11-02,Coffee shop,250,,99750',
+  '2026-11-03,Bad amount,abc,,99750',
+  '2026-11-04,Salary credit,,50000,149750',
+].join('\n');
+
+const NO_ID_CSV_A = [
+  'ACCOUNT STATEMENT · HDFC Bank · Period 2026-11',
+  'Date,Description,Debit,Credit,Balance',
+  '2026-11-02,Coffee shop,250,,99750',
+].join('\n');
+
+const NO_ID_CSV_B = [
+  'ACCOUNT STATEMENT · HDFC Bank · Period 2026-12',
+  'Date,Description,Debit,Credit,Balance',
+  '2026-12-02,Tea shop,100,,99850',
+].join('\n');
+
 function escapeHtml(value) {
   return String(value).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 }
@@ -97,6 +126,31 @@ test.describe('statement import', () => {
     await expect(page.locator('#txList')).toContainText('Coffee shop');
     await expect(page.locator('#txCount')).toHaveText('Showing 3 of 3 transactions');
     await expect(page.locator('#accountsList')).toContainText('1,48,750.00');
+    expect(errors).toEqual([]);
+  });
+
+  test('bank CSV applies CR/DR suffixes after amount separators', async ({ page }) => {
+    const errors = attachDiagnostics(page);
+    await addAccount(page, { name: 'Suffix Account', balance: '100000' });
+
+    await openImport(page);
+    await upload(page, 'suffix.csv', SUFFIX_CSV);
+    await expect(page.locator('#importStatusMsg')).toContainText('Parsed bank-csv');
+    await expect(page.locator('.import-row-type[data-row="0"]')).toHaveValue('income');
+    await expect(page.locator('.import-row-amount[data-row="0"]')).toHaveValue('1234.56');
+    await expect(page.locator('.import-row-type[data-row="1"]')).toHaveValue('expense');
+    await expect(page.locator('.import-row-amount[data-row="1"]')).toHaveValue('250');
+    await page.click('#saveImportBtn');
+    await expect(page.locator('#importStatusMsg')).toContainText('Imported 2 transaction(s)');
+    await page.click('#cancelImportBtn');
+
+    const rows = await page.evaluate(() => DataProvider.listTransactions()
+      .then((all) => all.map((t) => ({ note: t.note, type: t.type, amount: t.amount }))));
+    expect(rows).toHaveLength(2);
+    expect(rows).toEqual(expect.arrayContaining([
+      { note: 'Refund credit', type: 'income', amount: 1234.56 },
+      { note: 'Coffee shop', type: 'expense', amount: 250 },
+    ]));
     expect(errors).toEqual([]);
   });
 
@@ -210,6 +264,29 @@ test.describe('statement import', () => {
     await expect(page.locator('#txCount')).toHaveText('Showing 3 of 3 transactions');
   });
 
+  test('overlapping rows in another file are flagged duplicate and unchecked', async ({ page }) => {
+    await addAccount(page, { name: 'Overlap Account', balance: '100000' });
+    await openImport(page);
+    await upload(page, 'first.csv', BANK_CSV);
+    await page.click('#saveImportBtn');
+    await expect(page.locator('#importStatusMsg')).toContainText('Imported 3 transaction(s)');
+    await page.click('#cancelImportBtn');
+
+    await openImport(page);
+    await upload(page, 'second.csv', OVERLAP_CSV);
+    await expect(page.locator('#importStatusMsg')).toContainText('Parsed bank-csv');
+    await expect(page.locator('#importDuplicateWarning')).toBeVisible();
+    await expect(page.locator('#importDuplicateWarning')).toContainText('Some rows match records already');
+    const atm = page.locator('.import-row[data-row="2"]'); // ₹1,000 ATM row
+    await expect(atm.locator('.row-status')).toHaveText('Duplicate');
+    await expect(atm.locator('.import-row-include')).not.toBeChecked();
+    await expect(page.locator('#saveImportBtn')).toHaveText('Save 1 reviewed row');
+    await page.click('#saveImportBtn');
+    await expect(page.locator('#importStatusMsg')).toContainText('Imported 1 transaction(s)');
+    await page.click('#cancelImportBtn');
+    await expect(page.locator('#txCount')).toHaveText('Showing 4 of 4 transactions');
+  });
+
   test('editable rows apply type, amount, account and category changes', async ({ page }) => {
     const errors = attachDiagnostics(page);
     await addAccount(page, { name: 'Primary Account', balance: '100000' });
@@ -309,6 +386,27 @@ test.describe('statement import', () => {
     expect(json).toMatch(/"fileHash": "[a-f0-9]{64}"/);
   });
 
+  test('skipped rows are reported prominently and never written', async ({ page }) => {
+    const errors = attachDiagnostics(page);
+    await addAccount(page, { name: 'Mixed Account', balance: '100000' });
+    await openImport(page);
+    await upload(page, 'mixed.csv', MIXED_CSV);
+    await expect(page.locator('#importStatusMsg')).toContainText('Parsed bank-csv');
+    await expect(page.locator('#importWarnings')).toBeVisible();
+    await expect(page.locator('#importWarnings')).toContainText('1 row could not be parsed and was skipped');
+    await expect(page.locator('#importPreview')).toContainText('Coffee shop');
+    await expect(page.locator('#importPreview')).not.toContainText('Bad amount');
+    await page.click('#saveImportBtn');
+    await expect(page.locator('#importStatusMsg')).toContainText('Imported 2 transaction(s)');
+    await page.click('#cancelImportBtn');
+    await expect(page.locator('#txCount')).toHaveText('Showing 2 of 2 transactions');
+    await expect(page.locator('#txList')).not.toContainText('Bad amount');
+    const audit = await page.evaluate(() => DataProvider.listImportBatches()
+      .then((all) => all.find((batch) => batch.status === 'approved')));
+    expect(audit.parseErrors).toBe(1);
+    expect(errors).toEqual([]);
+  });
+
   test('import analytics stay metadata-only when local insights are enabled', async ({ page }) => {
     await page.evaluate(() => window.Analytics.setLocalConsent(true));
     await addAccount(page, { name: 'Analytics Account', balance: '100000' });
@@ -317,15 +415,24 @@ test.describe('statement import', () => {
     await page.click('#saveImportBtn');
     await expect(page.locator('#importStatusMsg')).toContainText('Imported 3 transaction(s)');
 
+    await page.click('#cancelImportBtn');
+    await page.click('#importHoldingsBtn');
+    await upload(page, 'ppf.csv', PPF_CSV);
+    await page.click('#saveImportBtn');
+    await expect(page.locator('#importStatusMsg')).toContainText('Imported holding summary');
+    await page.click('#cancelImportBtn');
+
     await expect.poll(async () => page.evaluate(() => (
       window.Analytics.listEvents().then((events) => events.filter((e) => e.type === 'import_event').length)
-    ))).toBeGreaterThan(1);
+    ))).toBeGreaterThan(3);
     const events = await page.evaluate(() => window.Analytics.listEvents()
       .then((all) => all.filter((e) => e.type === 'import_event').map((e) => e.payload)));
     for (const payload of events) {
       expect(Object.keys(payload).sort()).toEqual(['parseStatus', 'periodMonth', 'rowCountBand', 'sourceKind']);
+      expect(payload.periodMonth).toMatch(/^\d{4}-(0[1-9]|1[0-2])$/);
       expect(JSON.stringify(payload)).not.toMatch(/Coffee|bank\.csv|98765|250/);
     }
+    expect(events.map((e) => e.periodMonth)).toContain('2026-03');
   });
 
   test('accounts section imports only the account, not statement transactions', async ({ page }) => {
@@ -343,6 +450,28 @@ test.describe('statement import', () => {
     await expect(page.locator('#accountsList')).toContainText('HDFC Bank ••1234');
     await expect(page.locator('#accountsList')).toContainText('99,750.00');
     await expect(page.locator('#txCount')).toHaveText('No transactions yet.');
+    expect(errors).toEqual([]);
+  });
+
+  test('two same-bank statements without a masked ID create two accounts', async ({ page }) => {
+    const errors = attachDiagnostics(page);
+    await page.click('#importAccountsBtn');
+    await upload(page, 'account-a.csv', NO_ID_CSV_A);
+    await expect(page.locator('#importStatusMsg')).toContainText('Parsed bank-csv');
+    await page.click('#saveImportBtn');
+    await expect(page.locator('#importStatusMsg')).toContainText('Imported 1 account from the statement.');
+    await page.click('#cancelImportBtn');
+
+    await page.click('#importAccountsBtn');
+    await upload(page, 'account-b.csv', NO_ID_CSV_B);
+    await page.click('#saveImportBtn');
+    await expect(page.locator('#importStatusMsg')).toContainText('Imported 1 account from the statement.');
+    await page.click('#cancelImportBtn');
+
+    const accounts = await page.evaluate(() => DataProvider.listAccounts()
+      .then((all) => all.map((a) => ({ name: a.name, statementKey: a.statementKey }))));
+    expect(accounts.filter((a) => a.name === 'HDFC Bank (imported)')).toHaveLength(2);
+    expect(new Set(accounts.map((a) => a.statementKey)).size).toBe(2);
     expect(errors).toEqual([]);
   });
 

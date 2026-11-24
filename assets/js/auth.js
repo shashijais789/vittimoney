@@ -14,17 +14,37 @@ const Auth = {
     if (saved) {
       try {
         const { profileId, keyBytes } = JSON.parse(saved);
-        if (!Array.isArray(keyBytes)) throw new Error('bad session');
+        if (!Array.isArray(keyBytes) || keyBytes.length !== 32) throw new Error('bad session');
         const profile = await Store.get('profiles', profileId);
-        if (profile) {
-          this.currentKey = await VMCrypto.importKey(keyBytes);
-          this.currentProfile = profile;
-          this.currentProfileId = profileId;
-        } else {
-          sessionStorage.removeItem('vm_session');
+        if (!profile) throw new Error('bad session');
+        const key = await VMCrypto.importKey(keyBytes);
+        // A 32-byte value alone is not proof that the session belongs to this
+        // profile. Verify the passphrase derivation token before trusting it.
+        let valid = false;
+        try {
+          valid = (await VMCrypto.decrypt(key, profile.verify)) === 'vittimoney-verify';
+        } catch (e) {
+          valid = false;
         }
+        if (!valid) throw new Error('bad session');
+        this.currentKey = key;
+        this.currentProfile = profile;
+        this.currentProfileId = profileId;
       } catch (e) {
+        this.currentProfile = null;
+        this.currentKey = null;
+        this.currentProfileId = null;
         sessionStorage.removeItem('vm_session');
+        // app.js also gates protected pages; redirect here as well so a
+        // tampered session never leaves a protected page half-rendered.
+        const requiresAuth = (document.body && document.body.dataset.requiresAuth === 'true') ||
+          (document.documentElement && document.documentElement.dataset.requiresAuth === 'true');
+        if (requiresAuth && window.VMRedirect && window.VM_BASE) {
+          const target = window.location.pathname + window.location.search + window.location.hash;
+          window.location.replace(window.VMRedirect(
+            window.VM_BASE + 'login/index.html?redirect=' + encodeURIComponent(target)
+          ));
+        }
       }
     }
   },

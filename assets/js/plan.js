@@ -166,7 +166,8 @@
     if (inputs.salaried == null) inputs.salaried = DEFAULTS.salaried;
 
     // A baseline edit replaces the current snapshot, not the user's history.
-    if (existing && existing.id) await window.DataProvider.deleteSnapshot(existing.id);
+    // Write the replacement first: deleting the old baseline up front would
+    // leave the plan with no snapshot if the save failed.
     const saved = await window.DataProvider.saveSnapshot({
       kind: 'baseline',
       month: monthKey(),
@@ -174,6 +175,15 @@
       fireGoalId: goal.id,
       inputs
     });
+    if (existing && existing.id && existing.id !== saved.id) {
+      try {
+        await window.DataProvider.deleteSnapshot(existing.id);
+      } catch (e) {
+        // The new baseline is already durable; a stale copy is preferable to
+        // losing the edit entirely.
+        console.warn('Could not remove the previous baseline:', e.message);
+      }
+    }
 
     // Insights are best-effort: a storage error must not make a saved plan
     // look unsaved to the user.

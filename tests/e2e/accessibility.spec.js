@@ -55,4 +55,112 @@ test.describe('accessibility', () => {
     await expect(page.locator('#importStatusMsg')).toContainText('Parsed bank-csv');
     await audit(page, 'mobile import');
   });
+
+  test('loan modal is accessible', async ({ page }) => {
+    await page.click('#addLoanBtn');
+    await expect(page.locator('#loanName')).toBeFocused();
+    await audit(page, 'loan modal');
+  });
+
+  test('modal traps Tab and Shift+Tab and makes the background inert', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+    await addAccount(page, { name: 'Trap Account', balance: '1000' });
+    await page.click('#addAccountBtn');
+    await expect(page.locator('.vm-modal-dialog')).toBeVisible();
+    await expect(page.locator('#accName')).toBeFocused();
+
+    const backgroundState = await page.evaluate(() => {
+      const child = document.querySelector('#addAccountBtn').closest('body > *');
+      return { inert: child && child.inert === true, tag: child && child.tagName };
+    });
+    expect(backgroundState.inert, `background ${backgroundState.tag} must be inert`).toBe(true);
+
+    const selector = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+    const count = await page.evaluate((sel) => {
+      const dialog = document.querySelector('.vm-modal-dialog');
+      const nodes = Array.from(dialog.querySelectorAll(sel))
+        .filter((node) => node.offsetParent !== null || node === document.activeElement);
+      nodes.forEach((node, i) => node.setAttribute('data-test-focus-index', String(i)));
+      return nodes.length;
+    }, selector);
+    expect(count).toBeGreaterThan(1);
+
+    async function focused() {
+      return page.evaluate(() => {
+        const el = document.activeElement;
+        return {
+          inDialog: Boolean(el.closest('.vm-modal-dialog')),
+          index: el.getAttribute('data-test-focus-index'),
+          id: el.id || el.tagName,
+        };
+      });
+    }
+
+    let current = await focused();
+    expect(current.inDialog, 'initial focus must be inside the dialog').toBe(true);
+    let currentIndex = Number(current.index);
+    expect(Number.isInteger(currentIndex)).toBe(true);
+
+    for (let step = 0; step < count + 2; step++) {
+      await page.keyboard.press('Tab');
+      const next = await focused();
+      expect(next.inDialog, `Tab moved focus to ${next.id} at step ${step}`).toBe(true);
+      const nextIndex = Number(next.index);
+      expect(nextIndex, `Tab did not cycle at step ${step}`).toBe((currentIndex + 1) % count);
+      currentIndex = nextIndex;
+    }
+
+    await page.evaluate(() => {
+      document.querySelector('.vm-modal-dialog [data-test-focus-index="0"]').focus();
+    });
+    await page.keyboard.press('Shift+Tab');
+    const back = await focused();
+    expect(back.inDialog, 'Shift+Tab moved focus outside the dialog').toBe(true);
+    expect(back.index, 'Shift+Tab must wrap from first to last').toBe(String(count - 1));
+
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.vm-modal-dialog')).toBeHidden();
+    const restored = await page.evaluate(() => {
+      const child = document.querySelector('#addAccountBtn').closest('body > *');
+      return child && child.inert === false;
+    });
+    expect(restored, 'background must be restored after close').toBe(true);
+    expect(errors).toEqual([]);
+  });
+
+  test('dashboard has no horizontal overflow at 390px', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await addAccount(page, { name: 'Responsive Account', balance: '100000' });
+    const widths = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    }));
+    expect(widths.scrollWidth, `document scrollWidth ${widths.scrollWidth} at 390px`).toBeLessThanOrEqual(widths.innerWidth + 1);
+  });
+
+  test('export download keeps its blob URL alive through the download', async ({ page }) => {
+    await addAccount(page, { name: 'Export Account', balance: '1000' });
+    await page.evaluate(() => {
+      window.__vmRevokes = [];
+      const revoke = URL.revokeObjectURL.bind(URL);
+      URL.revokeObjectURL = function (url) {
+        window.__vmRevokes.push(url);
+        return revoke(url);
+      };
+    });
+
+    const downloadPromise = page.waitForEvent('download');
+    await page.click('#exportBtn');
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toMatch(/^vittimoney-export-\d{4}-\d{2}-\d{2}\.json$/);
+
+    // A synchronous revoke lands before the download event; the deferral must
+    // not fire during this test (the production delay is 60 seconds).
+    expect(await page.evaluate(() => window.__vmRevokes.length), 'object URL revoked too early').toBe(0);
+
+    const data = JSON.parse(fs.readFileSync(await download.path(), 'utf8'));
+    expect(data.schemaVersion).toBe(2);
+    expect(data.profile.name).toBe('Shashi');
+  });
 });

@@ -10,7 +10,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const EXPECTED_VERSION = 39;
+const EXPECTED_VERSION = 40;
 const SKIP = new Set([
   '.git', 'node_modules', 'playwright-report', 'test-results',
   'vendor', 'check-static.js',
@@ -21,6 +21,27 @@ const STATEMENT_MODULES = [
   'assets/js/statement-import.js',
 ];
 const failures = [];
+const VERSION_QUERY = /[?&]v=(\d+)/g;
+
+function versionQueries(src) {
+  return src.match(VERSION_QUERY) || [];
+}
+
+function staleVersionQueries(src) {
+  return versionQueries(src).filter((query) => (
+    Number(query.split('=')[1]) !== EXPECTED_VERSION
+  ));
+}
+
+// Self-test: prove the shared detector actually catches a stale version before
+// we trust it to guard HTML and sw.js. Runs in-memory, never touches a file.
+(function selfTestVersionGate() {
+  const probe = `./probe.js?v=${EXPECTED_VERSION}&other.js?v=${EXPECTED_VERSION + 1}`;
+  const found = staleVersionQueries(probe);
+  if (found.length !== 1 || !found[0].endsWith(`v=${EXPECTED_VERSION + 1}`)) {
+    failures.push('check-static self-test: stale ?v= detector is broken');
+  }
+})();
 
 function walk(dir, out = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -63,8 +84,7 @@ for (const file of htmlFiles) {
   if (rootAbsolute.length) failures.push(`${rel}: root-absolute links: ${rootAbsolute.join(', ')}`);
   const inline = html.match(/<script\b(?![^>]*\bsrc\s*=)[^>]*>/gi) || [];
   if (inline.length) failures.push(`${rel}: inline script tags: ${inline.join(', ')}`);
-  const stale = html.match(/[?&]v=(\d+)/g) || [];
-  for (const query of stale) {
+  for (const query of versionQueries(html)) {
     const version = Number(query.split('=')[1]);
     if (version !== EXPECTED_VERSION) failures.push(`${rel}: stale cache version ${query} (expected v${EXPECTED_VERSION})`);
   }
@@ -73,6 +93,17 @@ for (const file of htmlFiles) {
 const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 if (!sw.includes(`vittimoney-v${EXPECTED_VERSION}`)) {
   failures.push(`sw.js: expected CACHE_NAME vittimoney-v${EXPECTED_VERSION}`);
+}
+// Service-worker precache URLs are versioned too. A stale ?v= there silently
+// serves old assets even when every HTML page is current, so gate it here as
+// well. vendor files are intentionally unversioned and are skipped by the
+// regex, which only reports versions that are present but wrong.
+if (!versionQueries(sw).length) {
+  failures.push('sw.js: no versioned precache URLs found');
+}
+for (const query of versionQueries(sw)) {
+  const version = Number(query.split('=')[1]);
+  if (version !== EXPECTED_VERSION) failures.push(`sw.js: stale cache version ${query} (expected v${EXPECTED_VERSION})`);
 }
 
 try {

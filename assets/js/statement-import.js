@@ -242,7 +242,14 @@
     if (!checked || !checked.ok) return (checked && checked.error) || 'Statement failed validation.';
     parsed = checked;
     parsed.fileKind = currentFileIsPdf ? 'pdf' : 'csv';
-    parsed.statementKey = statementKey(parsed.type, parsed.summary);
+    parsed.statementKey = statementKey(parsed.type, parsed.summary,
+      isAccountsScope() ? currentFileHash.slice(0, 16) : '');
+    if (parsed.parseErrors > 0) {
+      const noun = parsed.parseErrors === 1 ? 'row' : 'rows';
+      const verb = parsed.parseErrors === 1 ? 'was' : 'were';
+      parsed.warnings.unshift(parsed.parseErrors + ' ' + noun +
+        ' could not be parsed and ' + verb + ' skipped. Check the source file before saving.');
+    }
     if (isAccountsScope()) {
       const s = parsed.summary || {};
       const label = parsed.type === 'credit-card-csv' ? 'Card' : 'Bank';
@@ -339,11 +346,17 @@
     if (error) await rejectFile(error, 0, { sourceKind: detection.sourceKind });
   }
 
-  function statementKey(type, summary) {
+  function statementKey(type, summary, differentiator) {
     const s = summary || {};
     const id = s.maskedId || '';
-    if (type === 'bank-csv') return 'bank:' + String(s.institution || 'Bank') + ':' + id;
-    if (type === 'credit-card-csv') return 'card:' + String(s.institution || 'Card') + ':' + id;
+    if (type === 'bank-csv' || type === 'credit-card-csv') {
+      const prefix = type === 'credit-card-csv' ? 'card:' : 'bank:';
+      const label = String(s.institution || (type === 'credit-card-csv' ? 'Card' : 'Bank'));
+      // A masked ID is the natural account identity. Without one, fall back to
+      // a stable file differentiator so two same-bank statements do not upsert
+      // into a single account, while re-importing one file still updates it.
+      return prefix + label + ':' + (id || differentiator || '');
+    }
     if (type === 'home-loan-csv') return 'loan:' + String(s.lender || 'Home loan') + ':' + id;
     if (type === 'ppf-csv') return 'ppf:' + (id || 'PPF');
     if (type === 'epf-csv') return 'epf:' + (id || 'EPF');
@@ -359,15 +372,23 @@
       batch.periodMonth === parsed.periodMonth
     ));
     parsed.fileDuplicate = fileDuplicate;
-    const transactionKeys = new Set(existingTransactions.map((txn) => P().fingerprint(txn)));
+    const transactionKeys = new Set();
+    for (const txn of existingTransactions) {
+      transactionKeys.add(P().fingerprint(txn));
+      // Generated fingerprints are stored as statementKey without redaction;
+      // matching on them keeps duplicates detectable across different files.
+      if (txn.statementKey) transactionKeys.add(txn.statementKey);
+    }
     const summaryDuplicate = existingLoans.concat(existingHoldings)
       .some((record) => record.statementKey === parsed.statementKey);
     parsed.rows.forEach((row, index) => {
       if (parsed.type === 'bank-csv' || parsed.type === 'credit-card-csv') {
-        row.duplicate = transactionKeys.has(P().fingerprint({
-          accountId: row.accountId || parsed.statementAccountId || '',
-          date: row.date, amount: row.amount, reference: row.reference || ''
-        }));
+        const accountId = row.accountId || parsed.statementAccountId || '';
+        const fingerprint = P().fingerprint({
+          accountId, date: row.date, amount: row.amount, reference: row.reference || ''
+        });
+        const key = row.reference || P().fingerprint({ accountId, date: row.date, amount: row.amount });
+        row.duplicate = transactionKeys.has(key) || transactionKeys.has(fingerprint);
       } else {
         row.duplicate = summaryDuplicate;
       }
@@ -448,8 +469,11 @@
     const warnings = $('importWarnings');
     const duplicate = $('importDuplicateWarning');
     if (warnings) {
-      warnings.hidden = !parsed || !parsed.warnings.length;
-      warnings.textContent = parsed && parsed.warnings.length ? parsed.warnings.join(' ') : '';
+      const text = parsed && parsed.warnings.length ? parsed.warnings.join(' ') : '';
+      warnings.hidden = !text;
+      warnings.textContent = text;
+      if (text) warnings.setAttribute('role', 'status');
+      else warnings.removeAttribute('role');
     }
     if (duplicate) {
       const text = parsed && parsed.fileDuplicate
@@ -650,12 +674,16 @@
       for (const row of rows) {
         const accountId = row.accountId || parsed.statementAccountId || accounts[0].id;
         if (!accounts.some((account) => account.id === accountId)) throw new Error('Choose a valid target account for every row.');
-        const key = row.reference || P().fingerprint({ accountId, date: row.date, amount: row.amount });
+        // Generated fingerprints contain only an internal account id, date
+        // and amount (no raw note): keep them out of redaction so the same
+        // row is recognisable in a later, differently hashed file.
+        const generatedKey = P().fingerprint({ accountId, date: row.date, amount: row.amount });
+        const key = row.reference || generatedKey;
         targets.push({
           store: 'transactions',
           action: 'create',
           sourceKind: parsed.sourceKind,
-          statementKey: cleanString(key),
+          statementKey: key,
           record: {
             type: row.type === 'income' ? 'income' : 'expense',
             amount: Math.abs(Number(row.amount) || 0),
@@ -663,7 +691,7 @@
             date: row.date,
             category: CATEGORIES.some(([value]) => value === row.category) ? row.category : 'other',
             note: cleanString(row.note),
-            reference: cleanString(row.reference || key),
+            reference: row.reference ? cleanString(row.reference) : generatedKey,
             batchIdSource: 'statement-import'
           }
         });
@@ -742,6 +770,7 @@
       fileHash: parsed.fileHash,
       periodMonth: parsed.periodMonth || nowMonth(),
       confidence: parsed.confidence,
+      parseErrors: parsed.parseErrors || 0,
       summary: safeSummary,
       rows: auditRows,
       targets

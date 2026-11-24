@@ -28,7 +28,10 @@ async function stubExternal(page) {
     route.fulfill({ status: 200, body: '' }));
 }
 
-async function createProfile(page, opts = {}) {
+// Create a profile from the login page that is already open. Used for the
+// second profile in isolation tests; the first profile keeps the approved
+// Shashi / 12345678 credentials from PROFILE.
+async function createProfileFromLogin(page, opts = {}) {
   const {
     name = PROFILE.name,
     passphrase = PROFILE.passphrase,
@@ -36,8 +39,6 @@ async function createProfile(page, opts = {}) {
     dob = '1990-01-01',
     expenses = '40000',
   } = opts;
-  await stubExternal(page);
-  await page.goto('/login/index.html');
   await expect(page.locator('#unlockPass')).toBeVisible();
   await page.click('#showCreate');
   await expect(page.locator('#createForm')).toBeVisible();
@@ -52,6 +53,40 @@ async function createProfile(page, opts = {}) {
   await page.click('#onboardingBtn');
   await page.waitForURL(/\/dashboard\/index\.html/);
   await expect(page.locator('#welcomeTitle')).toHaveText('Hi, ' + name);
+}
+
+async function createProfile(page, opts = {}) {
+  await stubExternal(page);
+  await page.goto('/login/index.html');
+  await createProfileFromLogin(page, opts);
+}
+
+async function lockToLogin(page) {
+  await page.click('#lockBtn');
+  await page.waitForURL(/\/login\/index\.html/);
+  await expect(page.locator('#unlockPass')).toBeVisible();
+}
+
+async function unlockProfile(page, { name, passphrase = PROFILE.passphrase }) {
+  await expect(page.locator('#unlockPass')).toBeVisible();
+  const select = page.locator('select#profileSelect');
+  if (await select.count()) await select.selectOption({ label: name });
+  await page.fill('#unlockPass', passphrase);
+  await page.click('#unlockBtn');
+  await page.waitForURL(/\/dashboard\/index\.html/);
+  await expect(page.locator('#welcomeTitle')).toHaveText('Hi, ' + name);
+}
+
+async function openDeleteForm(page) {
+  await page.click('#deleteProfileBtn');
+  await expect(page.locator('#deleteProfileForm')).toBeVisible();
+}
+
+async function deleteProfile(page, passphrase) {
+  await openDeleteForm(page);
+  await page.fill('#deletePass', passphrase);
+  await page.click('#confirmDeleteBtn');
+  await page.waitForURL(/\/login\/index\.html/);
 }
 
 async function openDashboard(page) {
@@ -86,6 +121,11 @@ module.exports = {
   attachDiagnostics,
   stubExternal,
   createProfile,
+  createProfileFromLogin,
+  lockToLogin,
+  unlockProfile,
+  openDeleteForm,
+  deleteProfile,
   openDashboard,
   addAccount,
   addTransaction,

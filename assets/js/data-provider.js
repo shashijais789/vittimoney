@@ -285,7 +285,10 @@ class LocalProvider {
 
   _batchDeleters() {
     return {
-      accounts: (id) => this.deleteAccount(id),
+      // Undoing an import removes only the account row it created. The public
+      // deleteAccount() cascade is for an explicit user delete: using it here
+      // would silently erase transactions the user added after the import.
+      accounts: (id) => this.store.delete('accounts', id),
       transactions: (id) => this.deleteTransaction(id),
       loans: (id) => this.deleteLoan(id),
       holdings: (id) => this.deleteHolding(id)
@@ -380,7 +383,18 @@ class LocalProvider {
       const savedBatch = await this._saveIn('documents', documentRecord);
       return { batch: savedBatch, writtenIds: written };
     } catch (error) {
-      await this._rollbackWritten(written, balanceBefore, prior).catch(() => {});
+      try {
+        await this._rollbackWritten(written, balanceBefore, prior);
+      } catch (rollbackError) {
+        const failure = new Error(
+          'Import failed (' + (error.message || 'unknown error') +
+          ') and could not be fully undone: ' + (rollbackError.message || 'unknown rollback error') +
+          '. Some records may have been saved; review your data before retrying.'
+        );
+        failure.importError = error;
+        failure.rollbackError = rollbackError;
+        throw failure;
+      }
       throw error;
     }
   }
@@ -484,6 +498,72 @@ class LocalProvider {
     }, null, 2);
   }
 
+  _freshId(used) {
+    let id;
+    do { id = this.crypto.generateId(); } while (used.has(id));
+    used.add(id);
+    return id;
+  }
+
+  // IndexedDB keys are global across profiles, so an import can never reuse
+  // the ids in a backup file. Collect every existing key before allocating new
+  // ones, including other profiles' records and settings keys.
+  async _usedIds() {
+    const used = new Set();
+    const stores = [
+      'profiles', 'accounts', 'transactions', 'loans', 'goals', 'settings',
+      'calculatorRuns', 'sips', 'budgets', 'holdings', 'documents',
+      'snapshots', 'categoryRules'
+    ];
+    for (const name of stores) {
+      for (const record of await this.store.getAll(name)) {
+        if (record && record.id) used.add(record.id);
+        if (name === 'settings' && record && record.profileId) used.add(record.profileId);
+      }
+    }
+    return used;
+  }
+
+  // Remap every identifier that points at another imported record. Unknown
+  // strings are left alone, so statement fingerprints and free-text references
+  // keep their meaning. `profileId` is owned by the destination profile.
+  _remapImported(value, idMap, batchMap) {
+    if (Array.isArray(value)) return value.map((v) => this._remapImported(v, idMap, batchMap));
+    if (value && typeof value === 'object') {
+      const out = {};
+      for (const [key, child] of Object.entries(value)) {
+        if (key === 'priorRecords' && child && typeof child === 'object' && !Array.isArray(child)) {
+          out[key] = this._remapPriorRecords(child, idMap, batchMap);
+        } else if (typeof child === 'string' && key === 'batchId' && batchMap[child]) {
+          out[key] = batchMap[child];
+        } else if (typeof child === 'string' && key !== 'profileId' &&
+                   (key === 'id' || key.endsWith('Id')) && idMap[child]) {
+          out[key] = idMap[child];
+        } else {
+          out[key] = this._remapImported(child, idMap, batchMap);
+        }
+      }
+      return out;
+    }
+    return value;
+  }
+
+  // priorRecords is keyed by store and then by the overwritten record's id.
+  _remapPriorRecords(prior, idMap, batchMap) {
+    const out = {};
+    for (const [store, byId] of Object.entries(prior)) {
+      if (!byId || typeof byId !== 'object' || Array.isArray(byId)) {
+        out[store] = byId;
+        continue;
+      }
+      out[store] = {};
+      for (const [oldId, record] of Object.entries(byId)) {
+        out[store][idMap[oldId] || oldId] = this._remapImported(record, idMap, batchMap);
+      }
+    }
+    return out;
+  }
+
   async importAll(json) {
     let data;
     try { data = JSON.parse(json); } catch (e) { throw new Error('Invalid JSON file.'); }
@@ -497,6 +577,26 @@ class LocalProvider {
       if (data[key] != null && !Array.isArray(data[key])) {
         throw new Error(`"${key}" must be an array.`);
       }
+    }
+
+    // Fresh ids plus a complete reference remap: importing a backup into a
+    // different profile must not overwrite the original profile's rows.
+    const used = await this._usedIds();
+    const idMap = Object.create(null);
+    const batchMap = Object.create(null);
+    for (const key of arrayKeys) {
+      for (const record of (data[key] || [])) {
+        if (!record || typeof record !== 'object') continue;
+        if (typeof record.id === 'string' && !idMap[record.id]) {
+          idMap[record.id] = this._freshId(used);
+        }
+        if (typeof record.batchId === 'string' && !batchMap[record.batchId]) {
+          batchMap[record.batchId] = this._freshId(used);
+        }
+      }
+    }
+    for (const key of arrayKeys) {
+      data[key] = (data[key] || []).map((record) => this._remapImported(record, idMap, batchMap));
     }
 
     const savers = [

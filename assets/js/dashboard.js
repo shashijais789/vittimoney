@@ -512,8 +512,14 @@
     const a = document.createElement('a');
     a.href = url;
     a.download = 'vittimoney-export-' + new Date().toISOString().slice(0, 10) + '.json';
+    // Some browsers need the anchor connected before a programmatic click.
+    document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(url);
+    a.remove();
+    // Safari/Firefox can cancel a download if its blob URL is revoked in the
+    // same task as the click. Keep it alive well past the download, then let
+    // the timer reclaim it.
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
   });
 
   // Import

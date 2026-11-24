@@ -13,8 +13,28 @@
   let bodyEl = null;
   let current = null;
   let lastFocus = null;
+  let inertTargets = [];
 
   const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+
+  // aria-modal alone does not stop keyboard focus from reaching the page
+  // behind a dialog. Make every other body child inert while the modal is
+  // open, and restore the exact prior state on close (including elements that
+  // were already inert before we opened). The focus trap below is the fallback
+  // for engines without inert support.
+  function makeBackgroundInert() {
+    inertTargets = Array.from(document.body.children)
+      .filter((el) => el !== overlay)
+      .map((el) => ({ el, wasInert: el.inert === true }));
+    inertTargets.forEach(({ el }) => { el.inert = true; });
+  }
+
+  function restoreBackground() {
+    for (const { el, wasInert } of inertTargets) {
+      if (!wasInert) el.inert = false;
+    }
+    inertTargets = [];
+  }
 
   function build() {
     if (overlay) return;
@@ -121,6 +141,10 @@
     const preferred = opts.focus ? dialog.querySelector(opts.focus) : null;
     const first = preferred || dialog.querySelector(FOCUSABLE);
     (first || closeBtn).focus();
+
+    // Only inert the background after focus has moved inside the dialog;
+    // otherwise inert can drop focus to <body> during open.
+    makeBackgroundInert();
   }
 
   function close(silent) {
@@ -137,6 +161,9 @@
 
     overlay.hidden = true;
     document.body.classList.remove('vm-modal-open');
+
+    // Restore focusability before returning focus to the trigger.
+    restoreBackground();
 
     if (lastFocus && document.contains(lastFocus) && typeof lastFocus.focus === 'function') {
       lastFocus.focus();
