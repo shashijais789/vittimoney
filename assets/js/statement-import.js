@@ -57,19 +57,28 @@
       return;
     }
     const name = (file.name || '').toLowerCase();
-    if (!name.endsWith('.csv') && !name.endsWith('.txt')) {
-      showStatus('Phase 1 supports CSV/TXT only. PDF support coming later.', true);
+    const isPdf = name.endsWith('.pdf');
+    if (!name.endsWith('.csv') && !name.endsWith('.txt') && !isPdf) {
+      showStatus('Unsupported file type. Use CSV, TXT, or text-based PDF.', true);
       return;
     }
     try {
-      currentFileText = await file.text();
+      if (isPdf) {
+        if (!window.VMStatementPdf) { showStatus('PDF support not loaded.', true); return; }
+        showStatus('Reading PDF…', false);
+        currentFileText = await window.VMStatementPdf.extractText(file);
+      } else {
+        currentFileText = await file.text();
+      }
     } catch (err) {
-      showStatus('Could not read file.', true);
+      showStatus(err && err.message ? err.message : 'Could not read file.', true);
+      currentParsed = null;
+      renderPreview();
       return;
     }
     const det = window.VMStatementParsers.detectType(file.name, currentFileText);
     if (!det.ok) {
-      showStatus(det.reason || 'Unrecognized format.', true);
+      showStatus(det.reason || 'Unrecognized format. Only standard layouts are supported.', true);
       currentParsed = null;
       renderPreview();
       return;
