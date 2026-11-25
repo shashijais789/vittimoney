@@ -54,6 +54,7 @@ const empSalaried = document.getElementById('empSalaried');
   // Slabs, surcharge, rebate and deduction caps live in VMFinance rulesets so
   // the calculator and dashboard always use the same baseline.
   function formatMoney(n) {
+    if (window.VittiCurrency) return window.VittiCurrency.format(n, { digits: 0 });
     n = Math.round(n);
     const neg = n < 0;
     n = Math.abs(n);
@@ -125,6 +126,7 @@ const empSalaried = document.getElementById('empSalaried');
   function runCalculation() {
     errorDiv.textContent = '';
     recNote.textContent = '';
+    lastRun = null;
     const salaried = empSalaried.checked;
 
     const basicAnn = (parseFloat(basic.value) || 0) * 12;
@@ -234,23 +236,6 @@ const empSalaried = document.getElementById('empSalaried');
 
     resultsDiv.classList.add('show');
     scheduleSection.classList.add('show');
-    saveToStorage();
-    persistRun();
-  }
-
-  async function persistRun() {
-    if (!window.VMCalcShare || !lastRun) return;
-    try {
-      const run = await window.VMCalcShare.saveRun(lastRun);
-      if (run) {
-        window.VMCalcShare.setStatus(
-          document.getElementById('planStatus'),
-          'Saved to your dashboard. Use “Apply to my plan” to update tax inputs.'
-        );
-      }
-    } catch (e) {
-      console.warn('Could not save calculator run:', e.message);
-    }
   }
 
   function renderCompare(oldR, newR, gti, hraExemption, totalDeductions, stdOld, stdNew, salaried) {
@@ -408,13 +393,23 @@ const empSalaried = document.getElementById('empSalaried');
   empSalaried.addEventListener('change', function () { syncEmployment(); recompute(); });
   empSelf.addEventListener('change', function () { syncEmployment(); recompute(); });
   calculateBtn.addEventListener('click', runCalculation);
-  saveBtn.addEventListener('click', function () { saveToStorage(); showSaved(); });
   if (window.VMCalcShare) {
+    window.VMCalcShare.attachSave({
+      buttonId: 'saveBtn',
+      statusId: 'planStatus',
+      calculate: runCalculation,
+      saveLocal: saveToStorage,
+      showSaved,
+      getRun: () => lastRun,
+      savedMessage: 'Saved to your dashboard. Use “Apply to my plan” to update tax inputs.'
+    });
     window.VMCalcShare.attachApply({
       buttonId: 'applyToPlan',
       statusId: 'planStatus',
       getRun: () => lastRun
     });
+  } else {
+    saveBtn.addEventListener('click', function () { saveToStorage(); showSaved(); });
   }
 
   if (window.VittiCurrency) {

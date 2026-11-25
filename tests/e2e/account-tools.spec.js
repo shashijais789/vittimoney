@@ -9,7 +9,7 @@ async function saveFireRun(page, { age = '33', retire = '47', expenses = '72000'
   await page.fill('#curAge', age);
   await page.fill('#retAge', retire);
   await page.fill('#expenses', expenses);
-  await page.click('#calculate');
+  await page.click('#saveBtn');
   await expect(page.locator('#results')).toHaveClass(/show/);
   await expect(page.locator('#planStatus')).toContainText('Saved to your dashboard');
 }
@@ -49,6 +49,12 @@ test('signed-in hub lists all six tools and the Plan menu links to My tools', as
     await expect(page.locator(`.card-link[href="${tool}/index.html"]`)).toHaveCount(1);
   }
 
+  await expect(page.locator('.card', { hasText: 'Home Loan Calculator' }).locator('.status-pill'))
+    .toHaveText('Saves run');
+  await expect(page.locator('.card', { hasText: 'FIRE Number Calculator' }).locator('.status-pill'))
+    .toHaveText('Applies to plan');
+  await expect(page.locator('.card .status-pill', { hasText: /^Saved$/ })).toHaveCount(0);
+
   await page.click('.plan-nav .nav-dropdown-trigger');
   await expect(page.locator('#planMenu')).toBeVisible();
   await expect(page.locator('#planMenu a', { hasText: 'My tools' })).toHaveAttribute('href', /(?:^|\/)dashboard\/tools\/index\.html$/);
@@ -82,7 +88,7 @@ test('saved runs can be applied and deleted without affecting other runs', async
   await saveFireRun(page);
 
   await page.goto('/calculators/sip-goal/index.html');
-  await page.click('#calculate');
+  await page.click('#saveBtn');
   await expect(page.locator('#planStatus')).toContainText('Saved to your dashboard');
 
   await page.goto('/dashboard/index.html');
@@ -103,6 +109,57 @@ test('saved runs can be applied and deleted without affecting other runs', async
   await expect(page.locator('#planRuns [data-run-id]')).toHaveCount(1);
   await expect(page.locator('#planRuns')).toContainText('FIRE number');
   await expect(page.locator('#planRuns')).not.toContainText('SIP goal planner');
+  expect(errors).toEqual([]);
+});
+
+test('home loan save creates a run that must be opened to apply', async ({ page }) => {
+  const errors = attachDiagnostics(page);
+  await createProfile(page);
+
+  await page.goto('/dashboard/tools/home-loan/index.html');
+  await page.fill('#amount', '4000000');
+  await page.fill('#rate', '8.5');
+  await page.fill('#years', '20');
+  await page.click('#saveBtn');
+  await expect(page.locator('#planStatus')).toContainText('Saved to your dashboard');
+
+  await page.goto('/dashboard/index.html');
+  const row = page.locator('#planRuns [data-run-id]').filter({ hasText: 'Home loan' });
+  await expect(row).toHaveCount(1);
+  const secondAction = row.locator('.run-actions > *').nth(1);
+  await expect(secondAction).toHaveJSProperty('tagName', 'A');
+  await expect(secondAction).toHaveText('Open to apply');
+  await expect(row.locator('[data-apply-run]')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('remaining signed-in calculators save runs with the correct action', async ({ page }) => {
+  const errors = attachDiagnostics(page);
+  await createProfile(page);
+
+  const cases = [
+    { file: 'income-tax', label: 'Income tax', applies: true },
+    { file: 'other-loan', label: 'Other loan', applies: false },
+    { file: 'ppf', label: 'PPF', applies: false }
+  ];
+  for (const item of cases) {
+    await page.goto(`/dashboard/tools/${item.file}/index.html`);
+    await page.click('#saveBtn');
+    await expect(page.locator('#planStatus')).toContainText('Saved to your dashboard');
+  }
+
+  await page.goto('/dashboard/index.html');
+  for (const item of cases) {
+    const row = page.locator('#planRuns [data-run-id]').filter({ hasText: item.label });
+    await expect(row).toHaveCount(1);
+    if (item.applies) {
+      await expect(row.locator('[data-apply-run]')).toHaveCount(1);
+    } else {
+      await expect(row.locator('.run-actions > *').nth(1)).toHaveJSProperty('tagName', 'A');
+      await expect(row.locator('.run-actions > *').nth(1)).toHaveText('Open to apply');
+      await expect(row.locator('[data-apply-run]')).toHaveCount(0);
+    }
+  }
   expect(errors).toEqual([]);
 });
 

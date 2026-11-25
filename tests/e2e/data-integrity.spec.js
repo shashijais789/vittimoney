@@ -90,7 +90,7 @@ test('calculator run is saved to the unlocked dashboard', async ({ page }) => {
   await page.fill('#sip', '10000');
   await page.fill('#years', '10');
   await page.fill('#rate', '12');
-  await page.click('#calculate');
+  await page.click('#saveBtn');
   await expect(page.locator('#planStatus')).toContainText('Saved to your dashboard');
 
   await page.goto('/dashboard/index.html');
@@ -100,6 +100,39 @@ test('calculator run is saved to the unlocked dashboard', async ({ page }) => {
   await expect(run.locator('a.outline.sm').first()).toHaveAttribute(
     'href', /tools\/sip-goal\/index\.html\?run=/
   );
+  expect(errors).toEqual([]);
+});
+
+test('Calculate does not persist until Save is clicked', async ({ page }) => {
+  const errors = attachDiagnostics(page);
+  await createProfile(page);
+
+  await page.goto('/calculators/sip-goal/index.html');
+  await page.click('label[for="dirSip"]');
+  await expect(page.locator('#sip')).toBeVisible();
+  await page.fill('#sip', '10000');
+  await page.fill('#years', '10');
+  await page.fill('#rate', '12');
+  await page.click('#calculate');
+  await expect(page.locator('#results')).toHaveClass(/show/);
+  await expect(page.locator('#planStatus')).toBeEmpty();
+  await expect(page.locator('#planStatus')).not.toBeVisible();
+
+  await page.goto('/dashboard/index.html');
+  await expect(page.locator('#planRuns')).toContainText('No saved runs yet. Open any calculator and click Save;');
+
+  await page.goto('/calculators/sip-goal/index.html');
+  await page.click('label[for="dirSip"]');
+  await expect(page.locator('#sip')).toBeVisible();
+  await page.fill('#sip', '10000');
+  await page.fill('#years', '10');
+  await page.fill('#rate', '12');
+  await page.click('#saveBtn');
+  await expect(page.locator('#planStatus')).toContainText('Saved to your dashboard');
+
+  await page.goto('/dashboard/index.html');
+  const run = page.locator('#planRuns [data-run-id]').filter({ hasText: 'SIP goal planner' });
+  await expect(run).toHaveCount(1);
   expect(errors).toEqual([]);
 });
 

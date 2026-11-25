@@ -14,6 +14,7 @@
   }
 
   function formatMoney(n) {
+    if (window.VittiCurrency) return window.VittiCurrency.formatINR(n);
     if (n == null || isNaN(n)) n = 0;
     const neg = n < 0;
     const abs = Math.abs(n);
@@ -34,6 +35,9 @@
   }
 
   const ACCOUNT_TYPES = { bank: 'Bank', cash: 'Cash', credit: 'Credit card', investment: 'Investment', loan: 'Loan' };
+  // Investment and loan accounts belong in their dedicated encrypted stores;
+  // creating them through the generic account form made them invisible there.
+  const FORM_ACCOUNT_TYPES = new Set(['bank', 'cash', 'credit']);
   const CATEGORY_LABELS = {
     food: 'Food & dining', transport: 'Transport', shopping: 'Shopping',
     bills: 'Bills & utilities', health: 'Health', entertainment: 'Entertainment',
@@ -322,10 +326,15 @@
     $('accountFormTitle').textContent = account ? 'Edit account' : 'New account';
     $('saveAccountBtn').textContent = account ? 'Save changes' : 'Save';
     $('accName').value = account ? (account.name || '') : '';
-    if (account) ensureOption($('accType'), account.type, ACCOUNT_TYPES[account.type] || account.type);
-    $('accType').value = account ? (account.type || 'bank') : 'bank';
+    const currentType = account && FORM_ACCOUNT_TYPES.has(account.type) ? account.type : 'bank';
+    if (account && FORM_ACCOUNT_TYPES.has(account.type)) {
+      ensureOption($('accType'), account.type, ACCOUNT_TYPES[account.type]);
+    }
+    $('accType').value = currentType;
     $('accBalance').value = account ? (account.balance || 0) : '';
-    $('accountError').textContent = '';
+    $('accountError').textContent = account && !FORM_ACCOUNT_TYPES.has(account.type)
+      ? 'This older account type is no longer available. Choose a current type to save it.'
+      : '';
     setAccountFormVisible(true);
   }
 
@@ -353,6 +362,7 @@
     const err = $('accountError');
     err.textContent = '';
     if (!name) { err.textContent = 'Please enter an account name.'; $('accName').focus(); return; }
+    if (!FORM_ACCOUNT_TYPES.has(type)) { err.textContent = 'Choose a valid account type.'; $('accType').focus(); return; }
     if (!Number.isFinite(balance)) { err.textContent = 'Enter a valid balance.'; $('accBalance').focus(); return; }
     const existing = editingAccountId ? accounts.find(a => a.id === editingAccountId) : null;
     if (editingAccountId && !existing) { err.textContent = 'This account is no longer available.'; return; }
@@ -373,6 +383,17 @@
   });
 
   // Add / edit transaction
+  // Never open an empty transaction form: without an account, saving is
+  // impossible. Send the user straight to the account form with an explanation.
+  function requestTxForm(tx) {
+    if (!tx && !accounts.length) {
+      showAccountForm(null);
+      $('accountError').textContent = 'Add an account first, then record a transaction.';
+      return;
+    }
+    showTxForm(tx);
+  }
+
   function showTxForm(tx) {
     editingTxId = tx ? tx.id : null;
     $('txFormTitle').textContent = tx ? 'Edit transaction' : 'New transaction';
@@ -433,9 +454,9 @@
     renderTransactions();
   });
 
-  $('addTxBtn').addEventListener('click', () => showTxForm(null));
-  $('addTxPencil').addEventListener('click', () => showTxForm(null));
-  $('editInsightsPencil').addEventListener('click', () => showTxForm(null));
+  $('addTxBtn').addEventListener('click', () => requestTxForm(null));
+  $('addTxPencil').addEventListener('click', () => requestTxForm(null));
+  $('editInsightsPencil').addEventListener('click', () => requestTxForm(null));
   $('cancelTxBtn').addEventListener('click', hideTxForm);
   $('txForm').addEventListener('submit', async (event) => {
     event.preventDefault();

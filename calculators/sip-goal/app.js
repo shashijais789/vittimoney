@@ -40,6 +40,7 @@ const dirGoal = document.getElementById('dirGoal');
   let lastRun = null;
 
   function formatMoney(n) {
+    if (window.VittiCurrency) return window.VittiCurrency.format(n);
     if (n == null || isNaN(n)) n = 0;
     const [intPart, decPart] = n.toFixed(2).split('.');
     const last3 = intPart.slice(-3);
@@ -265,6 +266,7 @@ const dirGoal = document.getElementById('dirGoal');
   function runCalculation() {
     errorDiv.textContent = '';
     noteDiv.textContent = '';
+    lastRun = null;
 
     const goalMode = dirGoal.checked;
     const goal = parseFloat(goalInput.value);
@@ -407,23 +409,6 @@ const dirGoal = document.getElementById('dirGoal');
 
     resultsDiv.classList.add('show');
     scheduleSection.classList.add('show');
-    saveToStorage();
-    persistRun();
-  }
-
-  async function persistRun() {
-    if (!window.VMCalcShare || !lastRun) return;
-    try {
-      const run = await window.VMCalcShare.saveRun(lastRun);
-      if (run) {
-        window.VMCalcShare.setStatus(
-          document.getElementById('planStatus'),
-          'Saved to your dashboard. Use “Apply to my plan” to add this SIP.'
-        );
-      }
-    } catch (e) {
-      console.warn('Could not save calculator run:', e.message);
-    }
   }
 
   function saveToStorage() {
@@ -494,13 +479,23 @@ const dirGoal = document.getElementById('dirGoal');
   viewYear.addEventListener('change', () => { renderTable(); updateCountSuffix(); });
   viewMonth.addEventListener('change', () => { renderTable(); updateCountSuffix(); });
   calculateBtn.addEventListener('click', runCalculation);
-  saveBtn.addEventListener('click', () => { saveToStorage(); showSaved(); });
   if (window.VMCalcShare) {
+    window.VMCalcShare.attachSave({
+      buttonId: 'saveBtn',
+      statusId: 'planStatus',
+      calculate: runCalculation,
+      saveLocal: saveToStorage,
+      showSaved,
+      getRun: () => lastRun,
+      savedMessage: 'Saved to your dashboard. Use “Apply to my plan” to add this SIP.'
+    });
     window.VMCalcShare.attachApply({
       buttonId: 'applyToPlan',
       statusId: 'planStatus',
       getRun: () => lastRun
     });
+  } else {
+    saveBtn.addEventListener('click', () => { saveToStorage(); showSaved(); });
   }
 
   function updateCountSuffix() {

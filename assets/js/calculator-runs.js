@@ -195,6 +195,51 @@
     throw new Error('Unknown calculator: ' + tool);
   }
 
+  // Save is the single persistence action. Calculate only renders results; this
+  // handler saves the inputs locally and, for a signed-in profile, stores the
+  // run as an encrypted record so it can be reopened from the dashboard.
+  async function attachSave(options) {
+    const button = document.getElementById(options.buttonId || 'saveBtn');
+    if (!button) return;
+    button.addEventListener('click', async function () {
+      const originalText = button.textContent;
+      button.disabled = true;
+      button.textContent = 'Saving…';
+      try {
+        if (options.calculate) await options.calculate();
+        const run = options.getRun ? options.getRun() : null;
+        if (!run) {
+          setStatus(document.getElementById(options.statusId), 'Check the inputs before saving.');
+          return;
+        }
+
+        if (options.saveLocal) options.saveLocal();
+
+        const state = await ready;
+        if (!signedIn(state)) {
+          setStatus(
+            document.getElementById(options.statusId),
+            options.localMessage || 'Saved inputs on this device only.'
+          );
+          if (options.showSaved) options.showSaved();
+          return;
+        }
+        const saved = await saveRun(run);
+        if (saved) window.dispatchEvent(new CustomEvent('vm:runs-changed'));
+        setStatus(
+          document.getElementById(options.statusId),
+          saved ? (options.savedMessage || 'Saved to your dashboard.') : 'Saved inputs on this device.'
+        );
+        if (options.showSaved) options.showSaved();
+      } catch (e) {
+        setStatus(document.getElementById(options.statusId), e.message || 'Could not save this calculation.');
+      } finally {
+        button.disabled = false;
+        button.textContent = originalText;
+      }
+    });
+  }
+
   async function attachApply(options) {
     const button = document.getElementById(options.buttonId);
     if (!button) return;
@@ -234,6 +279,7 @@
     loadRun,
     registerPrefill,
     applyToPlan,
+    attachSave,
     attachApply,
     setStatus
   };

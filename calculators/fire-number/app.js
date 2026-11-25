@@ -67,6 +67,7 @@ const lsLean = document.getElementById('lsLean');
   }
 
   function formatMoney(n) {
+    if (window.VittiCurrency) return window.VittiCurrency.format(n);
     if (n == null || isNaN(n)) n = 0;
     const [intPart, decPart] = Math.abs(n).toFixed(2).split('.');
     const last3 = intPart.slice(-3);
@@ -304,6 +305,7 @@ const lsLean = document.getElementById('lsLean');
   function runCalculation() {
     errorDiv.textContent = '';
     noteDiv.textContent = '';
+    lastRun = null;
 
     const curAge = parseFloat(curAgeInput.value);
     const retAge = parseFloat(retAgeInput.value);
@@ -457,24 +459,6 @@ const lsLean = document.getElementById('lsLean');
       }
     };
 
-    saveToStorage();
-    persistRun();
-  }
-
-  async function persistRun() {
-    if (!window.VMCalcShare || !lastRun) return;
-    try {
-      const run = await window.VMCalcShare.saveRun(lastRun);
-      if (run) {
-        window.VMCalcShare.setStatus(
-          document.getElementById('planStatus'),
-          'Saved to your dashboard. Use “Apply to my plan” to update assumptions.'
-        );
-      }
-    } catch (e) {
-      // Anonymous calculators must keep working even if storage is unavailable.
-      console.warn('Could not save calculator run:', e.message);
-    }
   }
 
   function saveToStorage() {
@@ -551,13 +535,23 @@ const lsLean = document.getElementById('lsLean');
   viewYear.addEventListener('change', () => { buildTable(); });
   viewMonth.addEventListener('change', () => { buildTable(); });
   calculateBtn.addEventListener('click', runCalculation);
-  saveBtn.addEventListener('click', () => { saveToStorage(); showSaved(); });
   if (window.VMCalcShare) {
+    window.VMCalcShare.attachSave({
+      buttonId: 'saveBtn',
+      statusId: 'planStatus',
+      calculate: runCalculation,
+      saveLocal: saveToStorage,
+      showSaved,
+      getRun: () => lastRun,
+      savedMessage: 'Saved to your dashboard. Use “Apply to my plan” to update assumptions.'
+    });
     window.VMCalcShare.attachApply({
       buttonId: 'applyToPlan',
       statusId: 'planStatus',
       getRun: () => lastRun
     });
+  } else {
+    saveBtn.addEventListener('click', () => { saveToStorage(); showSaved(); });
   }
 
   if (!loadFromStorage()) {

@@ -10,7 +10,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const EXPECTED_VERSION = 41;
+const EXPECTED_VERSION = 44;
 const SKIP = new Set([
   '.git', 'node_modules', 'playwright-report', 'test-results',
   'vendor', 'check-static.js',
@@ -102,6 +102,7 @@ function htmlIds(file) {
 for (const tool of ACCOUNT_TOOLS) {
   const publicFile = `calculators/${tool}/index.html`;
   const accountFile = `dashboard/tools/${tool}/index.html`;
+  const publicHtml = fs.readFileSync(path.join(ROOT, publicFile), 'utf8');
   const account = fs.readFileSync(path.join(ROOT, accountFile), 'utf8');
   if (!account.includes('data-requires-auth="true"')) {
     failures.push(`${accountFile}: missing auth gate`);
@@ -118,14 +119,43 @@ for (const tool of ACCOUNT_TOOLS) {
   if (htmlIds(publicFile) !== htmlIds(accountFile)) {
     failures.push(`${accountFile}: element ids drifted from ${publicFile}`);
   }
-  const publicApp = fs.readFileSync(path.join(ROOT, publicFile), 'utf8');
-  const appScript = /calculators\/[^"']+\/app\.js/.exec(publicApp);
-  if (!appScript || !account.includes(appScript[0])) {
-    failures.push(`${accountFile}: calculator app script drifted from ${publicFile}`);
-  } else if (account.indexOf('assets/js/account-tools.js') < account.indexOf(appScript[0])) {
-    // Loaded before the calculator app, prefill clicks fire before any
-    // calculator-runs handler exists and silently do nothing.
-    failures.push(`${accountFile}: account-tools.js must load after the calculator app script`);
+  const appScript = /calculators\/[^"']+\/app\.js/.exec(publicHtml);
+  if (!appScript) {
+    failures.push(`${publicFile}: calculator app script is missing`);
+  } else {
+    if (!account.includes(appScript[0])) {
+      failures.push(`${accountFile}: calculator app script drifted from ${publicFile}`);
+    } else if (account.indexOf('assets/js/account-tools.js') < account.indexOf(appScript[0])) {
+      // Loaded before the calculator app, prefill clicks fire before any
+      // calculator-runs handler exists and silently do nothing.
+      failures.push(`${accountFile}: account-tools.js must load after the calculator app script`);
+    }
+
+    // Save wiring depends on load order: app.js defines AppReady,
+    // calculator-runs.js exposes VMCalcShare, and the calculator app attaches
+    // its handlers at load time. A later bridge silently disables Save.
+    for (const [file, html] of [[publicFile, publicHtml], [accountFile, account]]) {
+      if (!html.includes('id="planStatus"')) {
+        failures.push(`${file}: missing #planStatus for save feedback`);
+      }
+      if (!html.includes('id="error" role="alert" aria-live="polite"')) {
+        failures.push(`${file}: validation errors must be announced to assistive technology`);
+      }
+      const sharedApp = html.indexOf('assets/js/app.js');
+      const runsBridge = html.indexOf('assets/js/calculator-runs.js');
+      const calculatorApp = html.indexOf(appScript[0]);
+      if (sharedApp < 0 || runsBridge < 0 || calculatorApp < 0 ||
+          !(sharedApp < runsBridge && runsBridge < calculatorApp)) {
+        failures.push(`${file}: load order must be app.js → calculator-runs.js → ${appScript[0]}`);
+      }
+    }
+    const appJs = fs.readFileSync(path.join(ROOT, appScript[0]), 'utf8');
+    if (!appJs.includes('VMCalcShare.attachSave')) {
+      failures.push(`${appScript[0]}: calculator must attach Save through VMCalcShare`);
+    }
+    if (/\bpersistRun\s*\(/.test(appJs)) {
+      failures.push(`${appScript[0]}: stale persistRun() would bypass explicit Save`);
+    }
   }
 }
 

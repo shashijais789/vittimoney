@@ -42,6 +42,23 @@ test.describe('dashboard records', () => {
     expect(errors).toEqual([]);
   });
 
+  test('transaction add is blocked until an account exists', async ({ page }) => {
+    const errors = attachDiagnostics(page);
+    await page.click('#addTxBtn');
+    await expect(page.locator('#accountForm')).toBeVisible();
+    await expect(page.locator('#accountError')).toContainText('Add an account first');
+    await expect(page.locator('#txForm')).not.toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test('account type options are limited to current stores', async ({ page }) => {
+    const errors = attachDiagnostics(page);
+    await page.click('#addAccountBtn');
+    const options = await page.locator('#accType option').evaluateAll((els) => els.map((el) => el.value));
+    expect(options).toEqual(['bank', 'cash', 'credit']);
+    expect(errors).toEqual([]);
+  });
+
   test('goals and loans: add, edit, totals and delete', async ({ page }) => {
     const errors = attachDiagnostics(page);
 

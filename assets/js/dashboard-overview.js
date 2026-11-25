@@ -64,23 +64,68 @@
     }));
   }
 
-  // Encrypted month-end net-worth records plus the live current value.
-  // Missing months carry the last known value forward, so the sparkline is a
-  // real history rather than a decorative cash-flow sketch.
-  function netWorthSeries(history, accounts, count, now) {
-    const months = lastMonths(count || MONTHS, monthKey(now));
+  // Distinct, valid saved months. Duplicate writes for a month are one point.
+  function netWorthHistoryMap(history) {
     const values = new Map();
     for (const record of Array.isArray(history) ? history : []) {
       if (record && record.month && Number.isFinite(Number(record.value)) && !values.has(record.month)) {
         values.set(record.month, Number(record.value));
       }
     }
-    values.set(months[months.length - 1], netWorth(accounts).value);
-    let carry = 0;
-    return months.map((month) => {
+    return values;
+  }
+
+  // Monthly figures from the onboarding money snapshot. The snapshot stores the
+  // original income period, so annual incomes are converted here exactly once.
+  function monthlyBaseline(baseline) {
+    const inputs = (baseline && baseline.inputs) || {};
+    const gross = Number(inputs.income) || 0;
+    const income = inputs.incomePeriod === 'annual' ? gross / 12 : gross;
+    const expenses = Number(inputs.expenses) || 0;
+    return { income, expenses, saved: income - expenses };
+  }
+
+  // Encrypted month-end net-worth records plus the live current value. With
+  // fewer than two saved months there is no history to draw: carrying today's
+  // value backwards would fabricate a flat six-month line. In that case only
+  // the live point is returned and the series is flagged as partial.
+  function netWorthSeries(history, accounts, count, now) {
+    const months = lastMonths(count || MONTHS, monthKey(now));
+    const values = netWorthHistoryMap(history);
+    const live = {
+      month: months[months.length - 1] || monthKey(now),
+      value: netWorth(accounts).value,
+      estimated: false,
+      live: true
+    };
+
+    if (values.size < 2) {
+      const partial = [live];
+      partial.partial = true;
+      partial.estimated = true;
+      return partial;
+    }
+
+    // Carry the most recent known value into months between real snapshots,
+    // including the start of the window when the first known month is earlier.
+    const first = months[0];
+    const before = Array.from(values.keys()).filter((month) => month < first).sort().pop();
+    let carry = before ? values.get(before) : undefined;
+    const series = months.map((month) => {
       if (values.has(month)) carry = values.get(month);
-      return { month, value: carry };
-    });
+      return {
+        month,
+        value: carry === undefined ? null : carry,
+        estimated: carry !== undefined && !values.has(month)
+      };
+    }).filter((point) => point.value !== null);
+
+    const currentIndex = series.findIndex((point) => point.month === live.month);
+    if (currentIndex >= 0) series[currentIndex] = live;
+    else series.push(live);
+    series.partial = false;
+    series.estimated = false;
+    return series;
   }
 
   // Returns a record when the current month is new or changed; null means the
@@ -123,9 +168,30 @@
   function summarize(data, now) {
     const input = data || {};
     const worth = netWorth(input.accounts);
+    const month = monthKey(now);
     const flows = flowByMonth(input.transactions, MONTHS, now);
     const thisFlow = flows.length ? flows[flows.length - 1] : { income: 0, expense: 0, net: 0 };
     const prevFlow = flows.length > 1 ? flows[flows.length - 2] : { net: 0 };
+
+    // The baseline is a fallback for a month with no recorded activity, never
+    // a top-up on top of real transactions. A single income or expense entry
+    // means the user has started tracking and the baseline must step aside.
+    const baselineInput = input.baseline;
+    const baselineInputs = baselineInput && baselineInput.inputs;
+    const hasBaseline = Boolean(baselineInputs && (
+      baselineInputs.income != null || baselineInputs.expenses != null
+    ));
+    const hasRealFlow = (Array.isArray(input.transactions) ? input.transactions : []).some((txn) => (
+      txn && typeof txn.date === 'string' && txn.date.slice(0, 7) === month
+      && (txn.type === 'income' || txn.type === 'expense')
+    ));
+    const usedBaseline = hasBaseline && !hasRealFlow;
+    if (usedBaseline && flows.length) {
+      const base = monthlyBaseline(baselineInput);
+      thisFlow.income = base.income;
+      thisFlow.expense = base.expenses;
+      thisFlow.net = base.saved;
+    }
 
     const holdings = Array.isArray(input.holdings) ? input.holdings : [];
     const invested = holdings.reduce((sum, h) => sum + (Number(h && h.invested) || 0), 0);
@@ -136,10 +202,10 @@
     const emi = loans.reduce((sum, loan) => sum + loanEmi(loan), 0);
 
     const trend = netWorthSeries(input.netWorthHistory, input.accounts, MONTHS, now);
-    const prior = trend.length > 1 ? trend[trend.length - 2].value : null;
-    const netWorthDelta = prior !== null
-      ? pctChange(worth.value, prior)
-      : pctChange(worth.value, worth.value - thisFlow.net);
+    const savedHistory = netWorthHistoryMap(input.netWorthHistory);
+    const priorMonth = Array.from(savedHistory.keys()).filter((key) => key < month).sort().pop();
+    const hasHistoryBaseline = savedHistory.size >= 2 && Boolean(priorMonth);
+    const netWorthDelta = hasHistoryBaseline ? pctChange(worth.value, savedHistory.get(priorMonth)) : null;
 
     return {
       netWorth: worth,
@@ -150,6 +216,8 @@
       expense: thisFlow.expense,
       savingsDelta: pctChange(thisFlow.net, prevFlow.net),
       netWorthDelta,
+      hasHistoryBaseline,
+      usedBaseline,
       invested: currentValue,
       cost: invested,
       portfolioReturn: pctChange(currentValue, invested),
@@ -166,6 +234,11 @@
     const min = Math.min(0, ...values);
     const max = Math.max(1, ...values);
     const span = max - min || 1;
+    if (values.length === 1) {
+      // A single known point is a dot, not a trend or a filled area.
+      const y = 88 - ((values[0] - min) / span) * 76;
+      return { line: 'M160.0,' + y.toFixed(1) + ' L160.0,' + y.toFixed(1), area: '' };
+    }
     const points = values.map((value, i) => {
       const x = values.length === 1 ? 0 : (i / (values.length - 1)) * 320;
       const y = 88 - ((value - min) / span) * 76;
@@ -177,7 +250,8 @@
 
   window.VMOverviewMath = {
     LIABILITY_TYPES, MONTHS, monthKey, shiftMonth, lastMonths,
-    netWorth, flowByMonth, netWorthSeries, netWorthRecord, pctChange, loanEmi, summarize, sparkPath
+    netWorth, flowByMonth, netWorthHistoryMap, monthlyBaseline,
+    netWorthSeries, netWorthRecord, pctChange, loanEmi, summarize, sparkPath
   };
 
   (async function init() {
@@ -192,6 +266,7 @@
       ));
     }
     function money(value) {
+      if (window.VittiCurrency) return window.VittiCurrency.formatINR(value);
       const n = Number(value) || 0;
       const abs = Math.abs(n);
       const [whole, decimals] = abs.toFixed(2).split('.');
@@ -212,14 +287,17 @@
 
     async function refresh() {
       const now = new Date();
-      const [accounts, transactions, holdings, loans, history] = await Promise.all([
+      const [accounts, transactions, holdings, loans, history, baseline] = await Promise.all([
         DataProvider.listAccounts(),
         DataProvider.listTransactions(),
         DataProvider.listHoldings(),
         DataProvider.listLoans(),
-        DataProvider.listNetWorthHistory()
+        DataProvider.listNetWorthHistory(),
+        DataProvider.getLatestSnapshot()
       ]);
-      const info = summarize({ accounts, transactions, holdings, loans, netWorthHistory: history }, now);
+      const info = summarize({
+        accounts, transactions, holdings, loans, netWorthHistory: history, baseline
+      }, now);
 
       // Store one encrypted value per month; the live figure overwrites the
       // current month until the next month begins.
@@ -234,6 +312,11 @@
 
       $('overviewNetWorth').textContent = money(info.netWorth.value);
       $('overviewSaved').textContent = money(info.saved);
+      const savedNote = $('overviewSavedNote');
+      if (savedNote) {
+        savedNote.hidden = !info.usedBaseline;
+        savedNote.textContent = 'From your profile baseline until you add transactions';
+      }
       $('overviewInvested').textContent = money(info.invested);
       $('overviewEmi').textContent = money(info.emi);
 
@@ -241,9 +324,11 @@
       if (info.netWorthDelta === null) {
         badge.textContent = 'No baseline';
         badge.className = 'delta';
+        badge.title = 'Net-worth history is saved each month; two months are needed for a change.';
       } else {
         badge.textContent = (info.netWorthDelta > 0 ? '+' : '') + info.netWorthDelta + '%';
         badge.className = 'delta ' + (info.netWorthDelta > 0 ? 'up' : (info.netWorthDelta < 0 ? 'down' : ''));
+        badge.title = 'Change from the previous recorded month';
       }
 
       $('kpiNetWorth').textContent = money(info.netWorth.value);
@@ -251,7 +336,11 @@
         'Assets ' + money(info.netWorth.assets) + ' − liabilities ' + money(info.netWorth.liabilities)
       );
       $('kpiSavings').textContent = money(info.saved);
-      setDelta($('kpiSavingsDelta'), info.savingsDelta, 'Income − expenses');
+      setDelta(
+        $('kpiSavingsDelta'),
+        info.usedBaseline ? null : info.savingsDelta,
+        info.usedBaseline ? 'From your profile baseline' : 'Income − expenses'
+      );
       $('kpiEmiCount').textContent = String(info.emiCount);
       $('kpiEmiDelta').textContent = info.emiCount
         ? money(info.emi) + ' per month'
@@ -266,8 +355,10 @@
       const paths = sparkPath(info.trend);
       $('overviewSparkLine').setAttribute('d', paths.line);
       $('overviewSparkArea').setAttribute('d', paths.area);
-      $('overviewSpark').setAttribute('aria-label', 'Net worth over the last six months: ' + info.trend
-        .map((point) => point.month + ' ' + money(point.value)).join(', '));
+      $('overviewSpark').setAttribute('aria-label', info.hasHistoryBaseline
+        ? 'Net worth across recorded months and the current live value: ' + info.trend
+          .map((point) => point.month + ' ' + money(point.value)).join(', ')
+        : 'Net worth tracking starts this month; monthly history is saved going forward.');
     }
 
     document.addEventListener('vm:transactions-changed', refresh);

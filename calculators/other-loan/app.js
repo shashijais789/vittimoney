@@ -27,6 +27,7 @@ const saveBtn = document.getElementById('saveBtn');
 const saveMsg = document.getElementById('saveMsg');
 
 let currencySymbol = window.VittiCurrency ? window.VittiCurrency.symbol : '\u20B9';
+let lastRun = null;
 
 function syncCurrencySuffix() {
   document.querySelectorAll('.input-suffix[data-suffix]').forEach(el => {
@@ -51,6 +52,7 @@ function showSaved() {
 }
 
 function formatMoney(n) {
+  if (window.VittiCurrency) return window.VittiCurrency.format(n);
   if (n == null || isNaN(n)) n = 0;
   const [intPart, decPart] = n.toFixed(2).split('.');
   const last3 = intPart.slice(-3);
@@ -107,6 +109,7 @@ function saveToStorage() {
 
 function runCalculation() {
   errorDiv.textContent = '';
+  lastRun = null;
   const principal = parseFloat(amountInput.value);
   const annualRate = parseFloat(rateInput.value);
   const n = totalMonths();
@@ -175,15 +178,42 @@ function runCalculation() {
   document.getElementById('sumEmis').textContent = n;
   scheduleSection.classList.add('show');
 
-  saveToStorage();
+  lastRun = {
+    tool: 'other-loan',
+    inputs: {
+      loanType: typeSelect.value,
+      principal,
+      annualRate,
+      months: n,
+      startDate: startDateVal
+    },
+    outputs: {
+      monthlyEmi: emi,
+      totalInterest,
+      totalPayment: totalPaid,
+      payoffDate: document.getElementById('lastDate').textContent
+    }
+  };
 }
 
 calculateBtn.addEventListener('click', runCalculation);
 
-saveBtn.addEventListener('click', () => {
-  saveToStorage();
-  showSaved();
-});
+if (window.VMCalcShare) {
+  window.VMCalcShare.attachSave({
+    buttonId: 'saveBtn',
+    statusId: 'planStatus',
+    calculate: runCalculation,
+    saveLocal: saveToStorage,
+    showSaved,
+    getRun: () => lastRun,
+    savedMessage: 'Saved to your dashboard.'
+  });
+} else {
+  saveBtn.addEventListener('click', () => {
+    saveToStorage();
+    showSaved();
+  });
+}
 
 function loadFromStorage() {
   const raw = localStorage.getItem('otherLoanCalc');

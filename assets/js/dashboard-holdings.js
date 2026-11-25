@@ -97,6 +97,7 @@
       ));
     }
     function money(value) {
+      if (window.VittiCurrency) return window.VittiCurrency.formatINR(value);
       const n = Number(value) || 0;
       const abs = Math.abs(n);
       const [whole, decimals] = abs.toFixed(2).split('.');

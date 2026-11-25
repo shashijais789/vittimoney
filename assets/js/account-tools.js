@@ -88,8 +88,8 @@
       const limit = container.dataset.runsList === 'dashboard' ? 6 : runs.length;
       const shown = runs.slice(0, limit);
       if (!shown.length) {
-        container.innerHTML = '<p class="empty-state">Calculations you run while signed in are saved here. ' +
-          'Open one again or apply it to your plan.</p>';
+        container.innerHTML = '<p class="empty-state">No saved runs yet. Open any calculator and click Save; ' +
+          'runs you save while signed in will appear here. Apply is available for FIRE, income tax and SIP goal runs.</p>';
         return;
       }
       container.innerHTML = shown.map((run) => {
@@ -241,7 +241,7 @@
     const banner = document.createElement('p');
     banner.className = 'account-banner';
     banner.id = 'accountBanner';
-    banner.textContent = 'Signed-in workspace · saved to your encrypted profile on this device.';
+    banner.textContent = 'Signed-in workspace · use Save to store results in your encrypted profile on this device.';
     const main = document.querySelector('main');
     if (main) main.prepend(banner);
   }

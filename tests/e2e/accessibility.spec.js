@@ -199,4 +199,15 @@ test.describe('accessibility', () => {
     await audit(page, 'mobile focused add page');
     await fits('focused add page');
   });
+
+  test('calculator validation errors are announced', async ({ page }) => {
+    await page.goto('/calculators/ppf/index.html');
+    await page.fill('#contribution', '10');
+    await page.click('#calculate');
+    const error = page.locator('#error');
+    await expect(error).toHaveText('The minimum PPF deposit is ₹500 per financial year.');
+    await expect(error).toHaveAttribute('role', 'alert');
+    await expect(error).toHaveAttribute('aria-live', 'polite');
+    await audit(page, 'invalid calculator');
+  });
 });

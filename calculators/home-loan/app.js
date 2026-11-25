@@ -22,6 +22,7 @@ const amountInput = document.getElementById('amount');
 
     let currencySymbol = window.VittiCurrency ? window.VittiCurrency.symbol : '₹';
     let events = [];
+    let lastRun = null;
 
     function syncCurrencySuffix() {
       document.querySelectorAll('.input-suffix[data-suffix]').forEach(el => {
@@ -121,6 +122,7 @@ const amountInput = document.getElementById('amount');
     addEventBtn.addEventListener('click', () => createEventEntry('prepay', '', ''));
 
     function formatMoney(n) {
+      if (window.VittiCurrency) return window.VittiCurrency.format(n);
       if (n == null || isNaN(n)) n = 0;
       const [intPart, decPart] = n.toFixed(2).split('.');
       const last3 = intPart.slice(-3);
@@ -132,6 +134,7 @@ const amountInput = document.getElementById('amount');
     }
 
     function formatMoney0(n) {
+      if (window.VittiCurrency) return window.VittiCurrency.format(n, { digits: 0 });
       if (n == null || isNaN(n)) n = 0;
       const rounded = Math.round(n);
       const abs = Math.abs(rounded);
@@ -407,6 +410,7 @@ const amountInput = document.getElementById('amount');
 
     function runCalculation() {
       errorDiv.textContent = '';
+      lastRun = null;
       const principal = parseFloat(amountInput.value);
       const annualRate = parseFloat(rateInput.value);
       const years = parseFloat(yearsInput.value);
@@ -472,8 +476,6 @@ const amountInput = document.getElementById('amount');
 
       resultsDiv.classList.add('show');
 
-      saveToStorage();
-
       renderSchedule(data, paidMonths, validPrepayments.length > 0, validRates.length > 0, validTopups.length > 0, principal);
       scheduleSection.classList.add('show');
 
@@ -506,6 +508,28 @@ const amountInput = document.getElementById('amount');
       renderPlanCompare(baseSchedule, baseInterest, data, totalInterest, totalPayment, principal, hasAnyEvents);
       renderInsights(data, paidMonths, principal, totalInterest);
       renderBoost(data, paidMonths, principal, annualRate, years, startDate, validPrepayments, validRates, validTopups, fixedEmi, totalInterest, rateMode);
+
+      lastRun = {
+        tool: 'home-loan',
+        inputs: {
+          principal,
+          annualRate,
+          years,
+          startDate: startDateVal,
+          fixedEmi: Number.isFinite(fixedEmi) ? fixedEmi : 0,
+          rateMode,
+          prepayments: validPrepayments,
+          rateChanges: validRates,
+          topups: validTopups
+        },
+        outputs: {
+          monthlyEmi: emiNow,
+          totalInterest,
+          totalPayment,
+          months: data.length,
+          payoffDate: data.length ? formatDate(data[data.length - 1].dueDate) : startDateVal
+        }
+      };
     }
 
     function renderSchedule(rows, paidMonths, hasPrepay, hasRateChanges, hasTopup, principal) {
@@ -704,11 +728,23 @@ const amountInput = document.getElementById('amount');
       if (scheduleSection.classList.contains('show')) runCalculation();
     });
 
-    saveBtn.addEventListener('click', () => {
-      rebuildEvents();
-      saveToStorage();
-      showSaved();
-    });
+    if (window.VMCalcShare) {
+      window.VMCalcShare.attachSave({
+        buttonId: 'saveBtn',
+        statusId: 'planStatus',
+        calculate: () => { rebuildEvents(); runCalculation(); },
+        saveLocal: saveToStorage,
+        showSaved,
+        getRun: () => lastRun,
+        savedMessage: 'Saved to your dashboard.'
+      });
+    } else {
+      saveBtn.addEventListener('click', () => {
+        rebuildEvents();
+        saveToStorage();
+        showSaved();
+      });
+    }
 
     function loadFromStorage() {
       const raw = localStorage.getItem('loanCalc');

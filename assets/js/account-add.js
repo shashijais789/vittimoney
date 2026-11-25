@@ -26,6 +26,7 @@
   })();
 
   const $ = (id) => document.getElementById(id);
+  let currentConfig = null;
 
   function escapeHtml(value) {
     return String(value == null ? '' : value).replace(/[&<>"']/g, (c) => (
@@ -41,9 +42,22 @@
     }
   }
 
+  function activeSymbol() {
+    return window.VittiCurrency ? window.VittiCurrency.symbol : '₹';
+  }
+
   function setSuffixes() {
-    const symbol = window.VittiCurrency ? window.VittiCurrency.symbol : '₹';
-    document.querySelectorAll('[data-suffix]').forEach((el) => { el.dataset.suffix = symbol; });
+    document.querySelectorAll('[data-suffix]').forEach((el) => { el.dataset.suffix = activeSymbol(); });
+    if ($('addSub')) $('addSub').textContent = addSubText(currentConfig);
+  }
+
+  function addSubText(config) {
+    if (!config) return '';
+    if (config.kind === 'loan') {
+      return 'Track the outstanding amount and EMI in your encrypted dashboard.';
+    }
+    if (config.kind === 'account') return 'Add an account balance to your net worth.';
+    return 'Record what you own. Current value can stay at ' + activeSymbol() + '0 until you update it.';
   }
 
   (async function init() {
@@ -59,14 +73,10 @@
       return;
     }
 
+    currentConfig = config;
     setSuffixes();
     if (window.VittiCurrency) window.VittiCurrency.onChange(setSuffixes);
     $('addTitle').textContent = 'Add ' + config.label;
-    $('addSub').textContent = config.kind === 'loan'
-      ? 'Track the outstanding amount and EMI in your encrypted dashboard.'
-      : config.kind === 'account'
-        ? 'Add an account balance to your net worth.'
-        : 'Record what you own. Current value can stay at ₹0 until you update it.';
     $('addName').placeholder = config.kind === 'holding'
       ? 'e.g. Nifty 50 Index Fund'
       : config.kind === 'loan' ? 'e.g. Home loan' : 'e.g. HDFC Savings';
@@ -91,7 +101,7 @@
       if (config.kind === 'holding') {
         const invested = Number($('addInvested').value || 0);
         const currentRaw = $('addCurrent').value;
-        const current = currentRaw === '' ? invested : Number(currentRaw);
+        const current = currentRaw === '' ? 0 : Number(currentRaw);
         if (!Number.isFinite(invested) || invested < 0) {
           showError('Amount invested cannot be negative.', 'addInvested');
           return;

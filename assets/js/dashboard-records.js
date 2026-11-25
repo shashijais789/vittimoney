@@ -20,6 +20,7 @@
   }
 
   function money(value) {
+    if (window.VittiCurrency) return window.VittiCurrency.formatINR(value);
     const n = Math.abs(number(value));
     const [whole, decimals] = n.toFixed(2).split('.');
     const last3 = whole.slice(-3);

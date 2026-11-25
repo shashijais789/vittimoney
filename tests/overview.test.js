@@ -67,14 +67,80 @@
     return eq(flows[1].net, 75000);
   });
 
-  check('netWorthSeries carries history forward and overrides current month', function () {
+  check('monthlyBaseline converts annual income and derives savings', function () {
+    const monthly = M.monthlyBaseline({
+      inputs: { income: 80000, expenses: 50000, incomePeriod: 'monthly' }
+    });
+    eq(monthly.income, 80000);
+    eq(monthly.expenses, 50000);
+    eq(monthly.saved, 30000);
+    const annual = M.monthlyBaseline({
+      inputs: { income: 1200000, expenses: 50000, incomePeriod: 'annual' }
+    });
+    eq(annual.income, 100000);
+    return eq(annual.saved, 50000);
+  });
+
+  check('baseline covers an empty month without double counting real transactions', function () {
+    const baseline = { inputs: { income: 100000, expenses: 60000, incomePeriod: 'monthly' } };
+    const fallback = M.summarize({ baseline }, now);
+    eq(fallback.usedBaseline, true);
+    eq(fallback.income, 100000);
+    eq(fallback.expense, 60000);
+    eq(fallback.saved, 40000);
+
+    const annual = M.summarize({
+      baseline: { inputs: { income: 1200000, expenses: 50000, incomePeriod: 'annual' } }
+    }, now);
+    eq(annual.saved, 50000);
+
+    const tracked = M.summarize({
+      baseline,
+      transactions: [
+        { date: '2026-11-01', type: 'income', amount: 70000 },
+        { date: '2026-11-02', type: 'expense', amount: 20000 }
+      ]
+    }, now);
+    eq(tracked.usedBaseline, false);
+    eq(tracked.income, 70000);
+    eq(tracked.expense, 20000);
+    return eq(tracked.saved, 50000);
+  });
+
+  check('netWorthSeries carries known months forward but not the live value', function () {
     const series = M.netWorthSeries([
       { month: '2026-09', value: 100000 },
-      { month: '2026-11', value: 90000 }
+      { month: '2026-10', value: 90000 }
     ], [{ type: 'bank', balance: 120000 }], 3, now);
     eq(series.map((p) => p.month).join(','), '2026-09,2026-10,2026-11');
-    eq(series.map((p) => p.value).join(','), '100000,100000,120000');
-    return eq(M.netWorthSeries([], [], 3, now).length, 3);
+    eq(series.map((p) => p.value).join(','), '100000,90000,120000');
+    eq(series.partial, false);
+
+    const carried = M.netWorthSeries([
+      { month: '2026-09', value: 100000 },
+      { month: '2026-11', value: 95000 }
+    ], [{ type: 'bank', balance: 120000 }], 3, now);
+    eq(carried.map((p) => p.value).join(','), '100000,100000,120000');
+    return eq(carried[1].estimated, true);
+  });
+
+  check('a single current value never becomes a six-month flat line', function () {
+    const series = M.netWorthSeries(
+      [{ month: '2026-11', value: 50000 }],
+      [{ type: 'bank', balance: 100000 }],
+      6,
+      now
+    );
+    eq(series.length, 1);
+    eq(series[0].month, '2026-11');
+    eq(series[0].value, 100000);
+    eq(series.partial, true);
+    eq(series.estimated, true);
+    eq(M.netWorthSeries([], [], 6, now).length, 1);
+    const paths = M.sparkPath(series);
+    if (paths.area !== '') throw new Error('Expected no filled area for a single point');
+    if ((paths.line.match(/L/g) || []).length !== 1) throw new Error('Expected one point, got ' + paths.line);
+    return paths.line;
   });
 
   check('netWorthRecord only writes changed months and keeps their id', function () {
@@ -137,19 +203,35 @@
     return paths.line;
   });
 
-  check('summarize uses saved history for the net-worth delta', function () {
-    const info = M.summarize({
+  check('summarize needs two real snapshots before showing a net-worth delta', function () {
+    const one = M.summarize({
       accounts: [{ type: 'bank', balance: 120000 }],
       netWorthHistory: [{ month: '2026-10', value: 100000 }]
     }, now);
-    eq(info.trend[info.trend.length - 2].value, 100000);
-    return eq(info.netWorthDelta, 20);
+    eq(one.netWorthDelta, null);
+    eq(one.hasHistoryBaseline, false);
+    eq(one.trend.length, 1);
+    eq(one.trend.partial, true);
+
+    const two = M.summarize({
+      accounts: [{ type: 'bank', balance: 120000 }],
+      netWorthHistory: [
+        { month: '2026-09', value: 90000 },
+        { month: '2026-10', value: 100000 }
+      ]
+    }, now);
+    eq(two.trend[two.trend.length - 2].value, 100000);
+    eq(two.hasHistoryBaseline, true);
+    return eq(two.netWorthDelta, 20);
   });
 
-  check('empty data still produces a flat line', function () {
+  check('empty data produces no fabricated history', function () {
     const paths = M.sparkPath([]);
     if (paths.line !== '' || paths.area !== '') throw new Error('Expected empty paths');
-    return eq(M.summarize({}, now).netWorth.value, 0);
+    const info = M.summarize({}, now);
+    eq(info.netWorth.value, 0);
+    eq(info.trend.length, 1);
+    return eq(info.netWorthDelta, null);
   });
 
   const passed = results.filter((r) => r.ok).length;

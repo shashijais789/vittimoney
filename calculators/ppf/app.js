@@ -15,8 +15,10 @@ const freqMonthly = document.getElementById('freqMonthly');
   const maturityEl = document.getElementById('maturity');
 
   let currencySymbol = window.VittiCurrency ? window.VittiCurrency.symbol : '₹';
+  let lastRun = null;
 
   function formatMoney(n) {
+    if (window.VittiCurrency) return window.VittiCurrency.format(n);
     if (n == null || isNaN(n)) n = 0;
     const [intPart, decPart] = n.toFixed(2).split('.');
     const last3 = intPart.slice(-3);
@@ -61,6 +63,7 @@ const freqMonthly = document.getElementById('freqMonthly');
 
   function runCalculation() {
     errorDiv.textContent = '';
+    lastRun = null;
     const frequency = freqMonthly.checked ? 'monthly' : 'yearly';
     const amount = parseFloat(contributionInput.value);
     const years = parseInt(yearsInput.value, 10);
@@ -102,7 +105,21 @@ const freqMonthly = document.getElementById('freqMonthly');
     maturityEl.textContent = formatMoney(maturity);
     resultsDiv.classList.add('show');
 
-    saveToStorage();
+    lastRun = {
+      tool: 'ppf',
+      inputs: {
+        frequency,
+        annualDeposit: annual,
+        contribution: amount,
+        years,
+        annualRate: rate
+      },
+      outputs: {
+        invested,
+        maturity,
+        interest
+      }
+    };
   }
 
   function saveToStorage() {
@@ -157,6 +174,18 @@ const freqMonthly = document.getElementById('freqMonthly');
   freqMonthly.addEventListener('change', () => { convertContribution(); updateFreq(); recompute(); });
   freqYearly.addEventListener('change', () => { convertContribution(); updateFreq(); recompute(); });
   calculateBtn.addEventListener('click', runCalculation);
-  saveBtn.addEventListener('click', () => { saveToStorage(); showSaved(); });
+  if (window.VMCalcShare) {
+    window.VMCalcShare.attachSave({
+      buttonId: 'saveBtn',
+      statusId: 'planStatus',
+      calculate: runCalculation,
+      saveLocal: saveToStorage,
+      showSaved,
+      getRun: () => lastRun,
+      savedMessage: 'Saved to your dashboard.'
+    });
+  } else {
+    saveBtn.addEventListener('click', () => { saveToStorage(); showSaved(); });
+  }
 
   if (!loadFromStorage()) updateFreq();

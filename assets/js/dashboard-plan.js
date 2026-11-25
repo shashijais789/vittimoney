@@ -13,6 +13,7 @@
   const symbol = () => (window.VittiCurrency ? window.VittiCurrency.symbol : '₹');
 
   function money(n) {
+    if (window.VittiCurrency) return window.VittiCurrency.formatINR(n, { digits: 0 });
     if (n == null || isNaN(n)) n = 0;
     const neg = n < 0;
     const abs = Math.abs(n);
