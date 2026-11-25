@@ -4,7 +4,7 @@
 
 const fs = require('fs');
 const { test, expect } = require('@playwright/test');
-const { createProfile, addAccount } = require('./helpers');
+const { createProfile, addAccount, stubExternal } = require('./helpers');
 
 const AXE_SOURCE = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 const BANK_CSV = [
@@ -17,7 +17,7 @@ test.use({ bypassCSP: true });
 async function audit(page, label) {
   await page.addScriptTag({ content: AXE_SOURCE });
   const results = await page.evaluate(async () => window.axe.run(document, {
-    runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
+    runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] },
   }));
   const summary = results.violations.map((v) => (
     v.id + ' (' + v.impact + '): ' + v.nodes.slice(0, 3).map((n) => (
@@ -26,6 +26,32 @@ async function audit(page, label) {
   )).join('\n');
   expect(summary, label + ' accessibility violations:\n' + summary).toBe('');
 }
+
+test('login screen has a single page heading', async ({ page }) => {
+  await stubExternal(page);
+  await page.goto('/login/index.html');
+  await expect(page.locator('h1')).toHaveCount(1);
+  await expect(page.locator('h1')).toContainText('Welcome back');
+});
+
+test('saved light theme applies before the first paint', async ({ page }) => {
+  await stubExternal(page);
+  await page.goto('/index.html');
+  await page.evaluate(() => localStorage.setItem('vitti-theme', 'light'));
+  await page.addInitScript(() => {
+    document.addEventListener('DOMContentLoaded', () => {
+      window.__themeAtDomReady = {
+        background: getComputedStyle(document.body).backgroundColor,
+        transition: getComputedStyle(document.body).transitionDuration,
+      };
+    });
+  });
+  await page.reload();
+  expect(await page.evaluate(() => window.__themeAtDomReady)).toEqual({
+    background: 'rgb(246, 246, 244)', transition: '0s',
+  });
+  await expect(page.locator('html')).toHaveAttribute('data-theme-ready', '');
+});
 
 test.describe('accessibility', () => {
   test.beforeEach(async ({ page }) => {
@@ -209,5 +235,22 @@ test.describe('accessibility', () => {
     await expect(error).toHaveAttribute('role', 'alert');
     await expect(error).toHaveAttribute('aria-live', 'polite');
     await audit(page, 'invalid calculator');
+  });
+
+  test('home-loan schedule is keyboard reachable and accessible in both themes', async ({ page }) => {
+    await page.goto('/calculators/home-loan/index.html');
+    await page.click('#calculate');
+    const schedule = page.locator('.schedule-wrap');
+    await expect(schedule).toHaveAttribute('role', 'region');
+    await expect(schedule).toHaveAttribute('aria-label', 'Month-wise repayment schedule');
+    await expect(schedule).toHaveAttribute('tabindex', '0');
+    await schedule.focus();
+    await expect(schedule).toBeFocused();
+    await audit(page, 'home-loan results in dark theme');
+
+    await page.click('#btn-light');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await page.waitForTimeout(250);
+    await audit(page, 'home-loan results in light theme');
   });
 });

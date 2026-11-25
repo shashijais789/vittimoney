@@ -10,7 +10,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const EXPECTED_VERSION = 44;
+const EXPECTED_VERSION = 46;
 const SKIP = new Set([
   '.git', 'node_modules', 'playwright-report', 'test-results',
   'vendor', 'check-static.js',
@@ -157,6 +157,41 @@ for (const tool of ACCOUNT_TOOLS) {
       failures.push(`${appScript[0]}: stale persistRun() would bypass explicit Save`);
     }
   }
+}
+
+// Theme application must not animate from the default dark tokens to a saved
+// light theme. theme.js marks readiness only after load; base.css suppresses
+// transitions until that marker exists.
+const themeJs = fs.readFileSync(path.join(ROOT, 'assets/js/theme.js'), 'utf8');
+const baseCss = fs.readFileSync(path.join(ROOT, 'assets/css/base.css'), 'utf8');
+if (!themeJs.includes("data-theme-ready") || !themeJs.includes("addEventListener('load'")) {
+  failures.push('theme.js: saved theme must be marked ready after load');
+}
+if (!baseCss.includes('html:not([data-theme-ready]) body')) {
+  failures.push('base.css: initial theme transitions must be suppressed');
+}
+
+// The repayment table scrolls; keyboard users need a reachable region.
+for (const file of ['calculators/home-loan/index.html', 'dashboard/tools/home-loan/index.html']) {
+  const html = fs.readFileSync(path.join(ROOT, file), 'utf8');
+  if (!html.includes('class="schedule-wrap" role="region" aria-label="Month-wise repayment schedule" tabindex="0"')) {
+    failures.push(`${file}: repayment schedule must be a focusable labelled region`);
+  }
+}
+
+const loginJs = fs.readFileSync(path.join(ROOT, 'assets/js/login.js'), 'utf8');
+if (!loginJs.includes('<h1>') || loginJs.includes('<h2>')) {
+  failures.push('login.js: auth states must expose exactly one h1');
+}
+
+// Keyboard users can bypass the shared nav in one Tab. app.js injects the
+// link; base.css keeps it off-screen until focused.
+const appJs = fs.readFileSync(path.join(ROOT, 'assets/js/app.js'), 'utf8');
+if (!appJs.includes('Skip to main content') || !appJs.includes("document.querySelector('header.hero')")) {
+  failures.push('app.js: skip link must target <main> or the homepage hero');
+}
+if (!baseCss.includes('.skip-link:focus{ top:12px;')) {
+  failures.push('base.css: skip link must appear on focus');
 }
 
 const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');

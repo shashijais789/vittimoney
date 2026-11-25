@@ -24,6 +24,24 @@ window.VM_BASE = (function () {
   return './';
 })();
 
+// Keyboard users reach the shared nav before any page content. Give them a
+// one-keystroke bypass that lands focus on <main>. app.js runs at the end of
+// <body>, so the link is prepended ahead of the nav in source and tab order.
+(function () {
+  if (document.querySelector('.skip-link')) return;
+  // Most pages use <main>; the homepage opens with <header class="hero">.
+  // Redirect stubs load no app.js at all, so they never reach this code.
+  var main = document.querySelector('main') || document.querySelector('header.hero');
+  if (!main) return;
+  main.id = main.id || 'main-content';
+  main.setAttribute('tabindex', '-1');
+  var link = document.createElement('a');
+  link.className = 'skip-link';
+  link.href = '#' + main.id;
+  link.textContent = 'Skip to main content';
+  document.body.insertBefore(link, document.body.firstChild);
+})();
+
 // One safe destination resolver for every in-app redirect. URLSearchParams has
 // already decoded ?redirect= by the time this is called, so no second decode.
 window.VMRedirect = function (raw) {

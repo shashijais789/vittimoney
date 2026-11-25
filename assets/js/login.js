@@ -10,7 +10,7 @@
     card.innerHTML = `
       <div class="auth-brand">
         <div class="brand-mark">v</div>
-        <h2>Storage unavailable</h2>
+        <h1>Storage unavailable</h1>
         <p>VittiMoney keeps your data in this browser, and the browser is blocking it right now.</p>
       </div>
       <p class="auth-note">
@@ -26,7 +26,7 @@
     card.innerHTML = `
       <div class="auth-brand">
         <div class="brand-mark">v</div>
-        <h2>Secure connection required</h2>
+        <h1>Secure connection required</h1>
         <p>Your browser blocks encryption on this page. Open VittiMoney over HTTPS
         (vittimoney.com) or from a local web server, and everything will work.</p>
       </div>
@@ -41,7 +41,7 @@
     card.innerHTML = `
       <div class="auth-brand">
         <div class="brand-mark">v</div>
-        <h2>Create your profile</h2>
+        <h1>Create your profile</h1>
         <p>Your data stays on your device, encrypted with your passphrase.</p>
       </div>
       <div class="form-card">
@@ -141,7 +141,7 @@
     card.innerHTML = `
       <div class="auth-brand">
         <div class="brand-mark">v</div>
-        <h2>Set up your money snapshot</h2>
+        <h1>Set up your money snapshot</h1>
         <p>Just three details. VittiMoney starts with no assets, conservative risk, and retirement at 60. You can refine those assumptions with the dashboard edit form and calculators.</p>
       </div>
       <div class="form-card">
@@ -216,7 +216,7 @@
     card.innerHTML = `
       <div class="auth-brand">
         <div class="brand-mark">v</div>
-        <h2>Welcome back</h2>
+        <h1>Welcome back</h1>
         <p>${pendingRedirect ? 'Unlock to continue to your dashboard.' : 'Sign in to your VittiMoney account.'}</p>
       </div>
       <div class="form-card">

@@ -378,6 +378,7 @@
   border:1px solid var(--border);
   border-radius:var(--radius-sm);
 }
+.schedule-wrap:focus-visible{ outline:2px solid var(--accent); outline-offset:3px; }
 .schedule-wrap table{ width:100%; border-collapse:collapse; font-size:13px; }
 .schedule-wrap th{
   background:var(--panel-hover);

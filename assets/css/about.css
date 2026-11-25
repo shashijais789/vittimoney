@@ -9,7 +9,7 @@
   font-size:12px;
   letter-spacing:0.14em;
   text-transform:uppercase;
-  color:var(--accent);
+  color:var(--accent-text);
   display:flex;
   align-items:center;
   gap:9px;
@@ -62,7 +62,7 @@ section h2{
 .work-num{
   font-family:var(--font-mono);
   font-size:12px;
-  color:var(--accent);
+  color:var(--accent-text);
   letter-spacing:0.06em;
   padding-top:4px;
 }
@@ -78,13 +78,13 @@ section h2{
   padding:32px 0;
 }
 @media (max-width:720px){ .principles{ grid-template-columns:1fr; } }
-.principles .num{ font-family:var(--font-mono); font-size:11px; color:var(--accent); letter-spacing:0.08em; }
+.principles .num{ font-family:var(--font-mono); font-size:11px; color:var(--accent-text); letter-spacing:0.08em; }
 .principles h4{ margin-top:10px; font-size:15px; font-weight:600; }
 .principles p{ margin-top:6px; font-size:13.5px; color:var(--text-muted); line-height:1.55; }
 
 .contact{ padding-bottom:8px; }
 .contact p{ font-size:16px; color:var(--text-muted); }
-.mail{ color:var(--accent); text-decoration:none; border-bottom:1px solid var(--accent-soft); }
+.mail{ color:var(--accent-text); text-decoration:none; border-bottom:1px solid var(--accent-soft); }
 .mail:hover{ border-bottom-color:var(--accent); }
 
 @media (max-width:768px){
