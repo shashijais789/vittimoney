@@ -10,7 +10,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const EXPECTED_VERSION = 61;
+const EXPECTED_VERSION = 62;
 const SKIP = new Set([
   '.git', 'node_modules', 'playwright-report', 'test-results',
   'vendor', 'check-static.js',
@@ -23,6 +23,7 @@ const PURE_MODULES = [
   'assets/js/alerts.js',
   'assets/js/cashflow-health.js',
   'assets/js/category-rules.js',
+  'assets/js/data-check.js',
   'assets/js/debt-planner.js',
   'assets/js/goal-pace.js',
   'assets/js/household-merge.js',

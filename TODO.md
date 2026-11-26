@@ -104,6 +104,15 @@ Decision details: `PLAN-mobile-sync.md`.
 ## 🧭 Product direction (v61 · 2026-11-26 · shipped)
 - [x] **Cash-flow health** — descriptive three-**complete**-month income/expense averages plus a **recorded** savings-rate band and volatility band, built only from encrypted on-device transactions; never fabricate partial months. Recorded-only — not advice and not a benchmark. Writes nothing, makes no external calls, uploads nothing and emits no analytics, and shows no notes, account names, raw ids, categories or other profile data.
 
+## 🧭 Product direction (v62 · 2026-11-26 · shipped)
+- [x] **Data check** — read-only, on-device record-integrity review built only from encrypted
+      accounts, transactions, import batches and net-worth snapshots decrypted for the view. Fixed
+      review prompts give counts only for invalid transaction fields, transactions pointing to a
+      missing account, imports that did not complete, and fewer than two complete months of snapshots;
+      results are capped. It never shows notes, account names, raw ids, filenames, categories, dates
+      or amounts; it makes no writes, no auto-fix, no external calls, no uploads and no analytics
+      events; review prompts are not advice. No backup-recency or backup-verification claim is made.
+
 ## 🔜 Next tools (marked "Soon" on the site)
 - (none — all five tools live. Roadmap ideas welcome.)
 
