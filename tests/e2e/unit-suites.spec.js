@@ -4,7 +4,7 @@ const { test, expect } = require('@playwright/test');
 const { attachDiagnostics, stubExternal } = require('./helpers');
 
 const SUITES = [
-  'allocation-check', 'alerts', 'analytics', 'budget', 'cashflow', 'category-rules', 'debt-planner', 'finance',
+  'allocation-check', 'alerts', 'analytics', 'budget', 'cashflow', 'cashflow-health', 'category-rules', 'debt-planner', 'finance',
   'goal-pace', 'holdings', 'household-merge', 'insights', 'net-worth-trajectory', 'overview', 'plan', 'records', 'report-builder', 'transaction-checkup',
   'scenario-simulator',
   'statement-import',

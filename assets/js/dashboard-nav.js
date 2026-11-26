@@ -19,6 +19,7 @@
       items: [
         ['alertsSection', 'Alerts'],
         ['checkupSection', 'Transaction check-up'],
+        ['cashflowHealthSection', 'Cash-flow health'],
         ['cashflowSection', 'Net worth detail'],
         ['outlookSection', '90-day outlook'],
         ['budgetSection', 'Budget'],

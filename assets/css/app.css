@@ -2090,3 +2090,178 @@ button.danger.sm:hover { color: var(--negative); border-color: var(--negative); 
   .checkup-meta,
   .checkup-reason { font-size: 11px; }
 }
+
+/* ---------- CASH-FLOW HEALTH (v61 · recorded months only) ----------
+   data-band is the kebab-case form of the pure band string. The mapping is
+   documented in dashboard-cashflow-health.js and repeated here so selectors
+   stay exact: 'spending above income' -> 'spending-above-income',
+   'no records' -> 'no-records'; other bands keep their original spelling. */
+#cashflowHealthSection { scroll-margin-top: calc(var(--nav-height) + var(--rail-height) + 12px); }
+.cashflow-health-bands {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.cashflow-health-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 4px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--bg);
+}
+.cashflow-health-chip[data-band='healthy'] {
+  color: var(--positive);
+  border-color: color-mix(in srgb, var(--positive) 40%, transparent);
+  background: color-mix(in srgb, var(--positive) 12%, transparent);
+}
+.cashflow-health-chip[data-band='thin'] {
+  color: var(--accent-text);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  background: var(--accent-soft);
+}
+.cashflow-health-chip[data-band='spending-above-income'] {
+  color: var(--negative);
+  border-color: color-mix(in srgb, var(--negative) 40%, transparent);
+  background: color-mix(in srgb, var(--negative) 12%, transparent);
+}
+.cashflow-health-chip[data-band='no-records'] {
+  color: var(--text-faint);
+  border-color: var(--border);
+  background: var(--panel-hover);
+}
+.cashflow-health-chip[data-band='steady'] {
+  color: var(--text);
+  border-color: var(--topup);
+  background: color-mix(in srgb, var(--topup) 8%, transparent);
+}
+.cashflow-health-chip[data-band='mixed'] {
+  color: var(--accent-text);
+  border-style: dashed;
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.cashflow-health-chip[data-band='variable'] {
+  color: var(--negative);
+  border-style: dashed;
+  border-color: var(--negative);
+  background: color-mix(in srgb, var(--negative) 10%, transparent);
+}
+.cashflow-health-metrics,
+.cashflow-health-averages {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+  margin: 14px 0 0;
+}
+.cashflow-health-averages { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cashflow-health-metrics dt,
+.cashflow-health-averages dt {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.cashflow-health-metric-value,
+.cashflow-health-value {
+  display: block;
+  margin-top: 3px;
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.cashflow-health-subtitle { margin-top: 16px; }
+.cashflow-health-months {
+  display: grid;
+  gap: 10px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.cashflow-health-months > .empty-state { margin: 0; }
+.cashflow-health-month {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--panel-hover);
+}
+.cashflow-health-month-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.cashflow-health-month-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+.cashflow-health-month-net {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.cashflow-health-bar {
+  height: 6px;
+  margin-top: 10px;
+  border-radius: var(--radius-sm);
+  background: var(--border);
+  overflow: hidden;
+}
+.cashflow-health-bar > span {
+  display: block;
+  height: 100%;
+  min-width: 0;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+}
+.cashflow-health-month-values {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+  margin: 10px 0 0;
+}
+.cashflow-health-month-values dt {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.cashflow-health-month-values dd {
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.cashflow-health-note { margin-top: 14px; }
+.cashflow-health-action,
+.cashflow-health-disclosure summary:focus-visible,
+.cashflow-health-chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+.cashflow-health-disclosure { margin-top: 14px; }
+.cashflow-health-disclosure p { margin: 8px 0 0; }
+@media (max-width: 520px) {
+  .cashflow-health-averages { grid-template-columns: 1fr; }
+  .cashflow-health-month-values { gap: 6px 10px; }
+}
+@media (max-width: 390px) {
+  .cashflow-health-metrics { grid-template-columns: 1fr; }
+  .cashflow-health-month { padding: 10px; }
+  .cashflow-health-month-label,
+  .cashflow-health-month-net,
+  .cashflow-health-month-values dd { font-size: 12px; }
+  .cashflow-health-action { overflow-wrap: anywhere; }
+}

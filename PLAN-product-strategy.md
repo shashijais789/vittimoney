@@ -161,7 +161,7 @@ only to that user.
   external calls. A prompt shows only category, amount, date and reason — never note, account name,
   raw id or other profile data — with safe in-page links only. Refund-to-spend matching remains
   deferred and is not part of this check-up.
-- **Cash-flow health** — 3-month average income/expense, savings rate band, volatility band.
+- ✅ **Cash-flow health (v61 · shipped)** — descriptive three-**complete**-month income/expense averages plus a **recorded** savings-rate band and volatility band. Exact boundary: built only from encrypted on-device transactions decrypted for the view; never fabricate partial months; recorded-only, so not advice and not a benchmark against other users. It writes nothing, makes no external calls, uploads nothing and emits no analytics events, and shows no notes, account names, raw ids, categories or other profile data.
 - ✅ **Allocation check (v60 · shipped)** — compares an illustrative four-bucket mix
   (emergency / tax-saving / debt funds / equity) against the saved risk profile; outputs an illustrative
   *range* and a nudge, never a specific investment recommendation. Exact boundary: built only from
@@ -325,8 +325,9 @@ CSP unchanged except explicit reviewed additions, INR default, no tracking SDKs.
 1. ✅ P0 recovery phrase, encrypted backup, idle timeout and cross-tab lock are implemented and gated.
 2. ✅ Recurring detection, 90-day forecast, weekly briefing, local alerts and household preview are
    implemented against encrypted on-device records.
-3. ✅ v60 ships an explainable allocation check (no external calls, no advice language) with
-   pure-module tests, an accessible dashboard card and E2E coverage. Next: pick another §5 insight.
+3. ✅ v61 ships an explanatory cash-flow health scorecard (three complete months, recorded only, no
+   advice language or external calls) with pure-module tests, an accessible dashboard card and E2E
+   coverage. Next: pick another §5 insight.
 4. Keep Neon/analytics, Google signup and native mobile paused as decided.
 
 Owner input still needed only for: brand/pricing sign-off, IAP or licence provider, and authorising a

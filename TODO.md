@@ -101,6 +101,9 @@ Decision details: `PLAN-mobile-sync.md`.
 ## 🧭 Product direction (v60 · 2026-11-26 · shipped)
 - [x] **Allocation check** — compare an illustrative four-bucket mix (emergency, tax-saving, debt funds, equity) with the saved risk profile; build only from encrypted on-device accounts, holdings and loans plus existing `VMFinance` weights; profile selector is an unsaved local what-if; loans and gold/other are context only; ranges are illustrative, not advice; writes nothing; no external calls, uploads or analytics; never show account, holding or loan names, notes, raw ids or other profile data.
 
+## 🧭 Product direction (v61 · 2026-11-26 · shipped)
+- [x] **Cash-flow health** — descriptive three-**complete**-month income/expense averages plus a **recorded** savings-rate band and volatility band, built only from encrypted on-device transactions; never fabricate partial months. Recorded-only — not advice and not a benchmark. Writes nothing, makes no external calls, uploads nothing and emits no analytics, and shows no notes, account names, raw ids, categories or other profile data.
+
 ## 🔜 Next tools (marked "Soon" on the site)
 - (none — all five tools live. Roadmap ideas welcome.)
 
