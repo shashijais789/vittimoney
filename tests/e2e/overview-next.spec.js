@@ -136,7 +136,7 @@ test('three previous complete months switch the card to a local review', async (
 
   const text = await cardText(page);
   expect(text).toContain('Review cash-flow health');
-  expect(text).toContain('Three complete months are recorded locally.');
+  expect(text).toContain('Three complete months of recorded data are available locally.');
   expect(text).not.toMatch(/healthy/i);
   expect(errors).toEqual([]);
 });
