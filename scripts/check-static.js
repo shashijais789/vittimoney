@@ -10,17 +10,18 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const EXPECTED_VERSION = 51;
+const EXPECTED_VERSION = 52;
 const SKIP = new Set([
   '.git', 'node_modules', 'playwright-report', 'test-results',
   'vendor', 'check-static.js',
 ]);
 // Modules that must stay pure: they derive results from injected data only.
-// Alerts and debt planning are local math, so they may never read storage or
-// the network.
+// Alerts, debt planning and what-if projections are local math, so they may
+// never read storage or the network.
 const PURE_MODULES = [
   'assets/js/alerts.js',
   'assets/js/debt-planner.js',
+  'assets/js/scenario-simulator.js',
   'assets/js/statement-parsers.js',
   'assets/js/statement-pdf.js',
   'assets/js/statement-import.js',

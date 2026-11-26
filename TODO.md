@@ -60,6 +60,7 @@ Decision details: `PLAN-mobile-sync.md`.
 - [x] Recurring detection, 90-day forecast and on-device weekly briefing
 - [x] Local in-app alerts for budget pressure, low balance, category spikes and off-pace goals
 - [x] Debt payoff planner with avalanche/snowball and extra-payment scenarios from saved loans
+- [x] Local scenario simulator with return-band fan chart and honest target disclosures
 - [ ] Premium tier implementation and opaque entitlement layer (design only;
       nothing is charged yet)
 

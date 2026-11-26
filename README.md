@@ -1,6 +1,6 @@
 # VittiMoney
 
-**The private money workspace.** Track accounts, transactions, budgets, goals, loans and investments in one encrypted view; run India-first FIRE, SIP, tax and loan calculators against your own numbers; compare avalanche/snowball debt payoff plans from your saved loans; and get a weekly on-device briefing, local spending alerts and a clear next action.
+**The private money workspace.** Track accounts, transactions, budgets, goals, loans and investments in one encrypted view; run India-first FIRE, SIP, tax and loan calculators against your own numbers; compare avalanche/snowball debt payoff plans from your saved loans; explore local what-if scenarios with a fan chart; and get a weekly on-device briefing, local spending alerts and a clear next action.
 
 ## Privacy model
 
@@ -34,7 +34,7 @@ npm test
 
 1. `npm run test:static` — JS parsing, HTML/CSP/link checks, version consistency and `git diff --check`.
 2. `npm run test:contract` — Node contract tests for the remote API adapter and server (28 tests).
-3. `npm run test:e2e` — Playwright end-to-end coverage of auth, recovery, backups, import UX, dashboards, local alerts, debt payoff planning, calculators, accessibility and public pages (132 tests).
+3. `npm run test:e2e` — Playwright end-to-end coverage of auth, recovery, backups, import UX, dashboards, local alerts, debt payoff planning, what-if scenarios, calculators, accessibility and public pages (142 tests).
 
 Playwright defaults to one worker for deterministic artifact cleanup. Override with `VM_TEST_WORKERS` on larger runners.
 
@@ -47,6 +47,7 @@ Playwright defaults to one worker for deterministic artifact cleanup. Override w
 - `assets/js/auth.js` / `data-provider.js` — profile/session lifecycle and the only API UI code should call.
 - `assets/js/alerts.js` / `dashboard-alerts.js` — pure on-device alert rules and their dashboard renderer.
 - `assets/js/debt-planner.js` / `dashboard-debt.js` — pure payoff scenarios and their dashboard renderer.
+- `assets/js/scenario-simulator.js` / `dashboard-scenario.js` — pure what-if projections and their accessible fan-chart renderer.
 - `sw.js` — network-first for HTML/JS/CSS, cache-first for images/fonts. Bump `CACHE_NAME` and every `?v=` reference together when assets change.
 
 Product decisions and roadmap live in `PLAN-product-strategy.md`, `PLAN-mobile-sync.md`, `PLAN-mobile-google-postgres.md` and `TODO.md`. The remote API foundation and `db/analytics.sql` are inert drafts; they are not used by the deployed site.

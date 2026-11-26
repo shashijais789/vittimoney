@@ -31,6 +31,7 @@
         ['goalsSection', 'Goals'],
         ['loansSection', 'Loans'],
         ['debtPlannerSection', 'Debt planner'],
+        ['scenarioSection', 'What-if'],
         ['holdingsSection', 'Investments']
       ]
     },
