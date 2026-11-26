@@ -226,6 +226,12 @@ Decision details: `PLAN-mobile-sync.md`.
       anywhere. Copy only: no network, store-schema, pricing or auth change; the standing v64
       static-host/IP caveat still applies.
 
+## 🧭 Product direction (v78 · 2026-11-26 · shipped)
+- [x] **Honest homepage record claim** — the landing hero says financial records stay on this device
+      (encrypted) and estimates are for planning, not advice, replacing an overbroad “never leave your
+      browser” claim. Copy only: no network, store-schema, pricing or auth change; the standing v64
+      static-host/IP caveat still applies.
+
 ## 🔜 Next tools (marked "Soon" on the site)
 - (none — all five tools live. Roadmap ideas welcome.)
 
