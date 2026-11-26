@@ -178,6 +178,14 @@ Decision details: `PLAN-mobile-sync.md`.
       use, no network calls, no uploads and no analytics. The v64 static-host/IP caveat still
       applies.
 
+## 🧭 Product direction (v71 · 2026-11-26 · shipped)
+- [x] **Calendar-day record dates** — a single pure `VMCalendarDay.day()` boundary lets local records
+      carry ISO timestamps while insights, budgets, cash-flow forecasts, reports, goal pacing, transaction
+      check-ups, dashboard records and household merge read only their calendar day. Malformed and
+      impossible dates still fail closed; the helper never shifts time zones, reads the clock, writes
+      storage, calls the network or emits analytics. `assets/js/data-provider.js` and its raw `from`/`to`
+      date-string filter remain out of scope in this release. The v64 static-host/IP caveat still applies.
+
 ## 🔜 Next tools (marked "Soon" on the site)
 - (none — all five tools live. Roadmap ideas welcome.)
 

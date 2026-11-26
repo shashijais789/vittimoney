@@ -39,6 +39,12 @@
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
 
+  // One shared date boundary: a missing helper fails closed, never throws.
+  function calendarDay(value) {
+    const helper = typeof window !== 'undefined' && window.VMCalendarDay && window.VMCalendarDay.day;
+    return typeof helper === 'function' ? helper(value) : '';
+  }
+
   function daysInMonth(year, month) {
     return new Date(year, month + 1, 0).getDate();
   }
@@ -54,7 +60,9 @@
 
   function monthsUntil(dateValue, now) {
     if (!dateValue) return 0;
-    const target = new Date(String(dateValue) + 'T00:00:00');
+    const iso = calendarDay(dateValue);
+    if (!iso) return 0;
+    const target = new Date(iso + 'T00:00:00');
     if (Number.isNaN(target.getTime())) return 0;
     const base = now || new Date();
     let months = (target.getFullYear() - base.getFullYear()) * 12 + target.getMonth() - base.getMonth();
@@ -64,7 +72,13 @@
 
   function formatMonth(value) {
     if (!value) return 'No date';
-    const date = value instanceof Date ? value : new Date(String(value) + 'T00:00:00');
+    if (value instanceof Date) {
+      if (Number.isNaN(value.getTime())) return String(value);
+      return value.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
+    }
+    const iso = calendarDay(value);
+    if (!iso) return String(value);
+    const date = new Date(iso + 'T00:00:00');
     if (Number.isNaN(date.getTime())) return String(value);
     return date.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
   }

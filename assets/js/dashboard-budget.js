@@ -17,6 +17,12 @@
   ];
   const LABELS = Object.fromEntries(CATEGORIES.map((c) => [c.key, c.label]));
 
+  // One shared date boundary: a missing helper fails closed, never throws.
+  function calendarDay(value) {
+    const helper = typeof window !== 'undefined' && window.VMCalendarDay && window.VMCalendarDay.day;
+    return typeof helper === 'function' ? helper(value) : '';
+  }
+
   function monthKey(date) {
     const d = date || new Date();
     if (typeof d === 'string') return d.slice(0, 7);
@@ -57,7 +63,8 @@
     if (!bounds) return spend;
     for (const txn of transactions || []) {
       if (!txn || txn.type !== 'expense' || !txn.date) continue;
-      if (txn.date < bounds.from || txn.date > bounds.to) continue;
+      const date = calendarDay(txn.date);
+      if (!date || date < bounds.from || date > bounds.to) continue;
       const category = String(txn.category || 'other');
       const amount = Number(txn.amount);
       if (!Number.isFinite(amount) || amount <= 0) continue;

@@ -3,7 +3,7 @@
   'use strict';
 
   const results = [];
-  const EXPECTED_CHECKS = 18;
+  const EXPECTED_CHECKS = 19;
   const DUPLICATE_REASON = 'Two similar expenses within 7 days.';
   const STALE_REASON = 'No recent entry — review if still active.';
   const FINDING_KEYS = 'amount,category,date,href,kind,reason';
@@ -72,6 +72,20 @@
     eq(out.staleRecurring.length, 0, 'unexpected stale finding');
     eq(out.meta.duplicateCount, 1, 'meta count wrong');
     return 'one pair · ₹150 · 2026-11-23';
+  });
+
+  check('stamped expense dates are found by the same duplicate check', function () {
+    const out = C.build({
+      transactions: [
+        expense('2026-11-20T09:30:00', 150, 'food', 'Coffee Shop', 'acc-1'),
+        expense('2026-11-23 18:45', 150, 'food', '  coffee SHOP ', 'acc-1')
+      ]
+    }, options);
+    eq(out.duplicates.length, 1, 'stamped pair was not recognised');
+    eq(out.duplicates[0].reason, DUPLICATE_REASON, 'not the same duplicate check as strict dates');
+    eq(out.duplicates[0].amount, 150, 'amount wrong for stamped pair');
+    eq(out.meta.duplicateCount, 1, 'meta count wrong for stamped pair');
+    return 'one stamped pair · same duplicate check';
   });
 
   check('7 days is included and 8 days is ignored', function () {

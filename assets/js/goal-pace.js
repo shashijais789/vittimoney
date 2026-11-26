@@ -6,6 +6,8 @@
 (function () {
   'use strict';
 
+  // Only the injected reference day is strict; record dates use the shared
+  // canonical-day helper below.
   const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
   const DEFAULT_RATE = 8;
   const DEFAULT_TARGET_MONTHS = 6;
@@ -63,17 +65,23 @@
     return typeof value === 'string' && value.toLowerCase() === 'fire';
   }
 
+  // One shared date boundary: a missing helper fails closed, never throws.
+  function calendarDay(value) {
+    const helper = typeof window !== 'undefined' && window.VMCalendarDay && window.VMCalendarDay.day;
+    return typeof helper === 'function' ? helper(value) : '';
+  }
+
   function daysInMonth(year, month) {
     const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
     const lengths = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
     return lengths[month - 1];
   }
 
-  // ISO dates are parsed as plain integers; no clock or zone conversion can
-  // shift a calendar day. Invalid month/day combinations are rejected.
+  // Canonical days are parsed as plain integers; no clock or zone conversion
+  // can shift a calendar day. Invalid month/day combinations are rejected.
   function parseIso(value) {
-    const text = typeof value === 'string' ? value : '';
-    if (!ISO_DATE.test(text)) return null;
+    const text = calendarDay(value);
+    if (!text) return null;
     const year = parseInt(text.slice(0, 4), 10);
     const month = parseInt(text.slice(5, 7), 10);
     const day = parseInt(text.slice(8, 10), 10);
@@ -106,7 +114,9 @@
 
   function goals(list, options) {
     const opts = asObject(options);
-    const today = String(opts.today || '');
+    // The injected reference day stays strict: stamped values must not relax
+    // the caller's today contract even though record dates accept stamps.
+    const today = typeof opts.today === 'string' && ISO_DATE.test(opts.today) ? opts.today : '';
     const fallbackRate = rate(opts.annualRate, DEFAULT_RATE);
     if (!Array.isArray(list)) return [];
 
@@ -121,7 +131,9 @@
         ? source.monthlyContribution : source.monthlySip);
       const annualRate = rate(source.annualRate, fallbackRate);
       const months = goalMonths(source, today);
-      const targetDate = parseIso(source.targetDate) ? source.targetDate : null;
+      // Keep the output contract canonical: a stamped record date must yield
+      // the same calendar day that the pacing arithmetic used.
+      const targetDate = parseIso(source.targetDate) ? calendarDay(source.targetDate) : null;
 
       let required;
       if (target <= saved) {

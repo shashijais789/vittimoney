@@ -157,6 +157,19 @@
     return 'invalid date discarded · month fallback kept';
   });
 
+  check('stamped target dates pace exactly like their strict calendar days', function () {
+    const strict = paced([goal({ targetDate: '2027-05-15' })])[0];
+    const stamped = paced([goal({ targetDate: '2027-05-15T23:30:00+05:30' })])[0];
+    eq(stamped.months, strict.months);
+    eq(stamped.targetDate, '2027-05-15');
+    const invalid = paced([goal({
+      targetDate: '2027-02-30T00:00:00Z', months: 7, monthlyContribution: 1000
+    })])[0];
+    eq(invalid.targetDate, null);
+    eq(invalid.months, 7);
+    return stamped.months + ' months · canonical target · impossible stamp discarded';
+  });
+
   check('all six statuses are reachable with deterministic inputs', function () {
     const cases = [
       [goal({ saved: 120000, monthlyContribution: 0 }), 'met'],

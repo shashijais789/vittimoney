@@ -81,6 +81,23 @@
     return 'leap day kept · impossible dates discarded';
   });
 
+  check('stamped rows export the canonical day; impossible stamps stay empty', function () {
+    const rows = R.filterTransactions([
+      tx({ id: 'stamped', date: '2026-03-10T09:30:00+05:30' }),
+      tx({ id: 'impossible', date: '2026-02-30T00:00:00Z' }),
+      tx({ id: 'junk', date: '2026-13-10T00:00:00' })
+    ], [], {});
+    eq(rows.length, 3);
+    eq(rows[0].date, '2026-03-10');
+    eq(rows[1].date, '');
+    eq(rows[2].date, '');
+    const csv = R.toCsv(rows);
+    ok(csv.split('\r\n')[1].indexOf('"2026-03-10"') === 0,
+      'CSV must export the canonical calendar day: ' + csv.split('\r\n')[1]);
+    ok(csv.indexOf('T09:30') === -1, 'raw timestamp leaked into CSV');
+    return '"2026-03-10" exported · invalid stamps empty';
+  });
+
   check('from/to retain only valid ISO strings; from > to is never swapped', function () {
     const f = R.normalizeFilter({ from: '2026-03-10', to: '2026-01-01' });
     eq(f.from, '2026-03-10');

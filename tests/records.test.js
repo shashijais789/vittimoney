@@ -26,6 +26,30 @@
     return '25% · ₹15,000/mo needed';
   });
 
+  await check('stamped target dates keep the same months and a real formatted month', function () {
+    const R = window.VMRecordsMath;
+    const stamped = '2026-07-15T09:30:00';
+    const strict = '2026-07-15';
+    const goal = (date) => ({
+      targetAmount: 120000, saved: 30000, targetDate: date, monthlyContribution: 10000
+    });
+    const stampedMetrics = R.goalMetrics(goal(stamped), now);
+    const strictMetrics = R.goalMetrics(goal(strict), now);
+    ok(stampedMetrics.months > 0 && stampedMetrics.months === strictMetrics.months,
+      'stamped months wrong: ' + stampedMetrics.months + ' vs ' + strictMetrics.months);
+    ok(R.monthsUntil(stamped, now) === R.monthsUntil(strict, now), 'monthsUntil did not use the calendar day');
+    const day = window.VMCalendarDay.day(stamped);
+    ok(day === strict, 'stamped date was not canonicalised: ' + day);
+    const formatted = day
+      ? new Date(day + 'T00:00:00').toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })
+      : 'No date';
+    ok(/^[A-Za-z]{3} \d{4}$/.test(formatted), 'no real formatted month: ' + formatted);
+    ok(R.monthsUntil('2026-02-30T00:00:00Z', now) === 0, 'impossible stamped date gave months');
+    ok(R.monthsUntil('', now) === 0, 'missing date should give zero months');
+    ok((window.VMCalendarDay.day('') || 'No date') === 'No date', 'missing date should format as No date');
+    return stampedMetrics.months + ' months · ' + formatted + ' · invalid → 0 / No date';
+  });
+
   await check('past-due and completed goals do not suggest a contribution', function () {
     const overdue = window.VMRecordsMath.goalMetrics({
       targetAmount: 100000, saved: 20000, targetDate: '2025-01-01'

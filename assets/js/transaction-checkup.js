@@ -35,10 +35,16 @@
     return MONTH_LENGTHS[month - 1] || 0;
   }
 
+  // One shared date boundary: a missing helper fails closed, never throws.
+  function calendarDay(value) {
+    const helper = typeof window !== 'undefined' && window.VMCalendarDay && window.VMCalendarDay.day;
+    return typeof helper === 'function' ? helper(value) : '';
+  }
+
   // Civil day to an integer day number, with no clock or platform date object.
   function parseDay(value) {
     if (typeof value !== 'string') return null;
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(calendarDay(value));
     if (!match) return null;
     const year = Number(match[1]);
     const month = Number(match[2]);
@@ -106,7 +112,7 @@
       if (day === null || amount === null || !category || !categoryNorm || note.length < 3 || !account) continue;
       rows.push({
         day,
-        date: dateValue,
+        date: calendarDay(dateValue),
         category,
         categoryNorm,
         note,
@@ -151,7 +157,7 @@
       if (!category || !note || amount === null || day === null) continue;
       items.push({
         day,
-        date: nextDate,
+        date: calendarDay(nextDate),
         category,
         note,
         amount,

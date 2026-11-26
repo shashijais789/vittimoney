@@ -231,6 +231,27 @@
     return 'YYYY-MM-DD · YYYY-MM · invalid → empty';
   });
 
+  check('stamped full dates canonicalise; impossible stamped dates are rejected', function () {
+    const out = M.normalisePayload({
+      transactions: [
+        { date: '2026-11-05T10:30:00Z', amount: 1, type: 'expense', category: 'food' },
+        { date: '2026-11-05', amount: 2, type: 'expense', category: 'food' },
+        { date: '2026-02-30T00:00:00Z', amount: 3, type: 'expense', category: 'food' }
+      ],
+      goals: [
+        { targetDate: '2027-06-30T09:30:00', target: 1 },
+        { targetDate: '2027-06-31T09:30:00', target: 2 }
+      ]
+    });
+    eq(out.transactions.map(function (txn) { return txn.date; }).join('|'), '2026-11-05|2026-11-05|');
+    eq(out.goals.map(function (goal) { return goal.targetDate; }).join('|'), '2027-06-30|');
+    ok(out.warnings.length > 0, 'invalid stamped dates must produce generic warnings');
+    out.warnings.forEach(function (warning) {
+      ok(/^Ignored \d+ /.test(warning), 'non-generic warning: ' + warning);
+    });
+    return 'stamp → 2026-11-05 · impossible stamp ignored';
+  });
+
   check('digestSafe is prefix+hex only, stable, order-stable and hides tuple text', function () {
     const tuple = ['2026-10-12', '99999.99', 'expense', 'SUPER_SECRET_MERCHANT', 0];
     const first = M.digestSafe('tx', tuple);
@@ -376,7 +397,7 @@
     return 'repeatable · inputs unchanged · fixed fallback';
   });
 
-  eq(results.length, 11);
+  eq(results.length, 12);
   const passed = results.filter(function (row) { return row.ok; }).length;
   document.getElementById('summary').textContent = passed + '/' + results.length + ' passed';
   document.getElementById('results').innerHTML = results.map(function (row) {

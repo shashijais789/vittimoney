@@ -13,7 +13,6 @@
     '#cashflowHealthSection',
     '#backupCheckSection'
   ]));
-  const MONTH_PREFIX = /^(\d{4})-(0[1-9]|1[0-2])-/;
   const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})(?:[T\s].*)?$/;
   const ISO_TODAY = /^(\d{4})-(\d{2})-(\d{2})$/;
   const MONTH_LENGTHS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
@@ -41,6 +40,12 @@
 
   function isRow(value) {
     return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+  }
+
+  // One shared date boundary: a missing helper fails closed, never throws.
+  function calendarDay(value) {
+    const helper = typeof window !== 'undefined' && window.VMCalendarDay && window.VMCalendarDay.day;
+    return typeof helper === 'function' ? helper(value) : '';
   }
 
   function leapYear(year) {
@@ -106,7 +111,7 @@
       const amount = Number(rawAmount);
       if (!Number.isFinite(amount) || amount <= 0) continue;
       const date = safeProp(row, 'date');
-      if (typeof date !== 'string' || !MONTH_PREFIX.test(date)) continue;
+      if (typeof date !== 'string' || !calendarDay(date).slice(0, 7)) continue;
       return true;
     }
     return false;

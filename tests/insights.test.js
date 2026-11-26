@@ -51,6 +51,17 @@
     return 'food 1500 · transport 700 · other 250';
   });
 
+  check('stamped expense dates count in their own calendar month', function () {
+    const totals = M.spendByCategory([
+      { type: 'expense', amount: 400, date: '2026-11-30T23:59:59+05:30', category: 'food' },
+      { type: 'expense', amount: 600, date: '2026-11-01 00:30', category: 'food' },
+      { type: 'expense', amount: 900, date: '2026-12-01T00:00:00Z', category: 'transport' }
+    ], '2026-11');
+    ok(totals.food === 1000, 'current-month stamped spend was lost: ' + totals.food);
+    ok(!totals.transport, 'next-month stamped spend leaked into November: ' + totals.transport);
+    return 'food 1000 · December stamp excluded';
+  });
+
   check('categoriesFrom sorts by amount and computes percentages', function () {
     const rows = M.categoriesFrom({ food: 1200, transport: 600, shopping: 200 });
     ok(rows.length === 3, 'wrong row count');

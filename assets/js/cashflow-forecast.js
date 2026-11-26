@@ -8,11 +8,17 @@
 
   const DAY_MS = 86400000;
 
+  // One shared date boundary: a missing helper fails closed, never throws.
+  function calendarDay(value) {
+    const helper = typeof window !== 'undefined' && window.VMCalendarDay && window.VMCalendarDay.day;
+    return typeof helper === 'function' ? helper(value) : '';
+  }
+
   function parseDate(value) {
     if (value instanceof Date) {
       return Date.UTC(value.getFullYear(), value.getMonth(), value.getDate());
     }
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ''));
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(calendarDay(value));
     if (!match) return null;
     const year = Number(match[1]);
     const month = Number(match[2]);

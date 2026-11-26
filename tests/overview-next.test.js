@@ -138,6 +138,18 @@
     return eq(summary.complete, true);
   });
 
+  check('stamped activity keeps its calendar month; impossible stamped days do not', function () {
+    const rows = [
+      { type: 'income', amount: 100, date: '2026-08-01T00:00:00Z' },
+      { type: 'expense', amount: 25, date: '2026-10-15 18:45' },
+      { type: 'income', amount: 75, date: '2026-09-31T00:00:00' }
+    ];
+    const summary = M.cashflowCoverage(rows, opts);
+    eq(summary.coverage, 2);
+    eq(summary.complete, false);
+    return '2 stamped months · impossible 31 Sep ignored';
+  });
+
   check('cashflowCoverage fails soft on invalid options.today', function () {
     const rows = [{ type: 'income', amount: 100, date: '2026-10-01' }];
     const badOptions = [

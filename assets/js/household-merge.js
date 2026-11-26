@@ -148,18 +148,20 @@
     return [4, 6, 9, 11].indexOf(month) > -1 ? 30 : 31;
   }
 
-  // Calendar validation is pure arithmetic; no Date object is needed.
+  // One shared date boundary: a missing helper fails closed, never throws.
+  function calendarDay(value) {
+    const helper = typeof window !== 'undefined' && window.VMCalendarDay && window.VMCalendarDay.day;
+    return typeof helper === 'function' ? helper(value) : '';
+  }
+
+  // Full dates are canonicalised by the shared pure helper; month-only values
+  // keep their existing arithmetic validation.
   function safeDate(value) {
     if (typeof value !== 'string') return '';
     const text = value.trim();
-    let match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
-    if (match) {
-      const year = Number(match[1]);
-      const month = Number(match[2]);
-      const day = Number(match[3]);
-      return validMonth(year, month) && day >= 1 && day <= daysInMonth(year, month) ? text : '';
-    }
-    match = /^(\d{4})-(\d{2})$/.exec(text);
+    const canonical = calendarDay(text);
+    if (canonical) return canonical;
+    const match = /^(\d{4})-(\d{2})$/.exec(text);
     if (match) {
       const year = Number(match[1]);
       const month = Number(match[2]);
@@ -179,15 +181,15 @@
         : null;
     }
     const text = typeof value === 'string' ? value.trim() : String(value == null ? '' : value);
-    let match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
-    if (match) {
-      const year = Number(match[1]);
-      const month = Number(match[2]);
-      const day = Number(match[3]);
-      if (!validMonth(year, month) || day < 1 || day > daysInMonth(year, month)) return null;
-      return { y: year, m: month, d: day };
+    const canonical = calendarDay(text);
+    if (canonical) {
+      return {
+        y: Number(canonical.slice(0, 4)),
+        m: Number(canonical.slice(5, 7)),
+        d: Number(canonical.slice(8, 10))
+      };
     }
-    match = /^(\d{4})-(\d{2})$/.exec(text);
+    const match = /^(\d{4})-(\d{2})$/.exec(text);
     if (match) {
       const year = Number(match[1]);
       const month = Number(match[2]);

@@ -50,6 +50,18 @@
     return 'food 1500 · transport 700';
   });
 
+  check('stamped expense dates count toward category actuals', function () {
+    const spend = M.categorySpend([
+      { type: 'expense', amount: 750, date: '2026-11-15T09:30:00', category: 'food' },
+      { type: 'expense', amount: 250, date: '2026-11-01 23:45', category: 'food' },
+      { type: 'expense', amount: 500, date: '2026-11-30T23:30:00-05:30', category: 'food' },
+      { type: 'expense', amount: 999, date: '2026-02-30T00:00:00Z', category: 'bills' }
+    ], '2026-11');
+    ok(spend.food === 1500, 'stamped food actual wrong: ' + spend.food);
+    ok(!spend.bills, 'impossible stamped date counted as spend: ' + spend.bills);
+    return 'food 1500 · impossible stamp ignored';
+  });
+
   check('summary flags over-budget and warns near the limit', function () {
     const summary = M.budgetSummary(
       { limits: { food: 1000, transport: 1000, bills: 1000 } },

@@ -16,6 +16,12 @@
   ];
   const META = Object.fromEntries(CATEGORIES.map((c) => [c.key, c]));
 
+  // One shared date boundary: a missing helper fails closed, never throws.
+  function calendarDay(value) {
+    const helper = typeof window !== 'undefined' && window.VMCalendarDay && window.VMCalendarDay.day;
+    return typeof helper === 'function' ? helper(value) : '';
+  }
+
   function monthKey(date) {
     const d = date || new Date();
     if (typeof d === 'string') return d.slice(0, 7);
@@ -54,7 +60,8 @@
     const to = month + '-' + String(daysInMonth(month)).padStart(2, '0');
     for (const txn of transactions || []) {
       if (!txn || txn.type !== 'expense' || !txn.date) continue;
-      if (txn.date < from || txn.date > to) continue;
+      const date = calendarDay(txn.date);
+      if (!date || date < from || date > to) continue;
       const amount = Number(txn.amount);
       if (!Number.isFinite(amount) || amount <= 0) continue;
       const key = Object.prototype.hasOwnProperty.call(META, txn.category) ? txn.category : 'other';

@@ -5,7 +5,6 @@
 (function () {
   'use strict';
 
-  const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
   const CATEGORY = /^[a-z0-9_-]{1,32}$/;
   // Invisible Unicode separators and control characters can hide a formula
   // prefix from a casual review; neutralise those too.
@@ -51,15 +50,22 @@
     return lengths[month - 1] || 0;
   }
 
-  // Calendar validation is integer-only; no clock or time-zone conversion can
-  // shift a day, and impossible month/day pairs are rejected.
+  // One shared date boundary: a missing helper fails closed, never throws.
+  // Calendar validation stays integer-only; impossible month/day pairs are
+  // rejected and invalid values keep their existing '' contract.
+  function calendarDay(value) {
+    const helper = typeof window !== 'undefined' && window.VMCalendarDay && window.VMCalendarDay.day;
+    return typeof helper === 'function' ? helper(value) : '';
+  }
+
   function isoDate(value) {
-    if (typeof value !== 'string' || !ISO_DATE.test(value)) return '';
-    const year = parseInt(value.slice(0, 4), 10);
-    const month = parseInt(value.slice(5, 7), 10);
-    const day = parseInt(value.slice(8, 10), 10);
+    const canonical = calendarDay(value);
+    if (!canonical) return '';
+    const year = parseInt(canonical.slice(0, 4), 10);
+    const month = parseInt(canonical.slice(5, 7), 10);
+    const day = parseInt(canonical.slice(8, 10), 10);
     if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) return '';
-    return value;
+    return canonical;
   }
 
   function boundedString(value, max) {

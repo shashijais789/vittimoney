@@ -236,6 +236,13 @@ only to that user.
   rate and valid calculations are unchanged. The guard reads no DOM, clock, storage, network or
   console; there are no new writes, external calls, uploads or analytics events, and the v64
   static-host/IP caveat still applies.
+- ✅ **Calendar-day record dates (v71 · shipped).** Exact boundary: a pure frozen `VMCalendarDay.day()`
+  accepts strict `YYYY-MM-DD` values and T/space-suffixed stamps, validates the calendar with integer
+  leap-year arithmetic and returns only the canonical day or `''`. Insights, budgets, cash-flow
+  forecasts, report rows, goal pacing, dashboard records, transaction check-ups and household merge use
+  that one boundary; impossible and malformed dates still fail closed. No timezone shift, clock read,
+  DOM/storage access, external call, upload or analytics event; the raw `from`/`to` string filter in
+  `assets/js/data-provider.js` remains out of scope. The v64 static-host/IP caveat still applies.
 - **Anomaly detection** — category spend >2× trailing 3-month median, refunds matched to spends,
   duplicate charges, forgotten subscriptions.
 - **Progress narrative** — "FiRE targetgap fell by ₹X this month because you saved ₹Y and markets added
@@ -413,7 +420,11 @@ CSP unchanged except explicit reviewed additions, INR default, no tracking SDKs.
    inputs show an explicit error instead of `₹0.00`/`NaN%`, zero remains valid and valid calculations
    are unchanged. The pure guard makes no DOM/clock/storage/network calls; there are no new writes,
    uploads or analytics. The v64 static-host/IP caveat still applies.
-9. Keep Neon/analytics, Google signup and native mobile paused as decided.
+9. ✅ v71 ships the shared calendar-day boundary for local records carrying ISO timestamps: insights,
+   budgets, forecasts, reports, goals, check-ups and household merge read the calendar day without a
+   timezone shift or clock read; invalid dates still fail closed. No network, upload or analytics, and
+   the `data-provider.js` raw date filter stays out of scope. The v64 static-host/IP caveat still applies.
+10. Keep Neon/analytics, Google signup and native mobile paused as decided.
 
 Owner input still needed only for: brand/pricing sign-off, IAP or licence provider, and authorising a
 remote-analytics phase (Neon project + consent wording). None of these block the next §5 insight.

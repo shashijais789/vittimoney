@@ -25,6 +25,17 @@
     return 'leap day ok · Jan 31 + 1 month → Feb 28';
   });
 
+  check('stamped transaction dates parse by calendar day without a timezone shift', function () {
+    const strict = M.parseDate('2026-03-01');
+    const stamped = M.parseDate('2026-03-01T23:30:00+05:30');
+    const spaced = M.parseDate('2026-03-01 00:30');
+    ok(stamped !== null && spaced !== null, 'stamped day was treated as invalid');
+    ok(M.iso(stamped) === M.iso(strict), 'T stamp shifted the parsed day: ' + M.iso(stamped));
+    ok(M.iso(spaced) === M.iso(strict), 'space stamp shifted the parsed day: ' + M.iso(spaced));
+    ok(M.parseDate('2026-02-30T00:00:00Z') === null, 'impossible stamped date accepted');
+    return '2026-03-01 from T/space stamps · impossible stamp rejected';
+  });
+
   check('recurring detection groups normalised notes and finds monthly series', function () {
     const txns = [
       { type: 'expense', amount: 499, date: '2026-06-05', category: 'entertainment', note: 'Netflix 123' },
