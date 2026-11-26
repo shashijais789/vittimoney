@@ -132,6 +132,15 @@ Decision details: `PLAN-mobile-sync.md`.
       every screen stays on-device and local-only, nothing is sent anywhere, and no claim of zero network
       metadata (the v64 static-host/IP caveat still applies).
 
+## 🧭 Product direction (v66 · 2026-11-26 · shipped)
+- [x] **Overview next actions** — two deterministic local cards on Overview, selected only from account
+      and valid transaction counts plus an injected cash-flow summary: add a first account, record a first
+      transaction, or keep/review local cash-flow history, then always the same encrypted-backup check card.
+      Links go only to the existing Records, Money and Vault sections; no new pages, stores or data reads are
+      added by the cards. No names, notes, amounts, dates, categories or ids are shown, no export date or
+      backup recency is claimed, and there are no writes, no network calls, no analytics and no advice or
+      benchmark language. The v64 static-host/IP caveat still applies.
+
 ## 🔜 Next tools (marked "Soon" on the site)
 - (none — all five tools live. Roadmap ideas welcome.)
 

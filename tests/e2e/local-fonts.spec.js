@@ -37,7 +37,7 @@ function offOrigin(requests) {
 
 function expectLocalFontRequests(requests) {
   const fonts = requests.filter((url) =>
-    url.includes('/assets/fonts/') && url.includes('.woff2?v=65'));
+    url.includes('/assets/fonts/') && url.includes('.woff2?v=66'));
   expect(fonts.some((url) => url.includes('/inter-')),
     'Inter woff2 requested from the app origin').toBe(true);
   expect(fonts.some((url) => url.includes('/jetbrains-mono-')),
@@ -70,13 +70,13 @@ async function expectFontsReady(page) {
 async function expectFontsCached(page) {
   const urls = await page.evaluate(async () => {
     const names = await caches.keys();
-    if (!names.includes('vittimoney-v65')) return [];
-    const cache = await caches.open('vittimoney-v65');
+    if (!names.includes('vittimoney-v66')) return [];
+    const cache = await caches.open('vittimoney-v66');
     return (await cache.keys()).map((request) => request.url);
   });
-  expect(urls.some((url) => url.endsWith('/assets/fonts/inter-latin-400-normal.woff2?v=65')),
+  expect(urls.some((url) => url.endsWith('/assets/fonts/inter-latin-400-normal.woff2?v=66')),
     'Inter woff2 precached').toBe(true);
-  expect(urls.some((url) => url.endsWith('/assets/fonts/jetbrains-mono-latin-400-normal.woff2?v=65')),
+  expect(urls.some((url) => url.endsWith('/assets/fonts/jetbrains-mono-latin-400-normal.woff2?v=66')),
     'JetBrains Mono woff2 precached').toBe(true);
 }
 

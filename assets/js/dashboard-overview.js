@@ -269,6 +269,12 @@
         { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
       ));
     }
+    // Local calendar day: toISOString() would shift the day west of UTC.
+    function isoDay(date) {
+      if (!(date instanceof Date)) return '';
+      return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') +
+        '-' + String(date.getDate()).padStart(2, '0');
+    }
     function money(value) {
       if (window.VittiCurrency) return window.VittiCurrency.formatINR(value);
       const n = Number(value) || 0;
@@ -383,6 +389,46 @@
       });
     }
 
+    // Deterministic, read-only cards. Uses only the arrays already fetched by
+    // refresh(): no DataProvider call, no write, no clock read beyond `now`.
+    function renderNext(accounts, transactions, now) {
+      const host = $('overviewNextCards');
+      const api = window.VMOverviewNext;
+      if (!host || !api || typeof api.select !== 'function' || !api.SAFE_HREFS) return;
+      const today = isoDay(now);
+      let cashflow;
+      if (typeof api.cashflowCoverage === 'function') {
+        try {
+          cashflow = api.cashflowCoverage(transactions, { today });
+        } catch (error) {
+          cashflow = undefined;
+        }
+      }
+      try {
+        const cards = api.select({ accounts, transactions, cashflow }, { today });
+        if (!Array.isArray(cards)) return;
+        const html = [];
+        let kept = 0;
+        for (const item of cards) {
+          if (kept >= 2) break;
+          if (!item || !api.SAFE_HREFS.has(item.href)) continue;
+          html.push(
+            '<article class="overview-next-card">' +
+              '<h3>' + escapeHtml(item.title) + '</h3>' +
+              '<p class="dash-card-sub">' + escapeHtml(item.detail) + '</p>' +
+              '<a class="card-link" href="' + escapeHtml(item.href) + '">' + escapeHtml(item.cta) + '</a>' +
+              '<details class="overview-next-why"><summary>Why am I seeing this?</summary>' +
+              '<p class="dash-card-sub">' + escapeHtml(item.why) + '</p></details>' +
+            '</article>'
+          );
+          kept += 1;
+        }
+        host.innerHTML = html.join('');
+      } catch (error) {
+        host.innerHTML = '';
+      }
+    }
+
     async function refresh() {
       const now = new Date();
       const [accounts, transactions, holdings, loans, history, baseline] = await Promise.all([
@@ -459,6 +505,7 @@
           .map((point) => point.month + ' ' + money(point.value)).join(', ')
         : 'Net worth tracking starts this month; monthly history is saved going forward.');
       renderTrajectory();
+      renderNext(accounts, transactions, now);
     }
 
     document.addEventListener('vm:transactions-changed', refresh);

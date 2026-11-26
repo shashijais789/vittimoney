@@ -10,7 +10,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const EXPECTED_VERSION = 65;
+const EXPECTED_VERSION = 66;
 const SKIP = new Set([
   '.git', 'node_modules', 'playwright-report', 'test-results',
   'vendor', 'check-static.js',
@@ -29,6 +29,7 @@ const PURE_MODULES = [
   'assets/js/goal-pace.js',
   'assets/js/household-merge.js',
   'assets/js/net-worth-trajectory.js',
+  'assets/js/overview-next.js',
   'assets/js/report-builder.js',
   'assets/js/scenario-simulator.js',
   'assets/js/statement-parsers.js',
@@ -171,6 +172,34 @@ for (const file of htmlFiles) {
   for (const query of versionQueries(html)) {
     const version = Number(query.split('=')[1]);
     if (version !== EXPECTED_VERSION) failures.push(`${rel}: stale cache version ${query} (expected v${EXPECTED_VERSION})`);
+  }
+}
+
+// v66 Overview cards navigate by section id. Keep the authored screen map and
+// the screen buttons in sync with the dashboard markup. This checks source
+// ids only; runtime data-screen attributes are added by dashboard-screens.js.
+const dashboardScreensSrc = fs.readFileSync(path.join(ROOT, 'assets/js/dashboard-screens.js'), 'utf8');
+const dashboardHtml = fs.readFileSync(path.join(ROOT, 'dashboard/index.html'), 'utf8');
+const screenMap = /SCREEN_BY_ID\s*=\s*Object\.freeze\(\{([\s\S]*?)\}\s*\)/.exec(dashboardScreensSrc);
+if (!screenMap) {
+  failures.push('dashboard-screens.js: cannot parse SCREEN_BY_ID');
+} else {
+  const mappedIds = Array.from(
+    screenMap[1].matchAll(/^\s*([A-Za-z][A-Za-z0-9_-]*)\s*:/gm), (match) => match[1]);
+  const authoredIds = new Set(Array.from(
+    dashboardHtml.matchAll(/\bid="([^"]+)"/g), (match) => match[1]));
+  for (const id of mappedIds) {
+    if (!authoredIds.has(id)) {
+      failures.push(`dashboard/index.html: missing id "${id}" mapped by SCREEN_BY_ID`);
+    }
+  }
+}
+const allowedScreens = new Set(['overview', 'money', 'records', 'planning', 'vault', 'all']);
+const screenButtons = dashboardHtml.match(/<button\b[^>]*\bdata-screen="[^"]*"[^>]*>/gi) || [];
+for (const button of screenButtons) {
+  const match = /\bdata-screen="([^"]*)"/.exec(button);
+  if (!match || !allowedScreens.has(match[1])) {
+    failures.push(`dashboard/index.html: invalid screen button ${match ? match[0] : button}`);
   }
 }
 

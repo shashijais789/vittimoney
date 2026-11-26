@@ -197,6 +197,14 @@ only to that user.
   (e.g. `#holdingsSection`) and the grouped `#dashRail` section index still work; view state is a URL hash
   (`#screen=name`) plus a per-tab session preference. Every screen stays on-device and local-only, nothing
   is sent anywhere, and the v64 static-host/IP caveat still applies — no claim of zero network metadata.
+- ✅ **Overview next actions (v66 · shipped).** Exact boundary: the calm Overview ends with two deterministic
+  local cards selected only from saved counts and an injected cash-flow summary — add a first account,
+  record a first transaction, or keep/review local cash-flow history — followed by a constant
+  "Verify an encrypted backup" card. Hrefs are allowlisted to the existing Records, Money and Vault
+  sections; no new physical pages or data stores, no new reads/writes, no network calls, no analytics and
+  no advice or benchmark language. No names, notes, amounts, dates, categories or ids reach the cards, and
+  no export date is stored or claimed, so no backup recency is implied. The v64 static-host/IP caveat still
+  applies — this is not a claim of zero network metadata.
 - **Anomaly detection** — category spend >2× trailing 3-month median, refunds matched to spends,
   duplicate charges, forgotten subscriptions.
 - **Progress narrative** — "FiRE targetgap fell by ₹X this month because you saved ₹Y and markets added
@@ -356,7 +364,9 @@ CSP unchanged except explicit reviewed additions, INR default, no tracking SDKs.
 3. ✅ v64 shipped local-first typography with zero third-party asset requests and verified offline font
    coverage; v65 ships the dashboard view split — Overview/Money/Records/Planning/Vault with legacy
    "All sections" and deep links preserved, and no financial logic changed.
-4. Keep Neon/analytics, Google signup and native mobile paused as decided.
+4. ✅ v66 ships two deterministic local next-action cards on Overview, with safe links into
+   Records/Money/Vault, no record content, no export-date claim and no network, analytics or writes.
+5. Keep Neon/analytics, Google signup and native mobile paused as decided.
 
 Owner input still needed only for: brand/pricing sign-off, IAP or licence provider, and authorising a
 remote-analytics phase (Neon project + consent wording). None of these block the next §5 insight.

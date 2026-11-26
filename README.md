@@ -44,6 +44,13 @@
   only — no financial logic changed, no writes, no network calls, no remote analytics and no third-party
   assets; every screen stays on-device and local-only, and nothing typed is sent anywhere. The v64 static-
   host/IP caveat above still applies; this is not a claim of zero network metadata.
+- **Shipped in v66 (Nov 2026): honest Overview next actions** — Overview ends with two deterministic
+  local cards chosen only from saved counts: add a first account, record a first transaction, or review
+  locally recorded cash-flow history, always followed by a constant "Verify an encrypted backup" card.
+  Their links stay inside the dashboard's Records, Money and Vault sections. The cards show no names,
+  notes, amounts, dates, categories or ids, make no export-date or backup-recency claim, and trigger no
+  writes, network calls, analytics or advice/benchmark language. The v64 static-host/IP caveat still
+  applies; this is not a claim of zero network metadata.
 - Analytics are opt-in, device-only and contain no personal information. Nothing you type is sent anywhere. There are no third-party scripts, trackers, analytics beacons or third-party asset requests.
 
 ## Run locally
@@ -71,7 +78,7 @@ npm test
 
 1. `npm run test:static` — JS parsing, HTML/CSP/link checks, version consistency and `git diff --check`.
 2. `npm run test:contract` — Node contract tests for the remote API adapter and server (40 tests).
-3. `npm run test:e2e` — Playwright end-to-end coverage of auth, session locking, recovery, backups, decrypt-only preview and verification, import UX, dashboards, dashboard views, net-worth trajectory, transaction check-up, allocation check, cash-flow health, data check, backup readiness check, local alerts, debt payoff planning, what-if scenarios, tax planning, goal pacing, custom reports, categorisation rules, export safety, cross-profile data ownership, calculators, accessibility, public pages and local font loading (265 tests).
+3. `npm run test:e2e` — Playwright end-to-end coverage of auth, session locking, recovery, backups, decrypt-only preview and verification, import UX, dashboards, dashboard views, net-worth trajectory, transaction check-up, allocation check, cash-flow health, data check, backup readiness check, local alerts, debt payoff planning, what-if scenarios, tax planning, goal pacing, custom reports, categorisation rules, export safety, cross-profile data ownership, calculators, accessibility, public pages and local font loading (271 tests).
 
 Playwright defaults to one worker for deterministic artifact cleanup. Override with `VM_TEST_WORKERS` on larger runners.
 
