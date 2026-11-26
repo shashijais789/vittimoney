@@ -30,6 +30,7 @@
       items: [
         ['goalsSection', 'Goals'],
         ['loansSection', 'Loans'],
+        ['debtPlannerSection', 'Debt planner'],
         ['holdingsSection', 'Investments']
       ]
     },

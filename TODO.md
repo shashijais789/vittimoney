@@ -59,6 +59,7 @@ Decision details: `PLAN-mobile-sync.md`.
 - [x] Versioned PBKDF2 (600k new, 100k legacy) with authenticated backup metadata
 - [x] Recurring detection, 90-day forecast and on-device weekly briefing
 - [x] Local in-app alerts for budget pressure, low balance, category spikes and off-pace goals
+- [x] Debt payoff planner with avalanche/snowball and extra-payment scenarios from saved loans
 - [ ] Premium tier implementation and opaque entitlement layer (design only;
       nothing is charged yet)
 

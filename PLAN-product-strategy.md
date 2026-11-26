@@ -110,7 +110,8 @@ That is a defensible story for press, App Store copy and word-of-mouth.
    encrypted records; no push tokens or data are sent anywhere.
 
 ### P1 — planning depth (premium candidates)
-7. **Debt payoff planner** (avalanche/snowball, extra-payment scenarios) using existing loan records.
+7. ✅ **Debt payoff planner** — avalanche/snowball/extra-payment scenarios from the encrypted loan
+   records, with payoff order, interest saved and a month-by-month schedule. Pure on-device math; no upload.
 8. **Scenario simulator** — "if I invest ₹5k more / retire at 55 / get a 10% raise" — reuse the FIRE,
    SIP and tax engines; show a fan chart, not a single number.
 9. **Tax planner for India** — regime comparison, 80C/80D/NPS utilisation, capital gains notes,
