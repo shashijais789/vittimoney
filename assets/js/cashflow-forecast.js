@@ -58,6 +58,35 @@
     return Number.isFinite(number) ? number : 0;
   }
 
+  // Guard for callers that must not present a projection as data-derived.
+  // A forecast needs both sides of the story: at least one positive income and
+  // one positive expense dated inside the trailing window. Pure and closed:
+  // no clock, DOM, storage or network, and the records are never mutated.
+  function hasProjectionInputs(values, options) {
+    if (!Array.isArray(values)) return false;
+    const opts = options || {};
+    const today = parseDate(opts.today);
+    if (today === null || !Number.isFinite(today)) return false;
+    const months = opts.months == null ? 3 : Number(opts.months);
+    if (!Number.isFinite(months) || months < 1) return false;
+    const from = iso(addMonths(today, -Math.floor(months)));
+    const until = iso(today);
+    let income = false;
+    let expense = false;
+    for (const record of values) {
+      if (!record || typeof record !== 'object') continue;
+      const at = parseDate(record.date);
+      if (at === null || !Number.isFinite(at)) continue;
+      const day = iso(at);
+      if (day < from || day > until) continue;
+      if (!(safeNumber(record.amount) > 0)) continue;
+      if (record.type === 'income') income = true;
+      else if (record.type === 'expense') expense = true;
+      if (income && expense) return true;
+    }
+    return false;
+  }
+
   function normaliseNote(note) {
     return String(note || '')
       .toLowerCase()
@@ -329,7 +358,8 @@
 
   const API = {
     parseDate, iso, addDays, addMonths, daysInMonth, normaliseNote, groupKey, median,
-    detectRecurring, averageDailyVariable, monthlyIncome, loanOutflows, forecast, briefing
+    hasProjectionInputs, detectRecurring, averageDailyVariable, monthlyIncome,
+    loanOutflows, forecast, briefing
   };
 
   if (typeof window !== 'undefined') window.VMCashflow = API;

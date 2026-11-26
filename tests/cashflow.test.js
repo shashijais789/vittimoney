@@ -3,6 +3,8 @@
   'use strict';
 
   const results = [];
+  const EXPECTED_CHECKS = 20;
+
   function check(name, fn) {
     try {
       results.push({ name, ok: true, detail: fn() || '' });
@@ -138,6 +140,135 @@
     ok(JSON.stringify(brief).indexOf('secret') === -1, 'merchant note leaked into briefing');
     return brief.cards.length + ' cards · SIP action · no merchant text';
   });
+
+  // v75: the projection gate must fail closed until both sides of the
+  // three-month trailing window are actually represented by real records.
+  const TODAY = '2026-11-15';
+  function gateRecord(type, amount, date) {
+    return {
+      type, amount, date,
+      category: type === 'income' ? 'salary' : 'food',
+      note: 'Gate test'
+    };
+  }
+  function gateOptions(extra) {
+    return Object.assign({ today: TODAY }, extra || {});
+  }
+
+  check('projection gate rejects empty and non-array inputs', function () {
+    ok(M.hasProjectionInputs([], gateOptions()) === false, 'empty list accepted');
+    for (const value of [null, undefined, {}, 'income', 42]) {
+      ok(M.hasProjectionInputs(value, gateOptions()) === false, 'non-array accepted: ' + String(value));
+    }
+    return 'empty list and non-arrays rejected';
+  });
+
+  check('projection gate rejects income without an expense', function () {
+    const values = [gateRecord('income', 100000, '2026-11-01')];
+    ok(M.hasProjectionInputs(values, gateOptions()) === false, 'income-only list accepted');
+    return 'income alone is insufficient';
+  });
+
+  check('projection gate rejects an expense without income', function () {
+    const values = [gateRecord('expense', 5000, '2026-11-02')];
+    ok(M.hasProjectionInputs(values, gateOptions()) === false, 'expense-only list accepted');
+    return 'expense alone is insufficient';
+  });
+
+  check('projection gate accepts one positive income and one positive expense', function () {
+    const values = [
+      gateRecord('income', 100000, '2026-11-01'),
+      gateRecord('expense', 5000, '2026-11-02')
+    ];
+    ok(M.hasProjectionInputs(values, gateOptions()) === true, 'complete positive pair rejected');
+    return 'positive pair accepted';
+  });
+
+  check('projection gate rejects zero and negative amounts', function () {
+    const pairs = [
+      [gateRecord('income', 0, '2026-11-01'), gateRecord('expense', 5000, '2026-11-02')],
+      [gateRecord('income', -100, '2026-11-01'), gateRecord('expense', 5000, '2026-11-02')],
+      [gateRecord('income', 100000, '2026-11-01'), gateRecord('expense', 0, '2026-11-02')],
+      [gateRecord('income', 100000, '2026-11-01'), gateRecord('expense', -50, '2026-11-02')]
+    ];
+    for (const values of pairs) {
+      ok(M.hasProjectionInputs(values, gateOptions()) === false, 'non-positive amount accepted');
+    }
+    return 'zero/negative income or expense rejected';
+  });
+
+  check('projection gate rejects records outside the trailing window', function () {
+    const pairs = [
+      [gateRecord('income', 100000, '2026-05-01'), gateRecord('expense', 5000, '2026-05-02')],
+      [gateRecord('income', 100000, '2026-08-01'), gateRecord('expense', 5000, '2026-08-02')]
+    ];
+    for (const values of pairs) {
+      ok(M.hasProjectionInputs(values, gateOptions()) === false, 'older record accepted');
+    }
+    return 'older records rejected';
+  });
+
+  check('projection gate accepts calendar days from strict, T and space stamps', function () {
+    const dates = ['2026-11-01', '2026-11-01T23:30:00+05:30', '2026-11-01 00:30'];
+    for (const date of dates) {
+      const values = [
+        gateRecord('income', 100000, date),
+        gateRecord('expense', 5000, '2026-11-02T12:00:00Z')
+      ];
+      ok(M.hasProjectionInputs(values, gateOptions()) === true, 'valid stamped day rejected: ' + date);
+    }
+    return 'strict and stamped dates share the same calendar day';
+  });
+
+  check('projection gate rejects impossible stamped and plain dates', function () {
+    const dates = ['2026-02-30T00:00:00Z', '2026-02-30', '2026-11-31', '2026-13-01 00:00'];
+    for (const date of dates) {
+      const values = [
+        gateRecord('income', 100000, date),
+        gateRecord('expense', 5000, '2026-11-02')
+      ];
+      ok(M.hasProjectionInputs(values, gateOptions()) === false, 'impossible date accepted: ' + date);
+    }
+    return 'impossible dates fail closed';
+  });
+
+  check('projection gate fails closed for missing or invalid today', function () {
+    const values = [
+      gateRecord('income', 100000, '2026-11-01'),
+      gateRecord('expense', 5000, '2026-11-02')
+    ];
+    ok(M.hasProjectionInputs(values) === false, 'missing today accepted');
+    for (const today of [null, '', 'not-a-date', '2026-02-30']) {
+      ok(M.hasProjectionInputs(values, { today }) === false, 'invalid today accepted: ' + String(today));
+    }
+    return 'missing and invalid today values rejected';
+  });
+
+  check('projection gate honours a custom trailing window', function () {
+    const values = [
+      gateRecord('income', 90000, '2026-07-01'),
+      gateRecord('expense', 30000, '2026-07-05')
+    ];
+    ok(M.hasProjectionInputs(values, gateOptions()) === false, 'default window accepted old records');
+    ok(M.hasProjectionInputs(values, gateOptions({ months: 5 })) === true, 'five-month window rejected in-window records');
+    ok(M.hasProjectionInputs(values, gateOptions({ months: 1 })) === false, 'one-month window accepted old records');
+    return '3 months rejects · 5 months accepts · 1 month rejects';
+  });
+
+  check('projection gate does not mutate its inputs', function () {
+    const values = Object.freeze([
+      Object.freeze(gateRecord('income', 100000, '2026-11-01')),
+      Object.freeze(gateRecord('expense', 5000, '2026-11-02'))
+    ]);
+    const options = Object.freeze(gateOptions({ months: 3 }));
+    const before = JSON.stringify(values) + JSON.stringify(options);
+    ok(M.hasProjectionInputs(values, options) === true, 'frozen valid inputs rejected');
+    ok(JSON.stringify(values) + JSON.stringify(options) === before, 'inputs were mutated');
+    return 'frozen records and options unchanged';
+  });
+
+  ok(results.length === EXPECTED_CHECKS,
+    'test registry changed: expected ' + EXPECTED_CHECKS + ', got ' + results.length);
 
   const passed = results.filter((r) => r.ok).length;
   document.getElementById('summary').textContent = passed + '/' + results.length + ' passed';

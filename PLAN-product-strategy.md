@@ -444,7 +444,13 @@ CSP unchanged except explicit reviewed additions, INR default, no tracking SDKs.
 10. ✅ v72 ships failed-delete balance rollback: a delete failure restores the balance and keeps the record;
     a rollback failure says the balance could not be restored automatically instead of claiming a clean undo.
     No cloud/network/storage-schema change, and the v64 static-host/IP caveat still applies.
-11. Keep Neon/analytics, Google signup and native mobile paused as decided.
+11. ✅ v75 ships an honest 90-day projection gate: a pure `VMCashflow.hasProjectionInputs()` check needs
+    a positive income and a positive expense with valid dates in the trailing three-month window. Until
+    both exist the dashboard shows dashes, an empty sparkline and an explicit "add income and expense"
+    note — no ₹0 assumption is presented as a calculated result. All figures still come only from the
+    user's on-device encrypted records, and sufficient inputs keep the existing projection unchanged.
+    No network, store-schema or pricing change; the v64 static-host/IP caveat still applies.
+12. Keep Neon/analytics, Google signup and native mobile paused as decided.
 
 Owner input still needed only for: brand/pricing sign-off, IAP or licence provider, and authorising a
 remote-analytics phase (Neon project + consent wording). None of these block the next §5 insight.

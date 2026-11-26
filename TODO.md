@@ -200,6 +200,14 @@ Decision details: `PLAN-mobile-sync.md`.
 ## 🧭 Product direction (v74 · 2026-11-26 · shipped)
 - [x] **Committed IndexedDB writes** — `Store.put`, `Store.delete` and `Store.clear` resolve on transaction `oncomplete` and reject on abort/error, so an aborted write no longer falsely confirms success. Reads (`get`, `getAll`, `count`) and `open` are unchanged. No data leaves the device; no storage-schema, KDF or network change; the standing v64 static-host/IP caveat still applies.
 
+## 🧭 Product direction (v75 · 2026-11-26 · shipped)
+- [x] **Honest 90-day projections** — a pure `VMCashflow.hasProjectionInputs()` gate requires at least
+      one positive income and one positive expense with valid dates inside the trailing three-month window.
+      Without both, the outlook shows `—`, an empty sparkline and an explicit "add income and expense" note;
+      no `₹0` assumption is presented as a calculated result. Every figure still comes only from the user's
+      own on-device encrypted records, and sufficient inputs keep the existing projection unchanged.
+      No network, store-schema or pricing change; the standing v64 static-host/IP caveat still applies.
+
 ## 🔜 Next tools (marked "Soon" on the site)
 - (none — all five tools live. Roadmap ideas welcome.)
 

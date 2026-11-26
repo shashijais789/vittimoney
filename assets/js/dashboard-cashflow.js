@@ -103,6 +103,20 @@
 
     const today = new Date();
     const todayIso = isoDate(today);
+    if (!window.VMCashflow.hasProjectionInputs(transactions, { today: todayIso, months: 3 })) {
+      $('outlookUpdated').textContent = 'Updated ' + today.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+      $('forecastRunway').textContent = '90-day outlook';
+      $('outlookSafe').textContent = '—';
+      $('outlookEnd').textContent = '—';
+      const low = $('outlookLow');
+      low.textContent = '—';
+      low.classList.remove('negative');
+      $('forecastSpark').innerHTML = '';
+      $('forecastAssumptions').textContent = 'Add at least one income and one expense record to see a 90-day projection.';
+      renderEmpty($('briefingCards'), 'Add transactions or goals to get a weekly briefing.');
+      renderEmpty($('recurringList'), 'No recurring payments detected yet. Import a few months of statements to see subscriptions and bills here.');
+      return;
+    }
     const recurring = window.VMCashflow.detectRecurring(transactions);
     const averageDaily = window.VMCashflow.averageDailyVariable(transactions, {
       today: todayIso, months: 3, recurring
