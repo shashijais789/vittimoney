@@ -74,6 +74,12 @@
   cash-flow forecasts, reports, goal pacing, transaction check-ups and household merge. Invalid dates are
   still rejected; the shared `VMCalendarDay.day()` check never shifts a time zone, reads the clock, uses the
   network or emits analytics. Nothing typed is uploaded; the v64 static-host/IP caveat above still applies.
+- **Shipped in v72 (Nov 2026): honest balance rollback on failed deletes** — deleting a transaction still
+  reverses its balance effect first. If the delete fails, the dashboard restores the balance, keeps the record
+  and explains the restore in an inline alert; if the restore itself fails, it says the balance could not be
+  restored automatically rather than claiming a clean undo. State reloads after any failure so shown balances
+  match what is saved on the device. No cloud sync, network calls, analytics or storage-schema change; the
+  v64 static-host/IP caveat above still applies.
 - Analytics are opt-in, device-only and contain no personal information. Nothing you type is sent anywhere. There are no third-party scripts, trackers, analytics beacons or third-party asset requests.
 
 ## Run locally
@@ -101,7 +107,7 @@ npm test
 
 1. `npm run test:static` — JS parsing, HTML/CSP/link checks, version consistency and `git diff --check`.
 2. `npm run test:contract` — Node contract tests for the remote API adapter and server (40 tests).
-3. `npm run test:e2e` — Playwright end-to-end coverage of auth, session locking, recovery, backups, decrypt-only preview and verification, import UX, dashboards, dashboard views, net-worth trajectory, transaction check-up, allocation check, cash-flow health, data check, backup readiness check, local alerts, debt payoff planning, what-if scenarios, tax planning, goal pacing, custom reports, categorisation rules, export safety, cross-profile data ownership, calculators, accessibility, public pages and local font loading (293 tests).
+3. `npm run test:e2e` — Playwright end-to-end coverage of auth, session locking, recovery, backups, decrypt-only preview and verification, import UX, dashboards, dashboard views, net-worth trajectory, transaction check-up, allocation check, cash-flow health, data check, backup readiness check, local alerts, debt payoff planning, what-if scenarios, tax planning, goal pacing, custom reports, categorisation rules, export safety, cross-profile data ownership, calculators, accessibility, public pages and local font loading (297 tests).
 
 Playwright defaults to one worker for deterministic artifact cleanup. Override with `VM_TEST_WORKERS` on larger runners.
 

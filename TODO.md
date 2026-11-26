@@ -186,6 +186,14 @@ Decision details: `PLAN-mobile-sync.md`.
       storage, calls the network or emits analytics. `assets/js/data-provider.js` and its raw `from`/`to`
       date-string filter remain out of scope in this release. The v64 static-host/IP caveat still applies.
 
+## 🧭 Product direction (v72 · 2026-11-26 · shipped)
+- [x] **Failed-delete balance rollback** — deleting a transaction first reverses its balance effect; if
+      `DataProvider.deleteTransaction` fails, the dashboard restores the balance, keeps the record and shows
+      an inline `#txDeleteError` explaining the restore. If the rollback save also fails, it explicitly says
+      the balance could not be restored automatically instead of claiming a clean undo. State is reloaded on
+      any failure so displayed balances match persisted records. No cloud sync, network calls or storage-schema
+      change; the standing v64 static-host/IP caveat still applies.
+
 ## 🔜 Next tools (marked "Soon" on the site)
 - (none — all five tools live. Roadmap ideas welcome.)
 

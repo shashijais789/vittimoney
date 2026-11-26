@@ -243,6 +243,12 @@ only to that user.
   that one boundary; impossible and malformed dates still fail closed. No timezone shift, clock read,
   DOM/storage access, external call, upload or analytics event; the raw `from`/`to` string filter in
   `assets/js/data-provider.js` remains out of scope. The v64 static-host/IP caveat still applies.
+- ✅ **Failed-delete balance rollback (v72 · shipped).** Exact boundary: the dashboard reverses the balance
+  delta before `DataProvider.deleteTransaction`. A delete failure triggers a compensating `saveAccount`, keeps
+  the transaction and shows `#txDeleteError` about restoring the balance; if that save also fails, the error
+  explicitly says the balance could not be restored automatically and never claims a clean undo. Either way
+  state is reloaded so in-memory balances match persisted records. No cloud sync, network calls or storage-schema
+  change, and no new analytics or uploads; the v64 static-host/IP caveat still applies.
 - **Anomaly detection** — category spend >2× trailing 3-month median, refunds matched to spends,
   duplicate charges, forgotten subscriptions.
 - **Progress narrative** — "FiRE targetgap fell by ₹X this month because you saved ₹Y and markets added
@@ -424,7 +430,10 @@ CSP unchanged except explicit reviewed additions, INR default, no tracking SDKs.
    budgets, forecasts, reports, goals, check-ups and household merge read the calendar day without a
    timezone shift or clock read; invalid dates still fail closed. No network, upload or analytics, and
    the `data-provider.js` raw date filter stays out of scope. The v64 static-host/IP caveat still applies.
-10. Keep Neon/analytics, Google signup and native mobile paused as decided.
+10. ✅ v72 ships failed-delete balance rollback: a delete failure restores the balance and keeps the record;
+    a rollback failure says the balance could not be restored automatically instead of claiming a clean undo.
+    No cloud/network/storage-schema change, and the v64 static-host/IP caveat still applies.
+11. Keep Neon/analytics, Google signup and native mobile paused as decided.
 
 Owner input still needed only for: brand/pricing sign-off, IAP or licence provider, and authorising a
 remote-analytics phase (Neon project + consent wording). None of these block the next §5 insight.

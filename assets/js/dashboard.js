@@ -312,10 +312,78 @@
       btn.addEventListener('click', async () => {
         const txId = btn.dataset.delTx;
         const tx = transactions.find(t => t.id === txId);
+        const err = $('txDeleteError');
+        err.textContent = '';
+        err.hidden = true;
         if (!confirm('Delete this transaction?')) return;
-        if (tx) await adjustBalance(tx.accountId, -balanceDelta(tx.type, tx.amount || 0));
-        await DataProvider.deleteTransaction(txId);
-        await load();
+
+        // A failed write can leave the balance half-adjusted in memory. Always
+        // rebuild from the persisted records after a failure, but never let a
+        // second failure escape the click handler.
+        async function reconcile() {
+          try {
+            await load();
+            return true;
+          } catch (e) {
+            return false;
+          }
+        }
+        function showError(message, reloaded) {
+          err.textContent = message + (reloaded ? '' : ' The dashboard could not be refreshed from saved records; reload the page before trying again.');
+          err.hidden = false;
+        }
+
+        try {
+          if (tx) await adjustBalance(tx.accountId, -balanceDelta(tx.type, tx.amount || 0));
+        } catch (balanceErr) {
+          const reloaded = await reconcile();
+          showError(
+            'Could not delete the transaction: the account balance could not be updated. '
+            + (balanceErr && balanceErr.message ? balanceErr.message : 'Unknown error')
+            + '. Please try again.',
+            reloaded
+          );
+          return;
+        }
+
+        try {
+          await DataProvider.deleteTransaction(txId);
+        } catch (deleteErr) {
+          let rollbackErr = null;
+          if (tx) {
+            try {
+              await adjustBalance(tx.accountId, balanceDelta(tx.type, tx.amount || 0));
+            } catch (e) {
+              rollbackErr = e;
+            }
+          }
+          const reloaded = await reconcile();
+          const detail = deleteErr && deleteErr.message ? deleteErr.message : 'Unknown error';
+          let message;
+          if (rollbackErr) {
+            message = 'Could not delete the transaction: ' + detail
+              + '. Your account balance could NOT be restored automatically; please check the account balance. '
+              + 'The balance could not be restored, so do not assume the undo succeeded. '
+              + 'Restore error: ' + (rollbackErr.message || 'unknown error') + '.';
+          } else if (tx) {
+            message = 'Could not delete the transaction. Your account balance was restored; please try again. ' + detail;
+          } else {
+            message = 'Could not delete the transaction. ' + detail;
+          }
+          showError(message, reloaded);
+          return;
+        }
+
+        try {
+          await load();
+        } catch (loadErr) {
+          const reloaded = await reconcile();
+          showError(
+            'The transaction may have been deleted, but the dashboard could not be refreshed. '
+            + (loadErr && loadErr.message ? loadErr.message : 'Unknown error') + '.',
+            reloaded
+          );
+        }
       });
     });
   }
