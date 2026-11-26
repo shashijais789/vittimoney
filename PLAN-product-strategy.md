@@ -29,19 +29,22 @@ Evidence in this repo:
 
 | Capability | Where |
 |---|---|
-| Encrypted profile create/unlock/lock/delete, PBKDF2 100k → AES-GCM 256, session key in `sessionStorage` | `assets/js/auth.js`, `assets/js/crypto.js`, `assets/js/store.js` |
+| Encrypted profile create/unlock/lock/delete, versioned PBKDF2-HMAC-SHA256 (600k new / 100k legacy) → AES-GCM 256, session key in `sessionStorage` | `assets/js/auth.js`, `assets/js/crypto.js`, `assets/js/store.js` |
+| 24-word recovery phrase with mandatory one-time confirmation and direct unlock; passphrase/recovery encrypted backups with authenticated metadata and legacy restore | `assets/js/auth.js`, `assets/js/login.js`, `assets/js/data-provider.js` |
 | Local-only opt-in analytics with strict field/enum/band validators and explicit forbidden keys | `assets/js/analytics.js:13–100` (no network calls) |
 | Dashboard: net-worth hero + 6-month sparkline, monthly snapshots, KPIs, FIRE/plan summary, cash-flow, monthly budget, spending donut/trend, accounts, transactions with search/filters, goals, loans, investments, "My tools", export/import, lock | `dashboard/index.html:55–744`, `assets/js/dashboard.js` |
+| On-device recurring-commitment detection, 90-day cash-flow outlook with safe-to-spend and low-balance date, and a weekly briefing with a plain-language disclosure | `assets/js/cashflow-forecast.js`, `assets/js/dashboard-cashflow.js`, `dashboard/index.html` |
 | Statement import into accounts / transactions / loans / investments, with review + undo | `assets/js/statement-import.js`, `dashboard/index.html:676–720` |
 | Six calculators: home loan, other loan, income tax, SIP goal, PPF, FIRE number | `calculators/*/index.html`, `dashboard/tools/*` |
 | "Save to plan" bridge from calculators into the encrypted dashboard | `assets/js/plan.js` |
 | Installable PWA shell (manifest + service worker) | `manifest.webmanifest`, `sw-register.js` |
 | Inert Postgres/remote foundation (parked by owner decision) | `db/`, `server/`, `assets/js/remote-provider.js` |
 
-Gaps that matter immediately: today's `DataProvider.exportAll()` (`assets/js/data-provider.js:483–505`)
-writes **plaintext JSON**; there is no recovery phrase; no automated data capture; no recurring/subscription
-detection; no cash-flow forecast; no alerts; no mobile native app; no premium entitlement layer; no remote
-analytics (and that is deliberate).
+Gaps that matter immediately: there is still no automated bank capture, no local alert/notification
+layer, no native mobile app, no premium entitlement layer, and no remote analytics (the last is
+deliberate). `DataProvider.exportAll()` still writes **plaintext JSON** for backward compatibility, but
+the recommended path is the encrypted, recovery-compatible backup. Recovery phrase, recurring detection,
+90-day cash-flow outlook and the weekly briefing are shipped.
 
 ---
 
@@ -91,18 +94,17 @@ That is a defensible story for press, App Store copy and word-of-mouth.
 ## 4. Missing features — prioritised backlog
 
 ### P0 — required for "worthy of regular use"
-1. **Recovery phrase / encrypted recovery file (24 words).** Today a lost passphrase means lost data
-   (`login.js` says so plainly). This is the single biggest trust/retention blocker. Generate locally,
-   never transmit, verify on restore.
-2. **Harden export to ciphertext.** Make `exportAll()` able to emit a passphrase-encrypted backup
-   (salt + verify token + `{iv, ct}`), keeping plaintext import for backward compatibility. This is
-   also the phone↔web bridge while no cloud sync exists.
-3. **Recurring transactions & subscriptions.** Detect/review monthly repeats from imported data; show
-   "₹X/year on recurring charges" and upcoming renewals. Highest-frequency reason to reopen the app.
-4. **Cash-flow forecast (next 90 days).** Project known income, EMI, recurring bills and average variable
-   spend; show a daily "safe-to-spend" number and low-balance dates.
-5. **Weekly briefing card** on the dashboard: 3 factual observations + 1 suggested action, generated
-   **on-device** from the user's own records (no LLM calls, no upload).
+1. ✅ **Recovery phrase / encrypted recovery file (24 words).** Shipped: mandatory one-time confirmation,
+   direct phrase unlock, and an authenticated encrypted backup envelope. No phrase or key is transmitted.
+2. ✅ **Harden export to ciphertext.** Shipped: `exportEncryptedBackup()` emits a versioned, AAD-bound
+   envelope and restores with either the passphrase or the recovery phrase; plaintext import remains for
+   backward compatibility.
+3. ✅ **Recurring transactions & subscriptions.** Shipped: local detection from imported records with a
+   reviewable commitments list and annualised view.
+4. ✅ **Cash-flow forecast (next 90 days).** Shipped: income, EMI, recurring commitments and average
+   variable spend project safe-to-spend and the first low-balance date.
+5. ✅ **Weekly briefing card** on the dashboard: factual observations + a suggested action, generated
+   **on-device** from the user's own records with a plain-language disclosure (no LLM calls, no upload).
 6. **Alerts** (local notifications on mobile / in-app badges on web): budget >80%, low balance, unusual
    category spike, goal off-pace. No push tokens sent to us.
 

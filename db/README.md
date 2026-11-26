@@ -6,7 +6,7 @@ until a Supabase/Neon project and the privacy decision are in place.
 
 Files:
 
-- `schema.sql` — Postgres 15+ schema, indexes and Supabase RLS policies.
+- `schema.sql` — Postgres 15+ schema, keyset indexes and least-privilege grants for a dedicated `vittimoney_api` role. No blanket client-role grants and no analytics grants.
 - `API.md` — browser ↔ API contract (opaque ciphertext only).
 - `../server/api.js` — dependency-light reference API (`pg` is the only runtime dependency).
 - `../assets/js/remote-provider.js` — inert browser adapter for `DataProvider`.

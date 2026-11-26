@@ -1,7 +1,7 @@
 // auth.js — Profile & session management for VittiMoney
 // Profiles are stored in IndexedDB (encrypted). The session key is kept in
-// localStorage so a page reload doesn't require re-entering the passphrase,
-// but clicking "Lock" clears it.
+// sessionStorage so a page reload doesn't require re-entering the passphrase,
+// but a new tab or clicking "Lock" clears it.
 
 const Auth = {
   currentProfile: null,
@@ -53,23 +53,57 @@ const Auth = {
     return Store.getAll('profiles');
   },
 
+  // Profiles created before KDF versioning have no `kdf` field and must keep
+  // opening with the original 100k iterations.
+  _kdfParams(profile) {
+    return (profile && profile.kdf) ? profile.kdf : VMCrypto.legacyKdfParams();
+  },
+
+  // Nothing is written and no session is created here. login.js must show the
+  // phrase and require confirmation before the profile becomes real.
   async createProfile(name, passphrase) {
     if (!name || !passphrase || passphrase.length < 8) {
       throw new Error('Passphrase must be at least 8 characters.');
     }
+    const kdf = VMCrypto.currentKdfParams();
     const salt = VMCrypto.generateSalt();
-    const key = await VMCrypto.deriveKey(passphrase, salt);
+    // Derivation uses the passphrase exactly as typed; whitespace is not
+    // stripped from this secret.
+    const key = await VMCrypto.deriveKey(passphrase, salt, kdf);
     const verify = await VMCrypto.encrypt(key, 'vittimoney-verify');
+
+    // The recovery phrase is generated locally and shown to the user once by
+    // login.js. Only a token derived from it is stored — never the words.
+    const recoveryPhrase = VMCrypto.generateRecoveryPhrase();
+    const recoveryKey = await VMCrypto.deriveRecoveryKey(recoveryPhrase, salt, kdf);
+    const recoveryVerify = await VMCrypto.encrypt(recoveryKey, 'vittimoney-recovery-verify');
+    // Wrapping the data key under the recovery key lets an encrypted backup
+    // be opened by either secret without ever storing the phrase itself.
+    const recoveryKeyWrap = await VMCrypto.encrypt(
+      recoveryKey, JSON.stringify(await VMCrypto.exportKey(key))
+    );
+
     const profile = {
       id: VMCrypto.generateId(),
       name: name.trim(),
       salt,
+      kdf,
       verify,
+      recoveryVerify,
+      recoveryKeyWrap,
       createdAt: new Date().toISOString(),
     };
+    return { profile, recoveryPhrase, pendingKey: key };
+  },
+
+  // Called only after the user confirms they saved the recovery phrase.
+  async finishProfileCreation(profile, key) {
+    if (!profile || !profile.id || !key) {
+      throw new Error('Profile creation could not be completed.');
+    }
     await Store.put('profiles', profile);
     await this._unlock(profile, key);
-    return profile;
+    return true;
   },
 
   async unlock(profile, passphrase) {
@@ -78,18 +112,69 @@ const Auth = {
     return true;
   },
 
-  // Wrong keys make AES-GCM throw an opaque OperationError, so verify here and
-  // always surface the same readable message.
-  async _deriveAndVerify(profile, passphrase) {
-    const key = await VMCrypto.deriveKey(passphrase, new Uint8Array(profile.salt));
-    let ok = false;
+  // Direct recovery-phrase unlock. Every check runs before Auth state or
+  // sessionStorage is touched, so a wrong or tampered phrase leaves no trace.
+  async unlockWithRecovery(profile, phrase) {
+    if (!profile || !profile.id) throw new Error('Profile not found.');
+    let recoveryKey;
     try {
-      ok = (await VMCrypto.decrypt(key, profile.verify)) === 'vittimoney-verify';
+      recoveryKey = await VMCrypto.deriveRecoveryKey(
+        phrase, new Uint8Array(profile.salt), this._kdfParams(profile)
+      );
+      if ((await VMCrypto.decrypt(recoveryKey, profile.recoveryVerify)) !== 'vittimoney-recovery-verify') {
+        throw new Error('bad recovery token');
+      }
     } catch (e) {
-      ok = false;
+      throw new Error('Incorrect recovery phrase.');
     }
-    if (!ok) throw new Error('Incorrect passphrase.');
-    return key;
+
+    let dataKey;
+    try {
+      const wrapped = await VMCrypto.decrypt(recoveryKey, profile.recoveryKeyWrap);
+      const bytes = JSON.parse(wrapped);
+      if (!Array.isArray(bytes) || bytes.length !== 32 ||
+          !bytes.every((n) => Number.isInteger(n) && n >= 0 && n <= 255)) {
+        throw new Error('bad wrapped key');
+      }
+      dataKey = await VMCrypto.importKey(bytes);
+      if ((await VMCrypto.decrypt(dataKey, profile.verify)) !== 'vittimoney-verify') {
+        throw new Error('bad data key');
+      }
+    } catch (e) {
+      throw new Error('Incorrect recovery phrase.');
+    }
+
+    await this._unlock(profile, dataKey);
+    return true;
+  },
+
+  // Wrong keys make AES-GCM throw an opaque OperationError, so verify here and
+  // always surface the same readable message. All passphrase paths (unlock,
+  // delete) use the stored KDF version, defaulting to legacy for old profiles.
+  async _deriveAndVerify(profile, passphrase) {
+    const params = this._kdfParams(profile);
+    const candidates = [params];
+    // Profiles without a kdf marker normally use legacy params. Some older
+    // copies lost that marker while their data was still derived with the
+    // current params, so try those too — only after the verification token
+    // proves the derivation is correct.
+    if (!profile || !profile.kdf) {
+      const current = VMCrypto.currentKdfParams();
+      if (current.version !== params.version) candidates.push(current);
+    }
+    for (const candidate of candidates) {
+      const key = await VMCrypto.deriveKey(
+        passphrase, new Uint8Array(profile.salt), candidate
+      );
+      let ok = false;
+      try {
+        ok = (await VMCrypto.decrypt(key, profile.verify)) === 'vittimoney-verify';
+      } catch (e) {
+        ok = false;
+      }
+      if (ok) return key;
+    }
+    throw new Error('Incorrect passphrase.');
   },
 
   async _unlock(profile, key) {

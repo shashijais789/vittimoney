@@ -10,7 +10,7 @@
 ## 0 — Non-negotiable constraints (from `AGENTS.md` and current code)
 
 1. **Zero-build static site on GitHub Pages.** No framework, no bundler, no secrets in the repo.
-2. **Local-first and encrypted at rest.** Today: PBKDF2 (100k, SHA-256) → AES-GCM 256; records are `{ id, profileId, iv, ct }`; only `id` and `profileId` are queryable.
+2. **Local-first and encrypted at rest.** Today: versioned PBKDF2-HMAC-SHA256 (600k for new profiles, 100k legacy) → AES-GCM 256; records are `{ id, profileId, iv, ct }`; only `id` and `profileId` are queryable.
 3. **Strict CSP**, no inline scripts. Remote endpoints require an explicit `connect-src` addition; until then all providers must be same-origin or inert.
 4. **No external tracking/analytics.** Sync telemetry, if any, is metadata-only and consented, device-first.
 5. **INR default**, relative links, brand "VittiMoney", accessibility 100.
@@ -30,8 +30,8 @@ Google signup answers **"who is the user?"**. It does **not** answer **"who can 
 
 Deliverables in this repo:
 
-- `db/schema.sql` — tables mirroring every encrypted store, plus Supabase RLS policies (`owner_uid = auth.uid()`) inside the same portable schema file.
-- `server/api.js` and `server/validation.js` — a small reference REST API (`GET /v1/profile`, `GET /v1/sync`, `PUT /v1/records/:store`, `DELETE /v1/records/:store/:id`, `POST /v1/profiles`, `POST /v1/profiles/:id/verify`) using `pg` with `DATABASE_URL` from the environment. Deploy beside Postgres, never on GitHub Pages.
+- `db/schema.sql` — tables mirroring every encrypted store. Privileges are least-privilege for a dedicated `vittimoney_api` role; there is deliberately no blanket `authenticated` grant, and analytics tables are not exposed to client roles. Supabase RLS is out of scope for this portable schema.
+- `server/api.js` and `server/validation.js` — a small reference REST API (`GET /v1/profile`, `GET /v1/sync`, `PUT /v1/records/:store`, `DELETE /v1/records/:store/:id`, `POST /v1/profiles`) using `pg` with `DATABASE_URL` from the environment. Deploy beside Postgres, never on GitHub Pages. The old `/v1/profiles/:id/verify` endpoint was removed because no server-side verification flow exists; verification stays local at profile unlock.
 - `db/API.md` — the browser ↔ API contract: bearer token, owner/profile scoping, opaque ciphertext only, conflict rules and error shapes.
 - `assets/js/remote-provider.js` — browser adapter implementing the `DataProvider` surface over the REST contract. Inert until explicitly constructed with `baseUrl`, `tokenProvider` and `local`; no production page loads it.
 - `server/validation.test.js` and `tests/remote-provider.test.js` — contract tests using a pure validator and an in-memory fake API; no live DB or network is required.
@@ -49,7 +49,7 @@ created_at  timestamptz not null default now()
 updated_at  timestamptz not null default now()
 ```
 
-Every store gets the same shape; a single `records` table partitioned by `store` is also acceptable, but separate tables make RLS and retention simpler. Index: `(profile_id, updated_at)` and unique `(profile_id, id)`.
+Every store gets the same shape; a single `records` table partitioned by `store` is also acceptable, but separate tables make privileges and retention simpler. Index: `(owner_uid, profile_id, updated_at, id)` for keyset pagination and unique `(profile_id, id)`.
 
 ### Sync protocol
 

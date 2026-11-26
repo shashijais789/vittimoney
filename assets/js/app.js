@@ -29,7 +29,9 @@ window.VM_BASE = (function () {
 // <body>, so the link is prepended ahead of the nav in source and tab order.
 (function () {
   if (document.querySelector('.skip-link')) return;
-  // Most pages use <main>; the homepage opens with <header class="hero">.
+  // Every page now exposes a real <main> as the skip target (the homepage
+  // wraps its hero + tools in one). The header.hero fallback keeps older
+  // cached pages working until they are revalidated.
   // Redirect stubs load no app.js at all, so they never reach this code.
   var main = document.querySelector('main') || document.querySelector('header.hero');
   if (!main) return;

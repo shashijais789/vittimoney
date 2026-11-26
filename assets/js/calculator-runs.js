@@ -31,8 +31,22 @@
 
   function setStatus(el, message) {
     if (!el) return;
-    el.textContent = message || '';
-    el.classList.toggle('show', !!message);
+    el.setAttribute('role', 'status');
+    el.setAttribute('aria-live', 'polite');
+    if (!message) {
+      el.textContent = '';
+      el.classList.remove('show');
+      return;
+    }
+    // #planStatus is display:none until .show is applied. Mount it first and
+    // force that style change to commit, then write the text so assistive tech
+    // sees the update in an already-visible polite live region. #saveMsg is
+    // only a transient visual chip and is not announced as a second status.
+    el.hidden = false;
+    el.style.display = '';
+    el.classList.add('show');
+    void el.offsetWidth;
+    el.textContent = message;
   }
 
   async function saveRun(payload) {
@@ -70,11 +84,23 @@
   }
 
   async function replaceSnapshot(snapshot) {
-    if (snapshot.id) await window.DataProvider.deleteSnapshot(snapshot.id);
-    delete snapshot.id;
-    delete snapshot.createdAt;
-    delete snapshot.profileId;
-    return window.DataProvider.saveSnapshot(snapshot);
+    const oldId = snapshot.id;
+    const replacement = Object.assign({}, snapshot);
+    delete replacement.id;
+    delete replacement.createdAt;
+    delete replacement.profileId;
+    // Write first: deleting the old snapshot up front would leave the plan
+    // empty if the replacement write failed.
+    const saved = await window.DataProvider.saveSnapshot(replacement);
+    if (oldId && oldId !== saved.id) {
+      try {
+        await window.DataProvider.deleteSnapshot(oldId);
+      } catch (e) {
+        // The replacement is durable; a stale copy is better than no plan.
+        console.warn('Could not remove the previous snapshot:', e.message);
+      }
+    }
+    return saved;
   }
 
   async function applyToPlan(payload) {
@@ -142,11 +168,16 @@
       const base = snapshot.inputs || {};
       snapshot.month = monthKey();
       snapshot.ruleset = payload.ruleset || snapshot.ruleset;
+      const annualIncome = inputs.annualIncome != null
+        ? Number(inputs.annualIncome) || 0
+        : (Number(inputs.monthlyIncome) || 0) * 12;
       snapshot.inputs = Object.assign({}, base, {
-        income: inputs.monthlyIncome,
-        grossIncome: inputs.annualIncome != null
-          ? inputs.annualIncome
-          : (Number(inputs.monthlyIncome) || 0) * 12,
+        // Canonical contract: saved snapshots always store monthly income.
+        // The annual figure and its period stay for the dashboard edit form.
+        income: inputs.monthlyIncome != null
+          ? Number(inputs.monthlyIncome) || 0
+          : annualIncome / 12,
+        grossIncome: annualIncome,
         incomePeriod: 'annual',
         salaried: inputs.salaried !== false,
         taxRegime: payload.outputs && payload.outputs.recommended,
@@ -279,6 +310,7 @@
     loadRun,
     registerPrefill,
     applyToPlan,
+    replaceSnapshot,
     attachSave,
     attachApply,
     setStatus

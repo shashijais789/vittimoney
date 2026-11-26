@@ -18,6 +18,7 @@
       label: 'Money',
       items: [
         ['cashflowSection', 'Net worth detail'],
+        ['outlookSection', '90-day outlook'],
         ['budgetSection', 'Budget'],
         ['spendingSection', 'Insights']
       ]

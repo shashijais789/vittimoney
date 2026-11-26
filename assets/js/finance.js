@@ -314,8 +314,20 @@
     const months = Math.max(0, Math.floor(num(input.months)));
     const i = monthlyRate(input.annualRate);
 
-    if (target <= corpus || months === 0) {
+    if (target <= corpus) {
       return { monthlySip: 0, invested: roundMoney(corpus), growth: 0, achievable: true };
+    }
+    if (months === 0) {
+      // No time to contribute: this is a lump-sum requirement, not a SIP that
+      // can be reported as achievable.
+      return {
+        monthlySip: 0,
+        invested: roundMoney(corpus),
+        growth: 0,
+        achievable: false,
+        reason: 'lump-sum-required',
+        lumpSumRequired: roundMoney(target - corpus)
+      };
     }
 
     const grownCorpus = corpus * Math.pow(1 + i, months);
@@ -324,10 +336,24 @@
       return { monthlySip: 0, invested: roundMoney(corpus), growth: 0, achievable: true };
     }
 
-    const monthlySip = remaining / fvaf(i, months);
+    const annuity = fvaf(i, months);
+    if (!(annuity > 0)) {
+      return {
+        monthlySip: 0,
+        invested: roundMoney(corpus),
+        growth: 0,
+        achievable: false,
+        reason: 'invalid-rate',
+        lumpSumRequired: roundMoney(target - corpus)
+      };
+    }
+    // Round up to a payable rupee amount: a rounded-down SIP can display the
+    // target as funded while actually falling short. Projections below use
+    // this exact executed amount.
+    const monthlySip = Math.ceil(remaining / annuity);
     const result = simulateSip(corpus, monthlySip, months, i);
     return {
-      monthlySip: roundMoney(monthlySip),
+      monthlySip,
       invested: roundMoney(result.invested),
       growth: roundMoney(result.balance - result.invested),
       achievable: true,
@@ -394,6 +420,10 @@
       baristaNumber: roundMoney(baristaNumber),
       netTargetAtRetirement: roundMoney(baristaNumber),
       requiredMonthlySip: sip.monthlySip,
+      achievable: sip.achievable,
+      reason: sip.reason || null,
+      lumpSumRequired: sip.lumpSumRequired || 0,
+      // Recomputed from the executed (rounded-up) SIP, not the raw fraction.
       achievedAtRetirement: roundMoney(
         sipFV({
           corpus: currentCorpus,

@@ -125,6 +125,7 @@ const empSalaried = document.getElementById('empSalaried');
 
   function runCalculation() {
     errorDiv.textContent = '';
+    [basic, other].forEach(function (el) { el.removeAttribute('aria-invalid'); });
     recNote.textContent = '';
     lastRun = null;
     const salaried = empSalaried.checked;
@@ -140,6 +141,7 @@ const empSalaried = document.getElementById('empSalaried');
 
     if (gti <= 0) {
       errorDiv.textContent = 'Enter your basic salary or other taxable income.';
+      [basic, other].forEach(function (el) { el.setAttribute('aria-invalid', 'true'); });
       return;
     }
 

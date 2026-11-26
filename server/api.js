@@ -5,33 +5,85 @@
 'use strict';
 
 const http = require('node:http');
-const crypto = require('node:crypto');
-const { Pool } = require('pg');
 const { STORES, STORE_TABLES, httpError, isUuid, isBase64, validateEncrypted } = require('./validation');
 
 const PORT = Number(process.env.PORT || 8787);
-const DATABASE_URL = process.env.DATABASE_URL;
-const AUTH_USERINFO_URL = process.env.AUTH_USERINFO_URL;
-const DEV_USER_ID = process.env.DEV_USER_ID || '00000000-0000-0000-0000-000000000001';
+const DEFAULT_DEV_USER_ID = '00000000-0000-0000-0000-000000000001';
+const ZERO_ID = '00000000-0000-0000-0000-000000000000';
+const EPOCH = '1970-01-01T00:00:00.000Z';
+const PRODUCTION_ORIGIN = 'https://vittimoney.com';
+const DEV_ORIGINS = ['http://localhost:3000', 'http://127.0.0.1:3000'];
+const CURSOR_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_BODY = 1024 * 1024;
-const ALLOWED_ORIGINS = new Set((process.env.ALLOWED_ORIGINS ||
-  'https://vittimoney.com,http://localhost:3000,http://127.0.0.1:3000')
-  .split(',').map((s) => s.trim()).filter(Boolean));
 
-if (!DATABASE_URL) {
-  console.error('DATABASE_URL is required');
-  process.exit(1);
-}
-if (!AUTH_USERINFO_URL && process.env.NODE_ENV === 'production') {
-  console.error('AUTH_USERINFO_URL is required in production');
-  process.exit(1);
+// The pool is created only when a real request needs it. This keeps the module
+// importable by contract tests without pg or a DATABASE_URL, and keeps the
+// reference API itself entirely server-side.
+let pool = null;
+function getPool() {
+  if (!pool) {
+    const { Pool } = require('pg');
+    pool = new Pool({
+      connectionString: process.env.DATABASE_URL,
+      ssl: process.env.PGSSL === 'true' ? { rejectUnauthorized: true } : undefined,
+      max: Number(process.env.PGPOOL_MAX || 5)
+    });
+  }
+  return pool;
 }
 
-const pool = new Pool({
-  connectionString: DATABASE_URL,
-  ssl: process.env.PGSSL === 'true' ? { rejectUnauthorized: true } : undefined,
-  max: Number(process.env.PGPOOL_MAX || 5)
-});
+// Production is always allowed. Localhost is a development convenience only:
+// an explicit ALLOWED_ORIGINS override is the other supported way to add it.
+function allowedOriginsFromEnv(env) {
+  const settings = env || {};
+  const explicit = settings.ALLOWED_ORIGINS;
+  if (explicit) {
+    return new Set(explicit.split(',').map((s) => s.trim()).filter(Boolean));
+  }
+  const origins = new Set([PRODUCTION_ORIGIN]);
+  if (settings.NODE_ENV !== 'production') {
+    for (const origin of DEV_ORIGINS) origins.add(origin);
+  }
+  return origins;
+}
+
+function isCursorId(value) {
+  return typeof value === 'string' && CURSOR_ID_RE.test(value);
+}
+
+// Keyset cursor: (updated_at, id). A timestamp alone skips rows that share the
+// boundary timestamp. Missing parts start at the beginning of the timeline.
+function parseSince(params) {
+  const since = params.get('since') || '';
+  if (since && Number.isNaN(Date.parse(since))) {
+    throw httpError(400, 'invalid_record', 'since must be an ISO timestamp');
+  }
+  const rawId = params.get('sinceId') || '';
+  if (rawId && !isCursorId(rawId)) {
+    throw httpError(400, 'invalid_record', 'sinceId must be a UUID');
+  }
+  return { updatedAt: since || EPOCH, id: rawId || ZERO_ID };
+}
+
+function syncQuery(store, table) {
+  return `SELECT '${store}'::text AS store, id, profile_id, iv, ct, key_version, updated_at, deleted ` +
+    `FROM ${table} WHERE owner_uid = $1 AND profile_id = $2 ` +
+    `AND (updated_at > $3 OR (updated_at = $3 AND id > $4)) ` +
+    `ORDER BY updated_at, id LIMIT $5`;
+}
+
+function cursorOf(change) {
+  return { updatedAt: change.updatedAt, id: change.id };
+}
+
+// profiles.owner_uid is unique. A second profile for one owner must read as a
+// client conflict, not an opaque server error.
+function mapWriteError(err) {
+  if (err && err.code === '23505' && err.constraint === 'profiles_owner_uid_uidx') {
+    return httpError(409, 'conflict', 'Profile already exists for this owner');
+  }
+  return err;
+}
 
 function json(res, status, payload) {
   const body = JSON.stringify(payload);
@@ -72,14 +124,15 @@ async function authenticate(req) {
   const match = /^Bearer\s+(.+)$/i.exec(req.headers.authorization || '');
   if (!match) throw httpError(401, 'unauthorized', 'Missing bearer token');
   const token = match[1];
+  const userinfo = process.env.AUTH_USERINFO_URL;
 
-  if (!AUTH_USERINFO_URL) {
+  if (!userinfo) {
     // Development only: production refuses to start without a real verifier.
-    return DEV_USER_ID;
+    return process.env.DEV_USER_ID || DEFAULT_DEV_USER_ID;
   }
   let response;
   try {
-    response = await fetch(AUTH_USERINFO_URL, {
+    response = await fetch(userinfo, {
       headers: { Authorization: 'Bearer ' + token },
       signal: AbortSignal.timeout(5000)
     });
@@ -93,8 +146,8 @@ async function authenticate(req) {
   return uid;
 }
 
-async function assertProfileOwner(profileId, ownerUid) {
-  const { rowCount } = await pool.query(
+async function assertProfileOwner(db, profileId, ownerUid) {
+  const { rowCount } = await db.query(
     'SELECT 1 FROM profiles WHERE id = $1 AND owner_uid = $2', [profileId, ownerUid]
   );
   if (!rowCount) throw httpError(403, 'forbidden', 'Profile does not belong to this user');
@@ -113,72 +166,61 @@ function recordView(row) {
   };
 }
 
-async function handleSync(req, res, ownerUid, params) {
-  const since = params.get('since');
-  if (since && Number.isNaN(Date.parse(since))) {
-    throw httpError(400, 'invalid_record', 'since must be an ISO timestamp');
-  }
+async function handleSync(db, req, res, ownerUid, params) {
+  const since = parseSince(params);
   const profileId = params.get('profileId');
   if (!isUuid(profileId)) {
     throw httpError(400, 'invalid_record', 'profileId must be a UUID');
   }
-  await assertProfileOwner(profileId, ownerUid);
+  await assertProfileOwner(db, profileId, ownerUid);
   const rawLimit = Number(params.get('limit') || 500);
   const limit = Math.min(Math.max(Number.isFinite(rawLimit) ? rawLimit : 500, 1), 1000);
-  const from = since || '1970-01-01T00:00:00.000Z';
   const changes = [];
 
   for (const [store, table] of Object.entries(STORE_TABLES)) {
-    const { rows } = await pool.query(
-      `SELECT '${store}'::text AS store, id, profile_id, iv, ct, key_version, updated_at, deleted ` +
-      `FROM ${table} WHERE owner_uid = $1 AND profile_id = $2 AND updated_at > $3 ` +
-      `ORDER BY updated_at, id LIMIT $4`,
-      [ownerUid, profileId, from, limit + 1]
+    const { rows } = await db.query(
+      syncQuery(store, table),
+      [ownerUid, profileId, since.updatedAt, since.id, limit + 1]
     );
     changes.push(...rows.map(recordView));
   }
   changes.sort((a, b) => a.updatedAt.localeCompare(b.updatedAt) || a.id.localeCompare(b.id));
   const page = changes.slice(0, limit);
   json(res, 200, {
-    cursor: page.length ? page[page.length - 1].updatedAt : from,
+    cursor: page.length ? cursorOf(page[page.length - 1]) : { updatedAt: since.updatedAt, id: since.id },
     changes: page,
     hasMore: changes.length > limit
   });
 }
 
-async function handleProfiles(req, res, ownerUid) {
+async function handleProfiles(db, req, res, ownerUid) {
   const body = await readBody(req);
   const keyVersion = validateEncrypted(body);
-  const { rows } = await pool.query(
-    `INSERT INTO profiles (id, owner_uid, iv, ct, key_version)
-     VALUES ($1, $2, $3, $4, $5)
-     ON CONFLICT (id) DO NOTHING RETURNING id, iv, ct, key_version, created_at`,
-    [body.id, ownerUid, body.iv, body.ct, keyVersion]
-  );
+  let rows;
+  try {
+    ({ rows } = await db.query(
+      `INSERT INTO profiles (id, owner_uid, iv, ct, key_version)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (id) DO NOTHING RETURNING id, iv, ct, key_version, created_at`,
+      [body.id, ownerUid, body.iv, body.ct, keyVersion]
+    ));
+  } catch (err) {
+    throw mapWriteError(err);
+  }
   if (!rows.length) throw httpError(409, 'conflict', 'Profile already exists for this id');
   json(res, 201, recordView({ ...rows[0], store: 'profiles' }));
 }
 
-async function handleVerify(req, res, ownerUid, profileId) {
-  if (!isUuid(profileId)) throw httpError(400, 'invalid_record', 'profileId must be a UUID');
-  const body = await readBody(req);
-  if (typeof body.token !== 'string' || !body.token) {
-    throw httpError(400, 'invalid_record', 'verification token is required');
-  }
-  const { rows } = await pool.query(
-    'SELECT verify_token_hash FROM profiles WHERE id = $1 AND owner_uid = $2', [profileId, ownerUid]
-  );
-  if (!rows.length) throw httpError(404, 'forbidden', 'Profile not found');
-  const expected = Buffer.from(rows[0].verify_token_hash || '', 'hex');
-  const actual = crypto.createHash('sha256').update(body.token).digest();
-  const ok = expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
-  if (!ok) throw httpError(401, 'unauthorized', 'Verification failed');
-  json(res, 200, { ok: true });
-}
+// `deps` is used by contract tests to inject a fake pool/authenticator. Real
+// requests use the lazy pg pool and the bearer-token verifier below.
+async function handler(req, res, deps) {
+  const options = deps || {};
+  const allowedOrigins = options.allowedOrigins || allowedOriginsFromEnv(process.env);
+  const authenticateImpl = options.authenticate || authenticate;
+  const db = () => options.pool || getPool();
 
-async function handler(req, res) {
   const origin = req.headers.origin;
-  if (origin && ALLOWED_ORIGINS.has(origin)) {
+  if (origin && allowedOrigins.has(origin)) {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Access-Control-Allow-Headers', 'authorization,content-type');
     res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,DELETE,OPTIONS');
@@ -196,10 +238,10 @@ async function handler(req, res) {
       return json(res, 200, { ok: true, version: 1 });
     }
 
-    const ownerUid = await authenticate(req);
+    const ownerUid = await authenticateImpl(req);
 
     if (req.method === 'GET' && url.pathname === '/v1/profile') {
-      const { rows } = await pool.query(
+      const { rows } = await db().query(
         'SELECT id, iv, ct, key_version, created_at FROM profiles WHERE owner_uid = $1', [ownerUid]
       );
       if (!rows.length) throw httpError(404, 'forbidden', 'Profile not found');
@@ -207,16 +249,11 @@ async function handler(req, res) {
     }
 
     if (req.method === 'POST' && url.pathname === '/v1/profiles') {
-      return await handleProfiles(req, res, ownerUid);
-    }
-
-    const verify = /^\/v1\/profiles\/([^/]+)\/verify$/.exec(url.pathname);
-    if (req.method === 'POST' && verify) {
-      return await handleVerify(req, res, ownerUid, verify[1]);
+      return await handleProfiles(db(), req, res, ownerUid);
     }
 
     if (req.method === 'GET' && url.pathname === '/v1/sync') {
-      return await handleSync(req, res, ownerUid, url.searchParams);
+      return await handleSync(db(), req, res, ownerUid, url.searchParams);
     }
 
     const recordMatch = /^\/v1\/records\/([A-Za-z_]+)(?:\/([^/]+))?$/.exec(url.pathname);
@@ -227,8 +264,8 @@ async function handler(req, res) {
       if (req.method === 'PUT' && !recordMatch[2]) {
         const body = await readBody(req);
         const keyVersion = validateEncrypted(body);
-        await assertProfileOwner(body.profileId, ownerUid);
-        const { rows } = await pool.query(
+        await assertProfileOwner(db(), body.profileId, ownerUid);
+        const { rows } = await db().query(
           `INSERT INTO ${table} (id, profile_id, owner_uid, iv, ct, key_version)
            VALUES ($1, $2, $3, $4, $5, $6)
            ON CONFLICT (id) DO UPDATE SET
@@ -246,8 +283,8 @@ async function handler(req, res) {
         if (!isUuid(profileId)) {
           throw httpError(400, 'invalid_record', 'profileId must be a UUID');
         }
-        await assertProfileOwner(profileId, ownerUid);
-        const { rows } = await pool.query(
+        await assertProfileOwner(db(), profileId, ownerUid);
+        const { rows } = await db().query(
           `UPDATE ${table} SET deleted = true, updated_at = now()
            WHERE id = $1 AND profile_id = $2 AND owner_uid = $3 RETURNING id`,
           [recordMatch[2], profileId, ownerUid]
@@ -272,11 +309,39 @@ async function handler(req, res) {
   }
 }
 
-module.exports = { handler, STORES, validateEncrypted, isBase64, isUuid };
-module.exports.pool = pool;
-
-if (require.main === module) {
+function start() {
+  if (!process.env.DATABASE_URL) {
+    console.error('DATABASE_URL is required');
+    process.exit(1);
+  }
+  if (!process.env.AUTH_USERINFO_URL && process.env.NODE_ENV === 'production') {
+    console.error('AUTH_USERINFO_URL is required in production');
+    process.exit(1);
+  }
+  const origins = allowedOriginsFromEnv(process.env);
+  if (process.env.NODE_ENV !== 'production') {
+    console.log('Allowed CORS origins:', Array.from(origins).join(', '));
+  }
   http.createServer(handler).listen(PORT, () =>
     console.log(`VittiMoney sync API listening on http://localhost:${PORT}`)
   );
 }
+
+module.exports = {
+  handler,
+  allowedOriginsFromEnv,
+  isCursorId,
+  parseSince,
+  syncQuery,
+  cursorOf,
+  mapWriteError,
+  STORES,
+  validateEncrypted,
+  isBase64,
+  isUuid
+};
+// Preserved for operators that inspected the old export, but resolved lazily so
+// importing this module never needs pg or a live database.
+Object.defineProperty(module.exports, 'pool', { enumerable: true, get: getPool });
+
+if (require.main === module) start();

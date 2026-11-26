@@ -161,6 +161,27 @@
     return '₹1,234.56 CR income, ₹250 DR expense';
   });
 
+  await check('zero amount cell defers to non-zero debit or credit columns', function () {
+    const text = [
+      'Date,Description,Amount,Debit,Credit,Balance',
+      '2026-11-01,Opening balance,,,,100000',
+      '2026-11-02,UPI payment,0.00,250,,99750',
+      '2026-11-03,Salary credit,0.00,,50000,149750',
+      '2026-11-04,Zero row,0.00,,,149750'
+    ].join('\n');
+    const detection = P.detectType('zero-amount.csv', text);
+    ok(detection.ok, 'detection failed: ' + detection.reason);
+    const raw = P.parseBankCsv(text, { headerIndex: detection.headerIndex, filenameHint: true });
+    ok(raw.ok, 'parse failed: ' + raw.error);
+    eq(raw.rows.length, 3);
+    eq(raw.rows[0].type, 'expense');
+    eq(raw.rows[0].amount, 250);
+    eq(raw.rows[1].type, 'income');
+    eq(raw.rows[1].amount, 50000);
+    eq(raw.rows[2].amount, 0); // no debit/credit value, keep the parsed zero
+    return '0.00 placeholders no longer mask ₹250 debit / ₹50,000 credit';
+  });
+
   await check('PPF/EPF FY maps to a valid YYYY-MM periodMonth', function () {
     const ppfRaw = P.parsePpfCsv(PPF, { filenameHint: true });
     const epfRaw = P.parseEpfCsv(EPF, { filenameHint: true });

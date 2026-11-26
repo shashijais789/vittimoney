@@ -15,7 +15,7 @@ Static, multi-page site on GitHub Pages. Custom domain `vittimoney.com` (see `CN
 
 ### App (optional encrypted profile)
 - `assets/js/store.js` — IndexedDB wrapper (`vittimoney` v1) over stores `profiles`, `accounts`, `transactions`, `loans`, `goals`, `settings`
-- `assets/js/crypto.js` — `VMCrypto`: PBKDF2 (100k, SHA-256) → AES-GCM 256, plus id/salt helpers
+- `assets/js/crypto.js` — `VMCrypto`: versioned PBKDF2-HMAC-SHA256 (600k for new profiles, 100k legacy) → AES-GCM 256, recovery wordlist, id/salt helpers
 - `assets/js/auth.js` — profile create/unlock/lock/delete; session key in `sessionStorage` (`vm_session`), so a new tab must unlock again
 - `assets/js/data-provider.js` — `DataProvider` facade + `LocalProvider`. UI code must only call `DataProvider.*`; swapping to a cloud backend is `setProvider(new CloudProvider(...))`
 - `assets/js/app.js` — derives `window.VM_BASE` from its own `<script src>`, injects the nav account link, runs the auth gate, exposes `window.AppReady` (`true` | `false` redirecting | `'error'`)

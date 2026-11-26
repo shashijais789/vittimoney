@@ -12,6 +12,10 @@
     if (actual !== expected) throw new Error('Expected ' + expected + ', got ' + actual);
     return actual + ' === ' + expected;
   }
+  function ok(condition, message) {
+    if (!condition) throw new Error(message);
+    return 'ok';
+  }
   function near(actual, expected, tolerance) {
     const t = tolerance || 1;
     if (Math.abs(actual - expected) > t) throw new Error('Expected ~' + expected + ', got ' + actual);
@@ -79,6 +83,56 @@
     eq(r.new.taxable, 1210000);
     eq(r.new.marginalRelief, 51500);
     return eq(r.new.total, 10400);
+  });
+
+  check('sipRequired: required SIP rounds up and projections use that amount', function () {
+    const r = VMFinance.sipRequired({ target: 100000, corpus: 0, annualRate: 0, months: 9 });
+    // 100000 / 9 = 11111.11; Math.round would leave the goal underfunded.
+    eq(r.monthlySip, 11112);
+    eq(r.invested, 100008);
+    const projected = VMFinance.sipFV({
+      corpus: 0, monthlySip: r.monthlySip, annualRate: 0, months: 9
+    });
+    ok(projected.futureValue >= 100000, 'projection fell short at ' + projected.futureValue);
+    return eq(r.growth, 0);
+  });
+
+  check('sipRequired: zero horizon with a positive gap is not achievable', function () {
+    const r = VMFinance.sipRequired({ target: 100000, corpus: 40000, annualRate: 8, months: 0 });
+    eq(r.achievable, false);
+    eq(r.monthlySip, 0);
+    eq(r.reason, 'lump-sum-required');
+    eq(r.lumpSumRequired, 60000);
+    const funded = VMFinance.sipRequired({ target: 100000, corpus: 100000, months: 0 });
+    eq(funded.achievable, true);
+    return eq(funded.monthlySip, 0);
+  });
+
+  check('fire: displayed SIP funds the target; zero horizon needs a lump sum', function () {
+    const funded = VMFinance.fire({
+      currentAge: 30, targetAge: 40, monthlyExpenses: 50001,
+      currentCorpus: 0, inflation: 0, expectedReturn: 0, swr: 4
+    });
+    eq(funded.months, 120);
+    // Expected return is 0, so the required SIP is the target / months.
+    ok(funded.requiredMonthlySip === Math.ceil(funded.targetAtRetirement / funded.months),
+      'FIRE SIP was not rounded up');
+    ok(funded.requiredMonthlySip > Math.round(funded.targetAtRetirement / funded.months),
+      'fixture does not exercise a rounded-down SIP');
+    eq(funded.achievable, true);
+    ok(funded.achievedAtRetirement >= funded.targetAtRetirement,
+      'FIRE projection fell short: ' + funded.achievedAtRetirement + ' < ' + funded.targetAtRetirement);
+
+    const immediate = VMFinance.fire({
+      currentAge: 50, targetAge: 50, monthlyExpenses: 50000,
+      currentCorpus: 0, inflation: 0, expectedReturn: 8, swr: 4
+    });
+    eq(immediate.months, 0);
+    eq(immediate.achievable, false);
+    eq(immediate.reason, 'lump-sum-required');
+    eq(immediate.requiredMonthlySip, 0);
+    ok(immediate.lumpSumRequired > 0, 'FIRE lump-sum requirement missing');
+    return eq(immediate.achievedAtRetirement, 0);
   });
 
   const passed = results.filter((r) => r.ok).length;

@@ -12,7 +12,9 @@ const DataProvider = {
   getSession() { this._check(); return this._impl.getSession(); },
   listProfiles() { this._check(); return this._impl.listProfiles(); },
   createProfile(name, pass) { this._check(); return this._impl.createProfile(name, pass); },
+  finishProfileCreation(profile, key) { this._check(); return this._impl.finishProfileCreation(profile, key); },
   unlock(profile, pass) { this._check(); return this._impl.unlock(profile, pass); },
+  unlockWithRecovery(profile, phrase) { this._check(); return this._impl.unlockWithRecovery(profile, phrase); },
   lock() { this._check(); return this._impl.lock(); },
   isLoggedIn() { this._check(); return this._impl.isLoggedIn(); },
   deleteProfile(id, pass) { this._check(); return this._impl.deleteProfile(id, pass); },
@@ -86,6 +88,8 @@ const DataProvider = {
   // Export / Import
   exportAll() { this._check(); return this._impl.exportAll(); },
   importAll(blob) { this._check(); return this._impl.importAll(blob); },
+  exportEncryptedBackup() { this._check(); return this._impl.exportEncryptedBackup(); },
+  importEncryptedBackup(json, secret) { this._check(); return this._impl.importEncryptedBackup(json, secret); },
 };
 
 class LocalProvider {
@@ -98,7 +102,9 @@ class LocalProvider {
   getSession() { return this.auth.currentProfile; }
   listProfiles() { return this.auth.listProfiles(); }
   createProfile(name, pass) { return this.auth.createProfile(name, pass); }
+  finishProfileCreation(profile, key) { return this.auth.finishProfileCreation(profile, key); }
   unlock(profile, pass) { return this.auth.unlock(profile, pass); }
+  unlockWithRecovery(profile, phrase) { return this.auth.unlockWithRecovery(profile, phrase); }
   lock() { this.auth.lock(); }
   isLoggedIn() { return this.auth.isLoggedIn(); }
   deleteProfile(id, pass) { return this.auth.deleteProfile(id, pass); }
@@ -504,6 +510,165 @@ class LocalProvider {
     }, null, 2);
   }
 
+  // Encrypted backup. The plaintext payload is exactly the same shape as
+  // exportAll(); only the outer envelope is AES-GCM ciphertext. The salt is
+  // the profile's own salt, so the same passphrase (or the recovery phrase)
+  // can open the backup. Every envelope field is bound as AES-GCM additional
+  // data, so flipping any one of them makes the ciphertext fail to authenticate.
+  _backupMetadata(backup) {
+    // Key order is part of the AAD: both sides build this object identically.
+    return {
+      format: backup.format,
+      version: backup.version,
+      kdf: backup.kdf,
+      salt: backup.salt,
+      verify: backup.verify,
+      recoveryVerify: backup.recoveryVerify,
+      recoveryKeyWrap: backup.recoveryKeyWrap,
+    };
+  }
+
+  _backupKdfParams(kdf) {
+    // Backups written before KDF versioning carry no marker and used 100k.
+    // The marker is still AAD-bound when present, so stripping it from a new
+    // backup changes the AAD and cannot bypass authentication.
+    if (kdf == null) return VMCrypto.legacyKdfParams();
+    if (typeof kdf !== 'object' || Array.isArray(kdf) ||
+        !Number.isInteger(kdf.version) || kdf.version < 1 ||
+        !Number.isInteger(kdf.iterations) || kdf.iterations < 100000 ||
+        kdf.hash !== 'SHA-256') {
+      throw new Error('Encrypted backup could not be decrypted: invalid KDF parameters.');
+    }
+    return { version: kdf.version, iterations: kdf.iterations, hash: kdf.hash };
+  }
+
+  async exportEncryptedBackup() {
+    const profile = this.auth.currentProfile;
+    if (!profile || !this.auth.currentKey) {
+      throw new Error('Unlock a profile before exporting a backup.');
+    }
+    const metadata = this._backupMetadata({
+      format: 'vittimoney-encrypted-backup',
+      version: 1,
+      kdf: profile.kdf || VMCrypto.legacyKdfParams(),
+      salt: profile.salt,
+      verify: profile.verify,
+      recoveryVerify: profile.recoveryVerify,
+      recoveryKeyWrap: profile.recoveryKeyWrap,
+    });
+    const payload = await this.exportAll();
+    const { iv, ct } = await this.crypto.encrypt(
+      this.auth.currentKey, payload, JSON.stringify(metadata)
+    );
+    return JSON.stringify(Object.assign({}, metadata, { iv, ct }), null, 2);
+  }
+
+  _isBytes(value) {
+    return Array.isArray(value) && value.length > 0 &&
+      value.every((n) => Number.isInteger(n) && n >= 0 && n <= 255);
+  }
+
+  async _tokenMatches(key, token, expected) {
+    if (!token || !this._isBytes(token.iv) || !this._isBytes(token.ct)) return false;
+    try {
+      return (await this.crypto.decrypt(key, token)) === expected;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  async importEncryptedBackup(json, secret) {
+    let backup;
+    try { backup = JSON.parse(json); } catch (e) { throw new Error('Invalid encrypted backup file.'); }
+    if (!backup || typeof backup !== 'object' || Array.isArray(backup) ||
+        backup.format !== 'vittimoney-encrypted-backup' || backup.version !== 1) {
+      throw new Error('Not a VittiMoney encrypted backup.');
+    }
+    if (!this._isBytes(backup.salt) || backup.salt.length !== 16 ||
+        !this._isBytes(backup.iv) || !this._isBytes(backup.ct) ||
+        !backup.verify) {
+      throw new Error('Encrypted backup is incomplete or malformed.');
+    }
+    // Rebuild the exporter's AAD from the parsed envelope. Any tampered field
+    // changes this string, and AES-GCM refuses to decrypt the payload. Very old
+    // backups were written before AAD existed; they have no kdf marker and are
+    // retried without AAD only after the authenticated form fails.
+    const aadCandidates = [JSON.stringify(this._backupMetadata(backup))];
+    if (backup.kdf == null) aadCandidates.push(null);
+    const kdf = this._backupKdfParams(backup.kdf);
+    const salt = new Uint8Array(backup.salt);
+
+    // Derivation uses the passphrase exactly as typed. Try the raw secret
+    // first, then the trimmed value only if it differs, then the recovery
+    // phrase (normalised inside deriveRecoveryKey). Verification tokens are
+    // checked before any write, so a wrong secret cannot change the store.
+    const raw = secret == null ? '' : String(secret);
+    const trimmed = raw.trim();
+    const candidates = [];
+    for (const candidate of [raw, trimmed]) {
+      if (candidate && !candidates.includes(candidate)) candidates.push(candidate);
+    }
+    if (!candidates.length) throw new Error('Enter your passphrase or recovery phrase.');
+
+    let key = null;
+    let viaRecovery = false;
+    for (const candidate of candidates) {
+      try {
+        const derived = await this.crypto.deriveKey(candidate, salt, kdf);
+        if (await this._tokenMatches(derived, backup.verify, 'vittimoney-verify')) {
+          key = derived;
+          break;
+        }
+      } catch (e) {
+        key = null;
+      }
+    }
+    if (!key && backup.recoveryVerify) {
+      try {
+        const derived = await this.crypto.deriveRecoveryKey(raw, salt, kdf);
+        if (await this._tokenMatches(derived, backup.recoveryVerify, 'vittimoney-recovery-verify')) {
+          key = derived;
+          viaRecovery = true;
+        }
+      } catch (e) {
+        key = null;
+      }
+    }
+    if (!key) throw new Error('Incorrect passphrase or recovery phrase.');
+
+    if (viaRecovery) {
+      // The payload is encrypted with the profile's passphrase-derived key.
+      // The recovery phrase opens the wrapped copy of that key stored at
+      // creation time, so both secrets can decrypt the same ciphertext.
+      if (!backup.recoveryKeyWrap || !this._isBytes(backup.recoveryKeyWrap.iv) ||
+          !this._isBytes(backup.recoveryKeyWrap.ct)) {
+        throw new Error('Encrypted backup could not be decrypted: no recovery key.');
+      }
+      try {
+        const wrapped = await this.crypto.decrypt(key, backup.recoveryKeyWrap);
+        const bytes = JSON.parse(wrapped);
+        if (!Array.isArray(bytes) || bytes.length !== 32) throw new Error('bad key');
+        key = await this.crypto.importKey(bytes);
+      } catch (e) {
+        throw new Error('Encrypted backup could not be decrypted: recovery key could not be unwrapped.');
+      }
+    }
+
+    let payload = null;
+    for (const aad of aadCandidates) {
+      try {
+        payload = await this.crypto.decrypt(key, { iv: backup.iv, ct: backup.ct }, aad);
+        break;
+      } catch (e) {
+        payload = null;
+      }
+    }
+    if (payload == null) throw new Error('Encrypted backup could not be decrypted.');
+    // importAll already allocates fresh ids and remaps references, so an
+    // imported backup can never overwrite another profile's records.
+    return this.importAll(payload);
+  }
+
   _freshId(used) {
     let id;
     do { id = this.crypto.generateId(); } while (used.has(id));
@@ -573,7 +738,7 @@ class LocalProvider {
   async importAll(json) {
     let data;
     try { data = JSON.parse(json); } catch (e) { throw new Error('Invalid JSON file.'); }
-    if (!data || typeof data !== 'object') throw new Error('Invalid data format.');
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Invalid data format.');
 
     const arrayKeys = [
       'accounts', 'transactions', 'loans', 'goals', 'calculatorRuns',
@@ -583,26 +748,6 @@ class LocalProvider {
       if (data[key] != null && !Array.isArray(data[key])) {
         throw new Error(`"${key}" must be an array.`);
       }
-    }
-
-    // Fresh ids plus a complete reference remap: importing a backup into a
-    // different profile must not overwrite the original profile's rows.
-    const used = await this._usedIds();
-    const idMap = Object.create(null);
-    const batchMap = Object.create(null);
-    for (const key of arrayKeys) {
-      for (const record of (data[key] || [])) {
-        if (!record || typeof record !== 'object') continue;
-        if (typeof record.id === 'string' && !idMap[record.id]) {
-          idMap[record.id] = this._freshId(used);
-        }
-        if (typeof record.batchId === 'string' && !batchMap[record.batchId]) {
-          batchMap[record.batchId] = this._freshId(used);
-        }
-      }
-    }
-    for (const key of arrayKeys) {
-      data[key] = (data[key] || []).map((record) => this._remapImported(record, idMap, batchMap));
     }
 
     const savers = [
@@ -619,13 +764,72 @@ class LocalProvider {
       ['categoryRules', (x) => x && x.pattern && x.category, (x) => this.saveCategoryRule(x)]
     ];
 
-    let count = 0;
-    for (const [key, valid, save] of savers) {
-      for (const record of (data[key] || [])) {
-        if (!valid(record)) continue;
-        await save(record);
-        count++;
+    // Validate everything before the first write: a bad record late in the
+    // file must not leave earlier rows behind.
+    for (const [store, valid] of savers) {
+      for (const record of (data[store] || [])) {
+        if (!record || typeof record !== 'object' || Array.isArray(record) || !valid(record)) {
+          throw new Error(`"${store}" contains an invalid record.`);
+        }
       }
+    }
+
+    // Fresh ids plus a complete reference remap: importing a backup into a
+    // different profile must not overwrite the original profile's rows.
+    // Records with no id get one here, before any save, so rollback can always
+    // identify exactly what this import wrote.
+    const used = await this._usedIds();
+    const idMap = Object.create(null);
+    const batchMap = Object.create(null);
+    for (const [store] of savers) {
+      for (const record of (data[store] || [])) {
+        if (typeof record.id !== 'string' || !record.id) {
+          record.id = this._freshId(used);
+        } else if (!idMap[record.id]) {
+          idMap[record.id] = this._freshId(used);
+        }
+        if (typeof record.batchId === 'string' && record.batchId && !batchMap[record.batchId]) {
+          batchMap[record.batchId] = this._freshId(used);
+        }
+      }
+    }
+    for (const [store] of savers) {
+      data[store] = (data[store] || []).map((record) => this._remapImported(record, idMap, batchMap));
+    }
+
+    const written = [];
+    let count = 0;
+    try {
+      for (const [store, valid, save] of savers) {
+        for (const record of (data[store] || [])) {
+          const saved = await save(record);
+          written.push({ storeName: store, id: (saved && saved.id) || record.id });
+          count++;
+        }
+      }
+    } catch (error) {
+      // Undo only rows created by this import, straight from the store. The
+      // public cascade-delete helpers can remove unrelated user records.
+      const rollbackErrors = [];
+      for (const entry of written) {
+        try {
+          await this.store.delete(entry.storeName, entry.id);
+        } catch (rollbackError) {
+          rollbackErrors.push(rollbackError);
+        }
+      }
+      if (rollbackErrors.length) {
+        const failure = new Error(
+          'Import failed (' + (error.message || 'unknown error') +
+          ') and could not be fully rolled back: ' +
+          rollbackErrors.map((e) => e.message || 'unknown error').join('; ') +
+          '. Some records may remain; review your data before retrying.'
+        );
+        failure.importError = error;
+        failure.rollbackErrors = rollbackErrors;
+        throw failure;
+      }
+      throw error;
     }
     return count;
   }

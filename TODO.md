@@ -4,7 +4,7 @@
 ACL lock blocked unlink/rename on old `index.html`, `calculators/home-loan/index.html`, `assets/favicon.svg`. Fixed by write-over (`cp index.new.html index.html`) since TCC allowed truncate+write; then removed the `.new.html` staging files and `assets/favicon.svg`.
 
 ## 🚀 Launch
-- [ ] Commit and push to `origin` (shashijais789/vittimoney)
+- [ ] Commit locally; push to `origin` (shashijais789/vittimoney) only when explicitly authorized
 - [ ] GitHub Pages: Settings → Pages → Deploy from branch `main`, root `/`
 - [ ] DNS for `vittimoney.com`: A records → 185.199.108.153 / 109 / 110 / 111 (or CNAME `www` → `shashijais789.github.io`)
 - [ ] After deploy: verify `https://vittimoney.com/` serves the landing page and all pages resolve
@@ -33,12 +33,13 @@ ACL lock blocked unlink/rename on old `index.html`, `calculators/home-loan/index
 - [x] Fix "Desired vs actual" value overflow on all screen sizes
 
 ## 📱 Mobile app (separate future project — NOT part of this web app)
-The web app stays local-first and device-only. SMS parsing and biometrics are
-native-only capabilities; the web app will consume data synced from the mobile
-app later, once that app exists. No native build tooling belongs in this repo.
+The web app stays local-first and device-only. PWA + encrypted backup file is
+the bridge until a native shell exists. No native build tooling in this repo.
+Decision details: `PLAN-mobile-sync.md`.
+- [x] Installable PWA shell and encrypted backup/restore bridge
 - [ ] Native shell with device keystore / biometric unlock
 - [ ] SMS parsing (Android User Consent API; iOS share sheet)
-- [ ] Encrypted sync channel: mobile app → web app
+- [ ] Optional same-Wi-Fi encrypted record exchange (no cloud copy)
 
 ## ⏸️ Paused (revisit only with an explicit decision)
 - [ ] Supabase provider + phone OTP + Razorpay subscriptions — paused; needs
@@ -50,9 +51,15 @@ app later, once that app exists. No native build tooling belongs in this repo.
 
 ## 🧭 Product direction (2026-11-26)
 - Financial data stays on the user's device (encrypted IndexedDB); no cloud copy.
-- Full product/competitor/pricing/analytics plan: `PLAN-product-strategy.md`.
-- Next build: recovery phrase, encrypted backup, recurring detection, 90-day forecast,
-  on-device weekly briefing. Premium tier design is in the plan; nothing is charged yet.
+- Product/competitor/pricing/analytics plan: `PLAN-product-strategy.md`.
+- Mobile decision: `PLAN-mobile-sync.md`.
+- [x] 24-word recovery phrase with mandatory confirmation before profile commit
+- [x] Direct recovery-phrase unlock when the passphrase is forgotten
+- [x] Passphrase / recovery-phrase encrypted backup and restore
+- [x] Versioned PBKDF2 (600k new, 100k legacy) with authenticated backup metadata
+- [x] Recurring detection, 90-day forecast and on-device weekly briefing
+- [ ] Premium tier implementation and opaque entitlement layer (design only;
+      nothing is charged yet)
 
 ## 🔜 Next tools (marked "Soon" on the site)
 - (none — all five tools live. Roadmap ideas welcome.)

@@ -102,6 +102,7 @@
 
 /* segmented toggle (deposit frequency, etc.) */
 .segmented{
+  position:relative;
   display:inline-flex;
   border:1px solid var(--border-strong);
   border-radius:var(--radius-sm);
@@ -109,7 +110,18 @@
   padding:3px;
   gap:3px;
 }
-.segmented input{ display:none; }
+/* Visually hidden but still focusable: display:none removes radios from the
+   tab order and breaks arrow-key navigation of every segmented control. */
+.segmented input{
+  position:absolute;
+  width:1px; height:1px;
+  padding:0; margin:-1px;
+  overflow:hidden;
+  clip:rect(0 0 0 0);
+  clip-path:inset(50%);
+  white-space:nowrap;
+  border:0;
+}
 .segmented label{
   margin:0;
   padding:8px 16px;
@@ -123,6 +135,7 @@
 }
 .segmented label:hover{ color:var(--accent-text); }
 .segmented input:checked + label{ background:var(--accent-soft); color:var(--accent-text); }
+.segmented input:focus-visible + label{ outline:2px solid var(--accent); outline-offset:2px; }
 .segmented.sm label{ padding:6px 12px; font-size:12px; }
 
 /* ---------- EVENTS LAYOUT ---------- */
@@ -139,6 +152,9 @@
 .event-entry input[type="number"]{ flex:0 0 120px; padding:8px 10px; font-size:13px; }
 .event-entry .event-to{ font-size:12px; color:var(--text-faint); flex-shrink:0; }
 .event-entry .danger{ flex-shrink:0; align-self:flex-start; margin-left:auto; }
+.event-entry input:focus-visible,
+.event-entry select:focus-visible,
+.event-entry .danger:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
 
 /* ---------- BUTTONS ---------- */
 #downloadPdf{
@@ -411,8 +427,8 @@
 .schedule-wrap tr.prepay td:nth-child(2){ font-weight:600; color:var(--accent-text); }
 .schedule-wrap tr.topup td{ background:color-mix(in srgb, var(--topup) 13%, transparent) !important; }
 .schedule-wrap tr.topup td:nth-child(2){ font-weight:600; color:var(--topup); }
-.schedule-wrap tr.rate-change td{ background:color-mix(in srgb, #D98B4A 12%, transparent) !important; }
-.schedule-wrap tr.rate-change td:nth-child(2){ font-weight:600; color:#D98B4A; }
+.schedule-wrap tr.rate-change td{ background:color-mix(in srgb, var(--rate-change) 12%, transparent) !important; }
+.schedule-wrap tr.rate-change td:nth-child(2){ font-weight:600; color:var(--rate-change); }
 
 /* ---------- FORMULA ---------- */
 .formula-box{
@@ -507,13 +523,20 @@
 .cmp-table tr.total-row td{ font-weight:700; color:var(--text); border-top:2px solid var(--border-strong); background:transparent; }
 
 /* ---------- INCOME TAX BAR CHART ---------- */
-.bar-slab{ fill:var(--border-strong); }
+.chart-legend{ display:flex; flex-wrap:wrap; gap:8px 18px; margin-top:12px; }
+.legend-item{ display:inline-flex; align-items:center; gap:7px; font-size:12px; color:var(--text-muted); }
+.legend-dot{ display:inline-block; width:11px; height:11px; flex:none; }
+/* Dedicated slab token keeps the smallest bar >=3:1 against the chart
+   background; distinct shapes mean the legend is not colour-only. */
+.bar-slab{ fill:var(--chart-slab); }
 .bar-sur{ fill:var(--accent); }
 .bar-cess{ fill:var(--live-dot); }
 .bar-total{ fill:var(--text); font-weight:600; }
-.legend-dot.slab{ background:var(--border-strong); }
-.legend-dot.surcharge{ background:var(--accent); }
-.legend-dot.cess{ background:var(--live-dot); }
+.legend-dot.slab{ background:var(--chart-slab); border-radius:2px; }
+.legend-dot.surcharge{ background:var(--accent); border-radius:50%; }
+.legend-dot.cess{ background:var(--live-dot); border-radius:0; transform:rotate(45deg); }
+.legend-dot.corpus{ background:var(--accent); border-radius:50%; }
+.legend-dot.invested{ background:var(--text-muted); border-radius:2px; }
 .chart-tooltip .tt-total{ color:var(--accent-text); font-weight:600; }
 
 /* ---------- RESPONSIVE ---------- */
@@ -569,6 +592,8 @@
     --accent:#9C7A3C;
     --accent-text:#7A5A22;
     --accent-soft:rgba(156,122,60,0.10);
+    --rate-change:#8A4A12;
+    --chart-slab:#5E6670;
     --live-dot:#2C9760;
     --saved:#2C9760;
     --shadow:none;

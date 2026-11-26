@@ -3,9 +3,74 @@
 
 const { test, expect } = require('@playwright/test');
 const {
-  PROFILE, attachDiagnostics, stubExternal, createProfile, createProfileFromLogin,
+  PROFILE, attachDiagnostics, stubExternal,
   lockToLogin, unlockProfile, openDeleteForm, deleteProfile, openDashboard, addAccount, addTransaction,
 } = require('./helpers');
+
+// Profile creation now includes a mandatory one-time recovery step. helpers.js
+// predates it and is owned by the parent integration, so these specs use a
+// local wrapper while keeping the approved PROFILE from helpers.js.
+async function reachRecovery(page, opts = {}) {
+  const {
+    name = PROFILE.name,
+    passphrase = PROFILE.passphrase,
+  } = opts;
+  await expect(page.locator('#unlockPass')).toBeVisible();
+  await page.click('#showCreate');
+  await expect(page.locator('#createForm')).toBeVisible();
+  await page.fill('#newName', name);
+  await page.fill('#newPass', passphrase);
+  await page.fill('#newPass2', passphrase);
+  await page.click('#createBtn');
+  await expect(page.locator('#recoveryPhrase')).toBeVisible();
+  return (await page.locator('#recoveryPhrase').inputValue()).trim();
+}
+
+async function confirmRecovery(page, phrase, options = {}) {
+  const words = phrase.split(/\s+/);
+  for (let i = 1; i <= 3; i++) {
+    const label = await page.locator(`label[for="verifyWord${i}"]`).textContent();
+    const match = /Word\s+(\d+)/.exec(label);
+    expect(match, `word field ${i} must name a position`).not.toBeNull();
+    const position = Number(match[1]);
+    expect(position).toBeGreaterThanOrEqual(1);
+    expect(position).toBeLessThanOrEqual(24);
+    let value = words[position - 1];
+    if (options.wrongWord && i === 1) value = 'not-the-right-word';
+    await page.fill(`#verifyWord${i}`, value);
+  }
+  if (!options.skipAck) await page.check('#savedAck');
+  await page.click('#recoveryContinueBtn');
+}
+
+async function finishOnboarding(page, opts = {}) {
+  const {
+    name = PROFILE.name,
+    income = '100000',
+    dob = '1990-01-01',
+    expenses = '40000',
+  } = opts;
+  await expect(page.locator('#onboardingForm')).toBeVisible();
+  await page.fill('#onIncome', income);
+  await page.fill('#onDob', dob);
+  await page.fill('#onExpenses', expenses);
+  await page.click('#onboardingBtn');
+  await page.waitForURL(/\/dashboard\/index\.html/);
+  await expect(page.locator('#welcomeTitle')).toHaveText('Hi, ' + name);
+}
+
+async function createFromLogin(page, opts = {}) {
+  const phrase = await reachRecovery(page, opts);
+  await confirmRecovery(page, phrase);
+  await finishOnboarding(page, opts);
+  return phrase;
+}
+
+async function createProfile(page, opts = {}) {
+  await stubExternal(page);
+  await page.goto('/login/index.html');
+  return createFromLogin(page, opts);
+}
 
 test('create profile, save snapshot and keep session across reload', async ({ page }) => {
   const errors = attachDiagnostics(page);
@@ -16,6 +81,68 @@ test('create profile, save snapshot and keep session across reload', async ({ pa
   await page.reload();
   await expect(page.locator('#welcomeTitle')).toHaveText('Hi, ' + PROFILE.name);
   await expect(page.locator('#planSetupSummary')).toContainText('1,00,000');
+  expect(errors).toEqual([]);
+});
+
+test('recovery phrase is shown once with 24 words, a copy control and no plaintext storage', async ({ page }) => {
+  const errors = attachDiagnostics(page);
+  await stubExternal(page);
+  await page.goto('/login/index.html');
+  const phrase = await reachRecovery(page);
+
+  await expect(page.locator('#recoveryPhrase')).toHaveAttribute('readonly', '');
+  await expect(page.locator('#copyRecoveryBtn')).toHaveAttribute('aria-label', 'Copy recovery phrase to clipboard');
+  expect(phrase.split(/\s+/)).toHaveLength(24);
+  const positions = await Promise.all([1, 2, 3].map((i) =>
+    page.locator(`label[for="verifyWord${i}"]`).textContent().then((text) => Number(/Word\s+(\d+)/.exec(text)[1]))
+  ));
+  expect(new Set(positions).size).toBe(3);
+
+  await confirmRecovery(page, phrase);
+  await expect(page.locator('#onboardingForm')).toBeVisible();
+  expect(await page.locator('body').textContent()).not.toContain(phrase);
+
+  const stored = await page.evaluate(async (secret) => {
+    const id = DataProvider.getSession().id;
+    const profile = await Store.get('profiles', id);
+    const names = [
+      'profiles', 'accounts', 'transactions', 'loans', 'goals', 'settings',
+      'calculatorRuns', 'sips', 'budgets', 'holdings', 'documents',
+      'snapshots', 'categoryRules'
+    ];
+    const all = [];
+    for (const name of names) all.push(...(await Store.getAll(name)));
+    return { hasToken: !!profile.recoveryVerify, serialised: JSON.stringify(all) };
+  }, phrase);
+  expect(stored.hasToken).toBe(true);
+  expect(stored.serialised).not.toContain(phrase);
+  expect(errors).toEqual([]);
+});
+
+test('a wrong verification word blocks progress until the saved phrase is correct', async ({ page }) => {
+  const errors = attachDiagnostics(page);
+  await stubExternal(page);
+  await page.goto('/login/index.html');
+  const phrase = await reachRecovery(page);
+
+  await confirmRecovery(page, phrase, { wrongWord: true });
+  await expect(page.locator('#recoveryError')).toContainText('does not match');
+  await expect(page.locator('#onboardingForm')).toHaveCount(0);
+
+  await confirmRecovery(page, phrase);
+  await expect(page.locator('#onboardingForm')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('the saved-it acknowledgement is required before onboarding', async ({ page }) => {
+  const errors = attachDiagnostics(page);
+  await stubExternal(page);
+  await page.goto('/login/index.html');
+  const phrase = await reachRecovery(page);
+
+  await confirmRecovery(page, phrase, { skipAck: true });
+  await expect(page.locator('#recoveryError')).toContainText('acknowledgement');
+  await expect(page.locator('#onboardingForm')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -149,7 +276,7 @@ test('two profiles stay isolated when created and unlocked in turn', async ({ pa
   await addAccount(page, { name: 'First profile account', balance: '11111' });
 
   await lockToLogin(page);
-  await createProfileFromLogin(page, {
+  await createFromLogin(page, {
     name: 'Second Profile', passphrase: '87654321',
     income: '200000', dob: '1985-05-05', expenses: '60000',
   });
@@ -189,5 +316,121 @@ test('a tampered session key is cleared and redirected to login', async ({ page 
 
   await unlockProfile(page, { name: PROFILE.name, passphrase: PROFILE.passphrase });
   await expect(page.locator('#accountsList')).toContainText('Tamper proof account');
+  expect(errors).toEqual([]);
+});
+
+test('new profiles record KDF v2 and legacy profiles without kdf still unlock', async ({ page }) => {
+  const errors = attachDiagnostics(page);
+  await createProfile(page, { name: 'Legacy Compatible' });
+
+  const kdf = await page.evaluate(async () => {
+    const id = DataProvider.getSession().id;
+    return (await Store.get('profiles', id)).kdf;
+  });
+  expect(kdf).toEqual({ version: 2, iterations: 600000, hash: 'SHA-256' });
+
+  // Simulate a profile written before KDF versioning existed.
+  await page.evaluate(async () => {
+    const id = DataProvider.getSession().id;
+    const profile = await Store.get('profiles', id);
+    delete profile.kdf;
+    await Store.put('profiles', profile);
+  });
+
+  await page.click('#lockBtn');
+  await page.waitForURL(/\/login\/index\.html/);
+  await page.fill('#unlockPass', PROFILE.passphrase);
+  await page.click('#unlockBtn');
+  await page.waitForURL(/\/dashboard\/index\.html/);
+  await expect(page.locator('#welcomeTitle')).toHaveText('Hi, Legacy Compatible');
+  expect(errors).toEqual([]);
+});
+
+test('passphrase whitespace is part of the secret, not trimmed', async ({ page }) => {
+  const errors = attachDiagnostics(page);
+  const spaced = '  spaced passphrase  ';
+  await createProfile(page, { name: 'Whitespace User', passphrase: spaced });
+
+  await page.click('#lockBtn');
+  await page.waitForURL(/\/login\/index\.html/);
+  await page.fill('#unlockPass', spaced.trim());
+  await page.click('#unlockBtn');
+  await expect(page.locator('#unlockError')).toHaveText('Incorrect passphrase.');
+
+  await page.fill('#unlockPass', spaced);
+  await page.click('#unlockBtn');
+  await page.waitForURL(/\/dashboard\/index\.html/);
+  await expect(page.locator('#welcomeTitle')).toHaveText('Hi, Whitespace User');
+  expect(errors).toEqual([]);
+});
+
+test('reloading at the recovery screen leaves no profile and returns to creation', async ({ page }) => {
+  const errors = attachDiagnostics(page);
+  await stubExternal(page);
+  await page.goto('/login/index.html');
+  await reachRecovery(page);
+
+  const pendingState = await page.evaluate(async () => ({
+    profiles: (await Store.getAll('profiles')).length,
+    session: sessionStorage.getItem('vm_session'),
+  }));
+  expect(pendingState.profiles).toBe(0);
+  expect(pendingState.session).toBeNull();
+
+  await page.reload();
+  await expect(page.locator('#createForm')).toBeVisible();
+  const afterReload = await page.evaluate(async () => ({
+    profiles: (await Store.getAll('profiles')).length,
+    session: sessionStorage.getItem('vm_session'),
+  }));
+  expect(afterReload.profiles).toBe(0);
+  expect(afterReload.session).toBeNull();
+  expect(errors).toEqual([]);
+});
+
+test('a wrong recovery phrase is rejected and writes no session', async ({ page }) => {
+  const errors = attachDiagnostics(page);
+  const phrase = await createProfile(page, { name: 'Wrong Recovery' });
+
+  await page.click('#lockBtn');
+  await page.waitForURL(/\/login\/index\.html/);
+  await expect(page.locator('#unlockPass')).toBeVisible();
+  await page.click('#unlockModeToggle');
+  await expect(page.locator('#unlockRecovery')).toBeVisible();
+  await expect(page.locator('#unlockPassGroup')).toBeHidden();
+
+  const words = phrase.split(/\s+/);
+  words[0] = words[0] === 'able' ? 'acid' : 'able';
+  await page.fill('#unlockRecovery', words.join(' '));
+  await page.click('#unlockBtn');
+  await expect(page.locator('#unlockError')).toHaveText('Incorrect recovery phrase.');
+
+  const state = await page.evaluate(() => ({
+    session: sessionStorage.getItem('vm_session'),
+    loggedIn: Auth.isLoggedIn(),
+  }));
+  expect(state).toEqual({ session: null, loggedIn: false });
+  expect(errors).toEqual([]);
+});
+
+test('the recovery phrase unlocks when the passphrase is forgotten', async ({ page }) => {
+  const errors = attachDiagnostics(page);
+  const phrase = await createProfile(page, { name: 'Recovery Unlock' });
+
+  await page.click('#lockBtn');
+  await page.waitForURL(/\/login\/index\.html/);
+  await expect(page.locator('#unlockPass')).toBeVisible();
+
+  await page.fill('#unlockPass', 'not-the-passphrase');
+  await page.click('#unlockBtn');
+  await expect(page.locator('#unlockError')).toHaveText('Incorrect passphrase.');
+
+  await page.click('#unlockModeToggle');
+  await expect(page.locator('#unlockRecovery')).toBeVisible();
+  // Casing and repeated spaces should not change the derived phrase key.
+  await page.fill('#unlockRecovery', phrase.toUpperCase().replace(/\s+/g, '   '));
+  await page.click('#unlockBtn');
+  await page.waitForURL(/\/dashboard\/index\.html/);
+  await expect(page.locator('#welcomeTitle')).toHaveText('Hi, Recovery Unlock');
   expect(errors).toEqual([]);
 });

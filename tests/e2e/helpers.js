@@ -46,6 +46,26 @@ async function createProfileFromLogin(page, opts = {}) {
   await page.fill('#newPass', passphrase);
   await page.fill('#newPass2', passphrase);
   await page.click('#createBtn');
+
+  // Profile creation includes a mandatory one-time recovery screen. Read the
+  // generated phrase, confirm the three randomly requested positions and tick
+  // the acknowledgement before onboarding is revealed.
+  await expect(page.locator('#recoveryPhrase')).toBeVisible();
+  const phrase = (await page.locator('#recoveryPhrase').inputValue()).trim();
+  const words = phrase.split(/\s+/);
+  for (let i = 1; i <= 3; i += 1) {
+    const label = await page.locator(`label[for="verifyWord${i}"]`).textContent();
+    const match = /Word\s+(\d+)/.exec(label || '');
+    if (!match) throw new Error(`Recovery field ${i} has no labelled word position.`);
+    const position = Number(match[1]);
+    if (!Number.isInteger(position) || position < 1 || position > words.length) {
+      throw new Error(`Recovery field ${i} has an invalid word position: ${position}`);
+    }
+    await page.fill(`#verifyWord${i}`, words[position - 1]);
+  }
+  await page.check('#savedAck');
+  await page.click('#recoveryContinueBtn');
+
   await expect(page.locator('#onboardingForm')).toBeVisible();
   await page.fill('#onIncome', income);
   await page.fill('#onDob', dob);

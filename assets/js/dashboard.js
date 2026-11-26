@@ -525,14 +525,12 @@
     window.location.href = (window.VM_BASE || '') + 'login/index.html';
   });
 
-  // Export
-  document.getElementById('exportBtn').addEventListener('click', async () => {
-    const json = await DataProvider.exportAll();
+  function downloadJson(json, filename) {
     const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'vittimoney-export-' + new Date().toISOString().slice(0, 10) + '.json';
+    a.download = filename;
     // Some browsers need the anchor connected before a programmatic click.
     document.body.appendChild(a);
     a.click();
@@ -541,6 +539,21 @@
     // same task as the click. Keep it alive well past the download, then let
     // the timer reclaim it.
     setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+
+  const fileDate = new Date().toISOString().slice(0, 10);
+
+  // Export (plaintext — kept for backward compatibility)
+  document.getElementById('exportBtn').addEventListener('click', async () => {
+    downloadJson(await DataProvider.exportAll(), 'vittimoney-export-' + fileDate + '.json');
+  });
+
+  // Export (encrypted with the unlocked profile key)
+  document.getElementById('exportEncryptedBtn').addEventListener('click', async () => {
+    downloadJson(
+      await DataProvider.exportEncryptedBackup(),
+      'vittimoney-encrypted-backup-' + fileDate + '.json'
+    );
   });
 
   // Import
@@ -564,6 +577,70 @@
       status.textContent = 'Import failed: ' + (err.message || 'unknown error');
     }
     e.target.value = '';
+  });
+
+  // Encrypted import: the file is read locally and held only until the user
+  // supplies a secret; a wrong secret is rejected before anything is written.
+  let pendingEncryptedFile = null;
+  const encryptedForm = $('encryptedImportForm');
+  const encryptedStatus = $('encryptedImportStatus');
+  const encryptedBtn = $('importEncryptedBtn');
+  const encryptedSecret = $('encryptedImportSecret');
+  function hideEncryptedImport() {
+    encryptedForm.style.display = 'none';
+    pendingEncryptedFile = null;
+    encryptedSecret.value = '';
+  }
+  encryptedBtn.addEventListener('click', () => $('importEncryptedFile').click());
+  $('importEncryptedFile').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) {
+      hideEncryptedImport();
+      e.target.value = '';
+      return;
+    }
+    pendingEncryptedFile = null;
+    encryptedStatus.textContent = '';
+    $('encryptedImportFileHelp').textContent = 'Selected file: ' + file.name;
+    try {
+      pendingEncryptedFile = await file.text();
+      encryptedForm.style.display = 'block';
+      encryptedSecret.value = '';
+      encryptedSecret.focus();
+    } catch (err) {
+      encryptedStatus.textContent = 'Could not read that file: ' + (err.message || 'unknown error');
+      hideEncryptedImport();
+    }
+    e.target.value = '';
+  });
+  $('cancelEncryptedImportBtn').addEventListener('click', () => {
+    hideEncryptedImport();
+    encryptedStatus.textContent = '';
+  });
+  $('confirmEncryptedImportBtn').addEventListener('click', async () => {
+    const secret = encryptedSecret.value;
+    const btn = $('confirmEncryptedImportBtn');
+    encryptedStatus.textContent = '';
+    if (!pendingEncryptedFile) {
+      encryptedStatus.textContent = 'Choose an encrypted backup file first.';
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = 'Decrypting...';
+    try {
+      const count = await DataProvider.importEncryptedBackup(pendingEncryptedFile, secret);
+      encryptedStatus.className = 'error status-ok';
+      encryptedStatus.textContent = 'Imported ' + count + ' record' + (count === 1 ? '' : 's') + '.';
+      hideEncryptedImport();
+      await load();
+    } catch (err) {
+      encryptedStatus.className = 'error';
+      encryptedStatus.textContent = (err.message || 'unknown error');
+    } finally {
+      encryptedSecret.value = '';
+      btn.disabled = false;
+      btn.textContent = 'Decrypt and import';
+    }
   });
 
   // Delete profile

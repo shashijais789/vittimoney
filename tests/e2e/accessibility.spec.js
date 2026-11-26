@@ -34,6 +34,33 @@ test('login screen has a single page heading', async ({ page }) => {
   await expect(page.locator('h1')).toContainText('Welcome back');
 });
 
+test('login, recovery toggle, creation and recovery steps are accessible', async ({ page }) => {
+  await stubExternal(page);
+  await page.goto('/login/index.html');
+  await expect(page.locator('#unlockPass')).toBeVisible();
+  await audit(page, 'login unlock');
+
+  const toggle = page.locator('#unlockModeToggle');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#unlockRecovery')).toBeFocused();
+  await audit(page, 'login recovery mode');
+  await toggle.click();
+  await expect(page.locator('#unlockPass')).toBeFocused();
+
+  await page.click('#showCreate');
+  await expect(page.locator('#createForm')).toBeVisible();
+  await audit(page, 'login create');
+  await page.fill('#newName', 'A11y Recovery');
+  await page.fill('#newPass', '12345678');
+  await page.fill('#newPass2', '12345678');
+  await page.click('#createBtn');
+  await expect(page.locator('#recoveryPhrase')).toBeVisible();
+  await expect(page.locator('#recoveryPhrase')).toBeFocused();
+  await audit(page, 'one-time recovery step');
+});
+
 test('saved light theme applies before the first paint', async ({ page }) => {
   await stubExternal(page);
   await page.goto('/index.html');

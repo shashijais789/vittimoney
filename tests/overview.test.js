@@ -67,18 +67,33 @@
     return eq(flows[1].net, 75000);
   });
 
-  check('monthlyBaseline converts annual income and derives savings', function () {
+  check('monthlyBaseline reads saved monthly income and derives savings', function () {
     const monthly = M.monthlyBaseline({
       inputs: { income: 80000, expenses: 50000, incomePeriod: 'monthly' }
     });
     eq(monthly.income, 80000);
     eq(monthly.expenses, 50000);
     eq(monthly.saved, 30000);
+    // Annual onboarding already normalises to a monthly snapshot; the saved
+    // period is prefill metadata and must not divide the figure again.
     const annual = M.monthlyBaseline({
-      inputs: { income: 1200000, expenses: 50000, incomePeriod: 'annual' }
+      inputs: { income: 100000, grossIncome: 1200000, expenses: 50000, incomePeriod: 'annual' }
     });
     eq(annual.income, 100000);
     return eq(annual.saved, 50000);
+  });
+
+  check('annual onboarding snapshot is not divided twice in the overview', function () {
+    const saved = {
+      inputs: { income: 10000, grossIncome: 120000, expenses: 4000, incomePeriod: 'annual' }
+    };
+    const baseline = M.monthlyBaseline(saved);
+    eq(baseline.income, 10000);
+    eq(baseline.saved, 6000);
+    const summary = M.summarize({ baseline: saved }, now);
+    eq(summary.income, 10000);
+    eq(summary.expense, 4000);
+    return eq(summary.saved, 6000);
   });
 
   check('baseline covers an empty month without double counting real transactions', function () {
@@ -90,7 +105,7 @@
     eq(fallback.saved, 40000);
 
     const annual = M.summarize({
-      baseline: { inputs: { income: 1200000, expenses: 50000, incomePeriod: 'annual' } }
+      baseline: { inputs: { income: 100000, expenses: 50000, incomePeriod: 'annual' } }
     }, now);
     eq(annual.saved, 50000);
 

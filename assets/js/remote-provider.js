@@ -137,6 +137,25 @@ function newId() {
   });
 }
 
+// Sync cursors are the keyset pair (updatedAt, id). A timestamp alone would
+// skip rows that share the boundary timestamp.
+const CURSOR_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function parseCursor(value) {
+  if (!value || typeof value !== 'object' ||
+      typeof value.updatedAt !== 'string' || Number.isNaN(Date.parse(value.updatedAt)) ||
+      typeof value.id !== 'string' || !CURSOR_ID_RE.test(value.id)) {
+    throw new Error('RemoteProvider: invalid sync cursor.');
+  }
+  return { updatedAt: value.updatedAt, id: value.id };
+}
+
+function cursorGreater(a, b) {
+  if (!b) return true;
+  if (a.updatedAt !== b.updatedAt) return a.updatedAt > b.updatedAt;
+  return a.id > b.id;
+}
+
 class RemoteProvider {
   constructor(options) {
     const opts = options || {};
@@ -145,7 +164,7 @@ class RemoteProvider {
     this.tokenProvider = opts.tokenProvider || null;
     this.fetchImpl = opts.fetchImpl || (typeof fetch === 'undefined' ? null : fetch);
     this._tombstones = [];
-    this._cursor = '';
+    this._cursor = null;
     this._syncPromise = null;
     this._status = {
       syncing: false,
@@ -358,31 +377,39 @@ class RemoteProvider {
   }
 
   async _pull(profileId, token) {
-    let since = this._cursor || '';
+    let since = this._cursor;
     let cursor = since;
     const writes = [];
     for (let page = 0; ; page++) {
       if (page >= 1000) throw new Error('RemoteProvider: too many sync pages; aborting.');
-      const path = '/v1/sync?since=' + encodeURIComponent(since) +
-        '&limit=500&profileId=' + encodeURIComponent(profileId);
+      const parts = [];
+      if (since) {
+        parts.push('since=' + encodeURIComponent(since.updatedAt));
+        parts.push('sinceId=' + encodeURIComponent(since.id));
+      }
+      parts.push('limit=500', 'profileId=' + encodeURIComponent(profileId));
+      const path = '/v1/sync?' + parts.join('&');
       const response = await this._request('GET', path, token);
       const data = await response.json();
-      if (!data || !Array.isArray(data.changes) || typeof data.cursor !== 'string') {
+      if (!data || !Array.isArray(data.changes)) {
         throw new Error('RemoteProvider: invalid sync response.');
       }
+      const next = parseCursor(data.cursor);
       for (const change of data.changes) {
         const planned = await this._planChange(change, profileId);
         if (planned) writes.push(planned);
       }
       if (!data.hasMore) {
-        cursor = data.cursor;
+        cursor = next;
         break;
       }
-      if (!data.cursor || data.cursor === since) {
+      // The keyset must move forward on the (updatedAt, id) tuple, not just
+      // on the timestamp, or a page sharing one timestamp loops forever.
+      if (!cursorGreater(next, since)) {
         throw new Error('RemoteProvider: sync cursor did not advance.');
       }
-      since = data.cursor;
-      cursor = data.cursor;
+      since = next;
+      cursor = next;
     }
     // Stage every page first: a later fetch/auth failure must not mutate local
     // data that was already authoritative before sync() started.

@@ -75,12 +75,12 @@
     return values;
   }
 
-  // Monthly figures from the onboarding money snapshot. The snapshot stores the
-  // original income period, so annual incomes are converted here exactly once.
+  // Monthly figures from the onboarding money snapshot. saveBaseline() and
+  // saved calculator runs already normalise annual income to a monthly amount;
+  // `incomePeriod` is edit-form metadata and must not trigger a second divide.
   function monthlyBaseline(baseline) {
     const inputs = (baseline && baseline.inputs) || {};
-    const gross = Number(inputs.income) || 0;
-    const income = inputs.incomePeriod === 'annual' ? gross / 12 : gross;
+    const income = Number(inputs.income) || 0;
     const expenses = Number(inputs.expenses) || 0;
     return { income, expenses, saved: income - expenses };
   }

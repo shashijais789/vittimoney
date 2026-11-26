@@ -350,17 +350,28 @@
       if (!date) { parseErrors++; continue; }
       const note = redact(row[dei] || '');
       let amount = 0, type = 'expense';
-      if (ami >= 0 && String(row[ami] || '').trim() !== '') {
-        const parsed = parseMoney(row[ami]);
-        if (parsed == null) { parseErrors++; continue; }
+      const amountText = ami >= 0 ? String(row[ami] || '').trim() : '';
+      const parsed = amountText !== '' ? parseMoney(row[ami]) : null;
+      if (amountText !== '' && parsed == null) { parseErrors++; continue; }
+      const credit = cri >= 0 ? parseMoney(row[cri]) : null;
+      const debit = dbi >= 0 ? parseMoney(row[dbi]) : null;
+      if (parsed != null && Math.abs(parsed) > 0) {
         amount = Math.abs(parsed);
         type = parsed >= 0 ? 'income' : 'expense';
+      } else if (credit != null && Math.abs(credit) > 0) {
+        // A `0.00` amount cell is often a placeholder; prefer a real value in
+        // the dedicated debit/credit columns over that zero.
+        amount = Math.abs(credit);
+        type = 'income';
+      } else if (debit != null && Math.abs(debit) > 0) {
+        amount = Math.abs(debit);
+        type = 'expense';
+      } else if (parsed != null) {
+        amount = 0;
+        type = parsed >= 0 ? 'income' : 'expense';
       } else {
-        const credit = cri >= 0 ? parseMoney(row[cri]) : null;
-        const debit = dbi >= 0 ? parseMoney(row[dbi]) : null;
-        if (credit != null && Math.abs(credit) > 0) { amount = Math.abs(credit); type = 'income'; }
-        else if (debit != null && Math.abs(debit) > 0) { amount = Math.abs(debit); type = 'expense'; }
-        else { parseErrors++; continue; }
+        parseErrors++;
+        continue;
       }
       const reference = refi >= 0 ? redact(row[refi] || '') : '';
       out.push({

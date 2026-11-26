@@ -25,6 +25,10 @@
   /* semantic: money in / money out */
   --positive:#4FB07A;
   --negative:#E0655A;
+  /* Dedicated tokens for elements that need real contrast: rate-change rows
+     and the slab-tax chart series cannot reuse the faint border colours. */
+  --rate-change:#E8A05C;
+  --chart-slab:#7B8794;
 
   /* ---- categorical palette (decorative chart swatches) ---- */
   --chart-1:#C9A15A;
@@ -73,6 +77,8 @@ html[data-theme="light"]{
   --saved:#1F7A4D;
   --positive:#1F7A4D;
   --negative:#C0392B;
+  --rate-change:#8A4A12;
+  --chart-slab:#5E6670;
   --chart-1:#9C7A3C;
   --chart-2:#2F6FB0;
   --chart-3:#1F7A4D;
@@ -284,7 +290,14 @@ nav{
   .nav-links{ gap:12px; }
   .nav-links a.auth-nav{ padding:7px; border-radius:50%; }
   .auth-nav-label{ display:none; }
-  .nav-currency{ display:none; }
+  /* Currency stays reachable on narrow screens — shrink it instead of hiding
+     it. 16px keeps iOS from zooming the page when the select gets focus. */
+  .nav-currency{
+    padding:6px 20px 6px 9px;
+    font-size:16px;
+    max-width:90px;
+    background-position:right 5px center;
+  }
   .nav-dropdown-menu{ position:fixed; top:var(--nav-height); right:16px; }
   /* iOS zooms the viewport when a focused field is smaller than 16px. */
   input, select, textarea{ font-size:16px; }
@@ -321,6 +334,8 @@ nav{
   transition:background 0.15s ease, color 0.15s ease;
 }
 .theme-toggle button.active{ background:var(--accent-soft); color:var(--accent); }
+/* all:unset removes the UA focus ring, so restore a visible one. */
+.theme-toggle button:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
 .theme-toggle svg{ width:15px; height:15px; }
 
 .nav-controls{ display:flex; align-items:center; gap:12px; }
@@ -344,6 +359,7 @@ nav{
 }
 .nav-currency:hover{ border-color:var(--border-strong); color:var(--text); }
 .nav-currency:focus{ border-color:var(--accent); }
+.nav-currency:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
 
 footer{
   margin-top:70px;
@@ -358,6 +374,11 @@ footer{
   color:var(--text-faint);
   border-top:1px solid var(--border);
 }
+/* Legal links in the shared footer (legal.css has matching rules for its own
+   pages; base keeps them styled everywhere else too). */
+.foot-links{ display:inline-flex; gap:8px; flex-wrap:wrap; }
+.foot-links a{ color:var(--text-muted); text-decoration:none; }
+.foot-links a:hover{ color:var(--accent-text); text-decoration:underline; }
 
 /* Text links are visually compact, but still need a comfortable pointer and
    touch area. Min-height only grows the hit box; line-height keeps the type
@@ -424,9 +445,10 @@ select{ cursor:pointer; }
 .form-fields{ display:grid; gap:16px; grid-template-columns:repeat(5,1fr); margin-bottom:18px; }
 .form-fields.cols-4{ grid-template-columns:repeat(4,1fr); }
 .form-fields.cols-3{ grid-template-columns:repeat(3,1fr); }
-@media (max-width:1000px){ .form-fields, .form-fields.cols-4, .form-fields.cols-3{ grid-template-columns:1fr 1fr 1fr; } }
-@media (max-width:768px){ .form-fields, .form-fields.cols-4, .form-fields.cols-3{ grid-template-columns:1fr 1fr; } }
-@media (max-width:480px){ .form-fields, .form-fields.cols-4, .form-fields.cols-3{ grid-template-columns:1fr; } }
+.form-fields.cols-2{ grid-template-columns:repeat(2,1fr); }
+@media (max-width:1000px){ .form-fields, .form-fields.cols-4, .form-fields.cols-3, .form-fields.cols-2{ grid-template-columns:1fr 1fr 1fr; } }
+@media (max-width:768px){ .form-fields, .form-fields.cols-4, .form-fields.cols-3, .form-fields.cols-2{ grid-template-columns:1fr 1fr; } }
+@media (max-width:480px){ .form-fields, .form-fields.cols-4, .form-fields.cols-3, .form-fields.cols-2{ grid-template-columns:1fr; } }
 
 .section-label{
   font-family:var(--font-mono);
@@ -486,6 +508,7 @@ select{ cursor:pointer; }
   transition:background 0.15s ease;
 }
 .danger:hover{ background:color-mix(in srgb, var(--negative) 12%, transparent); }
+.danger:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
 
 .error{ color:var(--negative); font-size:13px; margin-top:10px; }
 .error:empty{ margin-top:0; }

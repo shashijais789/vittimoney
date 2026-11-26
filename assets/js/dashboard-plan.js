@@ -123,8 +123,10 @@
     if (state.snapshot) {
       const inputs = state.snapshot.inputs || {};
       $('planSetupTitle').textContent = 'Money snapshot';
-      const monthly = inputs.incomePeriod === 'annual'
-        ? Math.round((Number(inputs.income) || 0) / 12)
+      // Saved snapshots already hold a monthly figure; incomePeriod is kept
+      // only for the edit form. Dividing here would halve annual onboarding.
+      const monthly = window.VMPlan
+        ? window.VMPlan.savedMonthlyIncome(inputs)
         : (Number(inputs.income) || 0);
       const expenses = Number(inputs.expenses) || 0;
       const age = window.VMPlan ? window.VMPlan.ageFromDob(inputs.dob) : NaN;
@@ -161,8 +163,11 @@
     const finance = window.VMFinance;
     const emiOutflow = state.loans.reduce((sum, l) => sum + loanEmi(l), 0);
 
+    const monthlyIncome = window.VMPlan
+      ? window.VMPlan.savedMonthlyIncome(inputs)
+      : (Number(inputs.income) || 0);
     const tax = finance.tax({
-      annualIncome: (Number(inputs.income) || 0) * 12,
+      annualIncome: monthlyIncome * 12,
       salaried: inputs.salaried !== false,
       deductions: inputs.deductions || {},
       regime: 'auto'
@@ -182,7 +187,7 @@
     });
 
     const cash = finance.cashflow({
-      grossMonthlyIncome: Number(inputs.income) || 0,
+      grossMonthlyIncome: monthlyIncome,
       taxResult: tax,
       actualMonthlyExpenses: Number(inputs.expenses) || 0,
       emiOutflow,
@@ -288,7 +293,14 @@
     const inputs = (state.snapshot && state.snapshot.inputs) || {};
     setDobLimits();
     $('setupIncomePeriod').value = inputs.incomePeriod || 'monthly';
-    $('setupIncome').value = inputs.grossIncome != null ? inputs.grossIncome : (inputs.income || '');
+    // Prefill the amount originally typed. Older snapshots without grossIncome
+    // still store a monthly figure, so reconstruct the annual entry from it.
+    const enteredIncome = inputs.grossIncome != null
+      ? inputs.grossIncome
+      : (inputs.incomePeriod === 'annual'
+        ? (Number(inputs.income) || 0) * 12
+        : (inputs.income || ''));
+    $('setupIncome').value = enteredIncome;
     $('setupDob').value = inputs.dob || '';
     $('setupExpenses').value = inputs.expenses || '';
     $('planSetupError').textContent = '';

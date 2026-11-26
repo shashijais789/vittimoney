@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/css/base.css?v=46">
-<link rel="stylesheet" href="../assets/css/app.css?v=46">
+<link rel="stylesheet" href="../assets/css/base.css?v=49">
+<link rel="stylesheet" href="../assets/css/app.css?v=49">
 </head>
 <body>
 
@@ -232,6 +232,57 @@
         <span class="dash-mini-label">Net</span>
         <span class="dash-mini-val" id="monthNet">₹0</span>
       </div>
+    </div>
+  </div>
+
+  <!-- On-device cash-flow planning -->
+  <div class="section-label-row" id="outlookSection" style="margin-top:24px">
+    <span class="section-label">90-day outlook</span>
+    <span class="dash-card-sub" id="outlookUpdated">Based on your records</span>
+  </div>
+  <div class="dash-grid" aria-label="Cash-flow outlook and weekly briefing">
+    <div class="dash-card dash-card-wide">
+      <div class="dash-card-head">
+        <span class="dash-card-title" id="forecastRunway">Cash-flow runway</span>
+        <span class="dash-card-sub">Projected from your own data · no upload</span>
+      </div>
+      <div class="dash-row">
+        <div class="dash-mini">
+          <span class="dash-mini-label">Safe to spend this week</span>
+          <span class="dash-mini-val positive" id="outlookSafe">—</span>
+        </div>
+        <div class="dash-mini">
+          <span class="dash-mini-label">Balance after 90 days</span>
+          <span class="dash-mini-val" id="outlookEnd">—</span>
+        </div>
+        <div class="dash-mini">
+          <span class="dash-mini-label">First low-balance date</span>
+          <span class="dash-mini-val" id="outlookLow">—</span>
+        </div>
+      </div>
+      <div id="forecastSpark" aria-hidden="true"></div>
+      <p class="dash-card-sub" id="forecastAssumptions">Loading assumptions…</p>
+      <details>
+        <summary>Why am I seeing this?</summary>
+        <p class="dash-card-sub">The projection uses your saved account balances, income and expense history, loans and detected recurring payments. It is a planning estimate, not investment advice. Nothing in this card leaves your device.</p>
+      </details>
+    </div>
+
+    <div class="dash-card">
+      <div class="dash-card-head">
+        <span class="dash-card-title">Weekly briefing</span>
+        <span class="dash-card-sub">On this device</span>
+      </div>
+      <div id="briefingCards"></div>
+      <a class="card-link" id="briefingAction" href="tools/sip-goal/index.html">Review a goal</a>
+    </div>
+
+    <div class="dash-card dash-card-wide">
+      <div class="dash-card-head">
+        <span class="dash-card-title">Recurring commitments</span>
+        <span class="dash-card-sub">Detected from expenses you already recorded</span>
+      </div>
+      <div id="recurringList"></div>
     </div>
   </div>
 
@@ -735,11 +786,30 @@
   <!-- Actions -->
   <div class="dash-actions" id="dataSection">
     <button class="outline" id="lockBtn">🔒 Lock</button>
-    <button class="outline" id="exportBtn">Export data</button>
-    <button class="outline" id="importBtn">Import data</button>
+    <button class="outline" id="exportBtn">Export data (plaintext)</button>
+    <button class="outline" id="exportEncryptedBtn">Export encrypted backup</button>
+    <button class="outline" id="importBtn">Import data (plaintext)</button>
+    <button class="outline" id="importEncryptedBtn" type="button">Import encrypted backup</button>
     <input type="file" id="importFile" accept=".json" style="display:none">
+    <input type="file" id="importEncryptedFile" accept=".json" style="display:none">
     <a href="../calculators/index.html" class="outline">Calculators</a>
     <button class="outline" id="deleteProfileBtn" style="color:var(--negative);border-color:var(--negative)">Delete profile</button>
+  </div>
+
+  <!-- Encrypted backup import: choose a file, then supply the secret locally -->
+  <div class="form-card" id="encryptedImportForm" style="display:none;margin-top:12px" aria-labelledby="encryptedImportTitle">
+    <h3 id="encryptedImportTitle" style="margin:0 0 12px">Import encrypted backup</h3>
+    <p class="dash-card-sub" id="encryptedImportFileHelp" role="status" aria-live="polite" style="margin-bottom:12px"></p>
+    <div class="form-group">
+      <label for="encryptedImportSecret">Passphrase or 24-word recovery phrase</label>
+      <input type="password" id="encryptedImportSecret" autocomplete="off" spellcheck="false" aria-describedby="encryptedImportHelp">
+      <p class="opt-label" id="encryptedImportHelp">Used only in this browser to decrypt the file. Nothing is uploaded.</p>
+    </div>
+    <div class="error" id="encryptedImportStatus" role="alert" aria-live="polite"></div>
+    <div style="display:flex;gap:12px;margin-top:12px">
+      <button class="calc-btn" id="confirmEncryptedImportBtn" type="button">Decrypt and import</button>
+      <button class="outline" id="cancelEncryptedImportBtn" type="button">Cancel</button>
+    </div>
   </div>
   <div class="error" id="importStatus" role="status" aria-live="polite"></div>
 
@@ -769,28 +839,30 @@
 
 <script src="../assets/js/theme.js"></script>
 <script src="../assets/js/currency.js"></script>
-<script src="../assets/js/store.js?v=46"></script>
+<script src="../assets/js/store.js?v=49"></script>
 <script src="../assets/js/crypto.js"></script>
-<script src="../assets/js/auth.js?v=46"></script>
-<script src="../assets/js/analytics.js?v=46"></script>
-<script src="../assets/js/data-provider.js?v=46"></script>
-<script src="../assets/js/finance.js?v=46"></script>
-<script src="../assets/js/plan.js?v=46"></script>
-<script src="../assets/js/app.js?v=46"></script>
-<script src="../assets/js/sw-register.js?v=46"></script>
-<script src="../assets/js/modal.js?v=46"></script>
-<script src="../assets/js/dashboard-overview.js?v=46"></script>
-<script src="../assets/js/dashboard-nav.js?v=46"></script>
-<script src="../assets/js/dashboard-budget.js?v=46"></script>
-<script src="../assets/js/dashboard-insights.js?v=46"></script>
-<script src="../assets/js/dashboard.js?v=46"></script>
-<script src="../assets/js/dashboard-records.js?v=46"></script>
-<script src="../assets/js/dashboard-holdings.js?v=46"></script>
-<script src="../assets/js/statement-parsers.js?v=46"></script>
-<script src="../assets/js/statement-pdf.js?v=46"></script>
-<script src="../assets/js/statement-import.js?v=46"></script>
-<script src="../assets/js/dashboard-plan.js?v=46"></script>
-<script src="../assets/js/calculator-runs.js?v=46"></script>
-<script src="../assets/js/account-tools.js?v=46"></script>
+<script src="../assets/js/auth.js?v=49"></script>
+<script src="../assets/js/analytics.js?v=49"></script>
+<script src="../assets/js/data-provider.js?v=49"></script>
+<script src="../assets/js/finance.js?v=49"></script>
+<script src="../assets/js/cashflow-forecast.js?v=49"></script>
+<script src="../assets/js/dashboard-cashflow.js?v=49"></script>
+<script src="../assets/js/plan.js?v=49"></script>
+<script src="../assets/js/app.js?v=49"></script>
+<script src="../assets/js/sw-register.js?v=49"></script>
+<script src="../assets/js/modal.js?v=49"></script>
+<script src="../assets/js/dashboard-overview.js?v=49"></script>
+<script src="../assets/js/dashboard-nav.js?v=49"></script>
+<script src="../assets/js/dashboard-budget.js?v=49"></script>
+<script src="../assets/js/dashboard-insights.js?v=49"></script>
+<script src="../assets/js/dashboard.js?v=49"></script>
+<script src="../assets/js/dashboard-records.js?v=49"></script>
+<script src="../assets/js/dashboard-holdings.js?v=49"></script>
+<script src="../assets/js/statement-parsers.js?v=49"></script>
+<script src="../assets/js/statement-pdf.js?v=49"></script>
+<script src="../assets/js/statement-import.js?v=49"></script>
+<script src="../assets/js/dashboard-plan.js?v=49"></script>
+<script src="../assets/js/calculator-runs.js?v=49"></script>
+<script src="../assets/js/account-tools.js?v=49"></script>
 </body>
 </html>

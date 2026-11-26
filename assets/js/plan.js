@@ -49,10 +49,20 @@
     return age;
   }
 
+  // Converts a value typed into an income form into the canonical monthly
+  // figure. Called once at save time; consumers of a saved snapshot must not
+  // convert again.
   function monthlyIncome(amount, period) {
     const n = Number(amount);
     if (!Number.isFinite(n)) return 0;
     return period === 'annual' ? n / 12 : n;
+  }
+
+  // Every saved snapshot stores `income` as a monthly amount. `grossIncome`
+  // and `incomePeriod` are metadata for the edit form's prefill only.
+  function savedMonthlyIncome(inputs) {
+    const n = Number((inputs || {}).income);
+    return Number.isFinite(n) ? n : 0;
   }
 
   function validate(values) {
@@ -151,6 +161,9 @@
     }
 
     const inputs = Object.assign({}, baseInputs, {
+      // Canonical contract: `income` is monthly from here on. The amount the
+      // user typed (and its period) is kept only so the edit form can prefill
+      // the same field; overview and plan summaries read `income` directly.
       income,
       grossIncome: Math.round(checked.income),
       incomePeriod: values.period,
@@ -201,6 +214,7 @@
     yearsAgoDate,
     ageFromDob,
     monthlyIncome,
+    savedMonthlyIncome,
     validate,
     saveBaseline
   };

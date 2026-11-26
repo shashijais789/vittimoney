@@ -2,7 +2,7 @@
 // absence of inline scripts and a clean console on every release.
 
 const { test, expect } = require('@playwright/test');
-const { attachDiagnostics, stubExternal } = require('./helpers');
+const { attachDiagnostics, stubExternal, createProfileFromLogin } = require('./helpers');
 
 const PAGES = [
   '/index.html',
@@ -89,15 +89,9 @@ test('protected dashboard redirects to login with a safe return path', async ({ 
 test('external redirect parameter cannot leave the site', async ({ page }) => {
   await stubExternal(page);
   await page.goto('/login/index.html?redirect=https%3A%2F%2Fexample.com%2Fsteal');
-  await page.click('#showCreate');
-  await page.fill('#newName', 'Redirect Test');
-  await page.fill('#newPass', '12345678');
-  await page.fill('#newPass2', '12345678');
-  await page.click('#createBtn');
-  await page.fill('#onIncome', '100000');
-  await page.fill('#onDob', '1990-01-01');
-  await page.fill('#onExpenses', '40000');
-  await page.click('#onboardingBtn');
+  // Use the shared lifecycle helper so the mandatory recovery confirmation is
+  // completed before onboarding, exactly as a real new user experiences it.
+  await createProfileFromLogin(page, { name: 'Redirect Test', passphrase: '12345678' });
   await page.waitForURL(/\/dashboard\/index\.html/);
   expect(new URL(page.url()).origin).toBe(new URL('/', page.url()).origin);
 });

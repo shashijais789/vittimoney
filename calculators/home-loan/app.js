@@ -22,6 +22,7 @@ const amountInput = document.getElementById('amount');
 
     let currencySymbol = window.VittiCurrency ? window.VittiCurrency.symbol : '₹';
     let events = [];
+    let eventSeq = 0;
     let lastRun = null;
 
     function syncCurrencySuffix() {
@@ -47,22 +48,24 @@ const amountInput = document.getElementById('amount');
     }
 
     function createEventEntry(type, dateVal, valueVal, endDateVal) {
+      const n = ++eventSeq;
       const div = document.createElement('div');
       div.className = 'event-entry';
       const isRate = type === 'rate';
       const isTopup = type === 'topup';
       const valPlaceholder = isRate ? 'Rate %' : (isTopup ? 'Monthly amount' : 'Amount');
+      const valLabel = isRate ? 'rate in percent' : (isTopup ? 'monthly top-up amount' : 'prepayment amount');
       div.innerHTML = `
-        <select class="event-type">
+        <select class="event-type" aria-label="Event ${n} type">
           <option value="prepay" ${type === 'prepay' ? 'selected' : ''}>Prepayment</option>
           <option value="topup" ${isTopup ? 'selected' : ''}>Monthly Top-up</option>
           <option value="rate" ${isRate ? 'selected' : ''}>Rate Change</option>
         </select>
-        <input type="date" class="event-date" value="${dateVal || ''}" title="${isTopup ? 'Top-up start date' : 'Effective date'}">
-        <input type="number" class="event-value" placeholder="${valPlaceholder}" min="0" step="${isRate ? '0.05' : '0.01'}" value="${valueVal || ''}">
+        <input type="date" class="event-date" value="${dateVal || ''}" title="${isTopup ? 'Top-up start date' : 'Effective date'}" aria-label="Event ${n} date">
+        <input type="number" class="event-value" placeholder="${valPlaceholder}" aria-label="Event ${n} ${valLabel}" min="0" step="${isRate ? '0.05' : '0.01'}" value="${valueVal || ''}">
         <span class="event-to" style="display:${isTopup ? '' : 'none'}">to</span>
-        <input type="date" class="event-end" value="${endDateVal || ''}" title="End date (optional) — leave blank to continue till the loan ends" aria-label="Top-up end date (optional)" style="display:${isTopup ? '' : 'none'}">
-        <button class="danger">&times;</button>
+        <input type="date" class="event-end" value="${endDateVal || ''}" title="End date (optional) — leave blank to continue till the loan ends" aria-label="Event ${n} top-up end date (optional)" style="display:${isTopup ? '' : 'none'}">
+        <button type="button" class="danger" aria-label="Delete event ${n}">&times;</button>
       `;
       div.querySelector('.event-type').addEventListener('change', function() {
         const valInput = div.querySelector('.event-value');
@@ -77,6 +80,10 @@ const amountInput = document.getElementById('amount');
           valInput.placeholder = 'Amount';
           valInput.step = '0.01';
         }
+        const newValLabel = this.value === 'rate' ? 'rate in percent'
+          : (this.value === 'topup' ? 'monthly top-up amount' : 'prepayment amount');
+        valInput.setAttribute('aria-label', 'Event ' + n + ' ' + newValLabel);
+        endInput.setAttribute('aria-label', 'Event ' + n + ' top-up end date (optional)');
         endInput.style.display = this.value === 'topup' ? '' : 'none';
         const toLabel = div.querySelector('.event-to');
         if (toLabel) toLabel.style.display = this.value === 'topup' ? '' : 'none';

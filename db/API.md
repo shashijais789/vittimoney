@@ -25,13 +25,21 @@ the browser.
 ### `GET /v1/health`
 `200 { "ok": true, "version": 1 }`
 
-### `GET /v1/sync?since=<cursor>&limit=500&profileId=<uuid>`
-Returns changes since an opaque cursor for the authenticated user's own profile.
-The API verifies profile ownership and never returns another user's records.
+### `GET /v1/sync?since=<ISO-8601>&sinceId=<uuid>&limit=500&profileId=<uuid>`
+Returns changes after the keyset cursor `(since, sinceId)` for the authenticated
+user's own profile. Both parameters are optional on the first request; omitting
+them starts at the beginning of the timeline. The API verifies profile ownership
+and never returns another user's records.
+
+The cursor is a two-field value because rows can share an `updatedAt`: the API
+orders by `updated_at, id` and selects rows where
+`updated_at > since OR (updated_at = since AND id > sinceId)`. Clients must send
+**both** returned fields on the next page or rows on the boundary timestamp will
+be skipped.
 
 ```json
 {
-  "cursor": "opaque-string",
+  "cursor": { "updatedAt": "ISO-8601", "id": "uuid" },
   "changes": [
     { "store": "accounts", "id": "uuid", "profileId": "uuid",
       "iv": "base64", "ct": "base64", "keyVersion": 1,
@@ -55,12 +63,31 @@ has advanced past it.
 
 ### `POST /v1/profiles`
 Creates the profile row and its owner mapping. The profile payload itself is
-encrypted; only `id`, `ownerUid`, verification metadata, and timestamps are
-queryable.
+encrypted; only `id`, `ownerUid`, key version, and timestamps are queryable.
+A second profile for the same owner returns `409 { "error": { "code": "conflict",
+... } }` from the `profiles_owner_uid_uidx` unique index.
 
-### `POST /v1/profiles/:id/verify`
-Checks the server-side verification token during Google sign-in. The token is
-derived from the passphrase-derived key, not the passphrase itself.
+There is no server-side verification endpoint. Verification is a client-side
+check against the encrypted verifier stored inside the profile payload: the API
+never receives a passphrase or a passphrase-derived verifier, so a
+`verify_token_hash` column could never be written and has been removed from the
+schema rather than left as a dead, always-failing endpoint.
+
+## CORS
+
+`https://vittimoney.com` is the only default allowed origin. `http://localhost:3000`
+and `http://127.0.0.1:3000` are added only when `NODE_ENV !== 'production'`.
+Setting `ALLOWED_ORIGINS` replaces the default list entirely (comma-separated,
+exact-origin matches). No wildcard origins and no credentialed requests.
+
+## Database privileges
+
+The static site has no database credentials. `vittimoney_api` is a `NOLOGIN`
+role with per-table grants limited to the profiles and record tables above. No
+`authenticated` or other client role receives blanket CRUD grants, and analytics
+rollups (draft `db/analytics.sql`) are never granted to an API or client role.
+Operators exposing tables through Supabase PostgREST must enable RLS and grant
+privileges explicitly per table.
 
 ## Conflict rules
 

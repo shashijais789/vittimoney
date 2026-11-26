@@ -12,7 +12,6 @@ create table if not exists public.profiles (
   iv                text not null check (iv ~ '^[A-Za-z0-9+/]+={0,2}$'),
   ct                text not null check (ct ~ '^[A-Za-z0-9+/]+={0,2}$'),
   key_version       smallint not null default 1 check (key_version between 1 and 255),
-  verify_token_hash text,
   created_at        timestamptz not null default now(),
   updated_at        timestamptz not null default now()
 );
@@ -155,7 +154,8 @@ create table if not exists public.category_rules (
   updated_at timestamptz not null default now()
 );
 
--- Sync cursor queries always filter by profile and sort by updated_at.
+-- Sync cursor queries filter by owner and profile and sort by the full keyset
+-- (updated_at, id) so rows sharing a timestamp are never skipped.
 do $$
 declare store text;
 begin
@@ -167,6 +167,8 @@ begin
       store || '_profile_updated_idx', store);
     execute format('create index if not exists %I on public.%I (owner_uid, updated_at)',
       store || '_owner_updated_idx', store);
+    execute format('create index if not exists %I on public.%I (owner_uid, profile_id, updated_at, id)',
+      store || '_sync_keyset_idx', store);
   end loop;
 end $$;
 
@@ -192,32 +194,39 @@ begin
   end loop;
 end $$;
 
--- Supabase-only RLS. On plain Postgres `auth.uid()` does not exist, so this
--- block is skipped. The reference API verifies the bearer token itself and
--- always scopes queries by owner_uid from that verified subject.
+-- The static site never connects to Postgres. No browser/client role receives
+-- table privileges: the reference API uses a dedicated NOLOGIN role with only
+-- the statements its endpoints need. Analytics and rollup tables are never in
+-- this allowlist, so a client role cannot reach them even if they are added to
+-- schema public later.
 do $$
-declare store text;
 begin
-  if to_regprocedure('auth.uid()') is not null then
-    foreach store in array array[
-      'profiles','accounts','transactions','loans','goals','settings','calculator_runs',
-      'sips','budgets','holdings','documents','snapshots','category_rules'
-    ] loop
-      execute format('alter table public.%I enable row level security', store);
-      execute format('drop policy if exists %I on public.%I', store || '_owner', store);
-      execute format(
-        'create policy %I on public.%I for all to authenticated ' ||
-        'using (owner_uid = auth.uid()) with check (owner_uid = auth.uid())',
-        store || '_owner', store
-      );
-    end loop;
+  if not exists (select 1 from pg_roles where rolname = 'vittimoney_api') then
+    create role vittimoney_api no login;
   end if;
+  grant usage on schema public to vittimoney_api;
 end $$;
 
-do $$
-begin
-  if exists (select 1 from pg_roles where rolname = 'authenticated') then
-    grant usage on schema public to authenticated;
-    grant select, insert, update, delete on all tables in schema public to authenticated;
-  end if;
-end $$;
+-- Profile rows are created and read by the API, never updated or deleted there.
+grant select, insert on public.profiles to vittimoney_api;
+
+-- Record tables use a soft-delete UPDATE; no endpoint issues a hard DELETE.
+grant select, insert, update on public.accounts to vittimoney_api;
+grant select, insert, update on public.transactions to vittimoney_api;
+grant select, insert, update on public.loans to vittimoney_api;
+grant select, insert, update on public.goals to vittimoney_api;
+grant select, insert, update on public.settings to vittimoney_api;
+grant select, insert, update on public.calculator_runs to vittimoney_api;
+grant select, insert, update on public.sips to vittimoney_api;
+grant select, insert, update on public.budgets to vittimoney_api;
+grant select, insert, update on public.holdings to vittimoney_api;
+grant select, insert, update on public.documents to vittimoney_api;
+grant select, insert, update on public.snapshots to vittimoney_api;
+grant select, insert, update on public.category_rules to vittimoney_api;
+
+-- Supabase-only RLS is deliberately not enabled here. RLS policies are useful
+-- only when tables are also exposed to Supabase's `authenticated` role; this
+-- reference deployment exposes them solely through the API role above, which
+-- scopes every query by owner_uid from the verified bearer token. Operators who
+-- want direct PostgREST access must enable RLS, add owner policies and grant
+-- privileges per table themselves — never a blanket `all tables` grant.

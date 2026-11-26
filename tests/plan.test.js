@@ -12,6 +12,19 @@
     if (!condition) throw new Error(message);
     return 'ok';
   }
+  function eq(actual, expected) {
+    if (actual !== expected) throw new Error('Expected ' + expected + ', got ' + actual);
+    return actual + ' === ' + expected;
+  }
+  function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = src;
+      script.onload = resolve;
+      script.onerror = function () { reject(new Error('Could not load ' + src)); };
+      document.body.appendChild(script);
+    });
+  }
 
   const store = { goals: [], snapshots: [] };
   let idCounter = 0;
@@ -51,11 +64,28 @@
     const goal = store.goals.find((g) => g.kind === 'fire');
     ok(snap.inputs.income === 10000, 'annual income was not divided by 12');
     ok(snap.inputs.grossIncome === 120000, 'gross income was not kept');
+    ok(snap.inputs.incomePeriod === 'annual', 'income period metadata for edit prefill was lost');
     ok(snap.inputs.expenses === 23456, 'expense step value was lost');
     ok(snap.inputs.age === window.VMPlan.ageFromDob('1990-05-15'), 'age was not derived from DOB');
     ok(goal.targetAge === 60 && goal.riskProfile === 'conservative', 'defaults missing');
     ok(snap.fireGoalId === goal.id, 'snapshot is not linked to its goal');
     return 'monthly income ' + snap.inputs.income;
+  });
+
+  await check('annual onboarding shows one monthly figure in overview and plan summary', async function () {
+    // Both dashboard consumers are loaded from their real source so the test
+    // exercises the saved-snapshot contract, not a copied formula.
+    await loadScript('../assets/js/dashboard-overview.js');
+    const result = await window.VMPlan.saveBaseline({
+      income: '120000', period: 'annual', dob: '1990-05-15', expenses: '23456'
+    });
+    const overview = window.VMOverviewMath.monthlyBaseline({ inputs: result.inputs });
+    const planSummary = window.VMPlan.savedMonthlyIncome(result.inputs);
+    eq(overview.income, 10000);
+    eq(planSummary, 10000);
+    ok(overview.income === planSummary, 'overview and plan summary disagree');
+    eq(result.inputs.incomePeriod, 'annual');
+    return '₹10,000/month in both views from ₹1,20,000 annual input';
   });
 
   await check('editing preserves calculator-customised fields and linked goal', async function () {
@@ -116,6 +146,43 @@
       try { await window.VMPlan.saveBaseline(values); } catch (e) { rejected += 1; }
     }
     return ok(rejected === 3, 'invalid input was accepted');
+  });
+
+  await check('saved-run replacement writes before deleting the old snapshot', async function () {
+    await loadScript('../assets/js/calculator-runs.js');
+    const oldSnap = store.snapshots[store.snapshots.length - 1];
+    const originalSave = window.DataProvider.saveSnapshot;
+    const originalDelete = window.DataProvider.deleteSnapshot;
+    const events = [];
+    window.DataProvider.saveSnapshot = async function (snapshot) {
+      events.push('save');
+      return originalSave.call(this, snapshot);
+    };
+    window.DataProvider.deleteSnapshot = async function (id) {
+      events.push('delete');
+      return originalDelete.call(this, id);
+    };
+    try {
+      const replacement = Object.assign({}, oldSnap, { month: '2026-12' });
+      const saved = await window.VMCalcShare.replaceSnapshot(replacement);
+      eq(events.join(','), 'save,delete');
+      ok(saved.id !== oldSnap.id, 'replacement id was not returned');
+      ok(store.snapshots.some((s) => s.id === saved.id), 'new snapshot was not stored');
+      ok(!store.snapshots.some((s) => s.id === oldSnap.id), 'old snapshot survived cleanup');
+
+      // Cleanup is best-effort: a blocked delete must not undo a durable save.
+      window.DataProvider.deleteSnapshot = async function () {
+        throw new Error('delete blocked');
+      };
+      const savedAgain = await window.VMCalcShare.replaceSnapshot(
+        Object.assign({}, saved, { month: '2027-01' })
+      );
+      ok(store.snapshots.some((s) => s.id === savedAgain.id), 'save was lost after cleanup failed');
+      return 'save → delete, cleanup failure kept the replacement';
+    } finally {
+      window.DataProvider.saveSnapshot = originalSave;
+      window.DataProvider.deleteSnapshot = originalDelete;
+    }
   });
 
   const passed = results.filter((r) => r.ok).length;

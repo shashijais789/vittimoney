@@ -13,7 +13,7 @@ I verified the constraints against the code rather than relying only on `AGENTS.
 |---|---|
 | Static multi-page site, no build step / frameworks / `package.json` | `AGENTS.md:4`, `AGENTS.md:26-33`; repo has only HTML/CSS/JS; no `package.json`. |
 | Strict CSP, no inline scripts | `dashboard/index.html:5` (`script-src 'self'`, `connect-src 'self'`, `worker-src 'self'`); all scripts are external (`dashboard/index.html:697-717`). Test harnesses use the same CSP (`tests/overview.test.html:5`). |
-| Local-first, encrypted records | `crypto.js:5-52` (PBKDF2 100k SHA-256 → AES-GCM 256); `auth.js:13,80` uses `sessionStorage` (`vm_session`); `data-provider.js:100-113` encrypts to `{id, profileId, iv, ct}`. |
+| Local-first, encrypted records | `crypto.js` (versioned PBKDF2-HMAC-SHA256: 600k new / 100k legacy → AES-GCM 256); `auth.js` uses `sessionStorage` (`vm_session`); `data-provider.js` encrypts to `{id, profileId, iv, ct}`. |
 | Only `id` / `profileId` queryable | `store.js:28-41` creates a `profileId` index; the extra `accountId`/`date`/`category`/`type` indexes are deliberately empty because values are encrypted. `data-provider.js:143-153,221-229` decrypt then filter in memory. |
 | UI only calls `DataProvider.*` | `dashboard.js:170-172,356,455`, `dashboard-records.js:152-153,371,413`, `dashboard-holdings.js:128,229`; `app.js:51` installs `LocalProvider`. |
 | Pencil icons use shared `VMModal` | `modal.js:92-149` (focus trap, `role=dialog`, `aria-modal`, restore focus); call sites in `dashboard.js:122-150`, `dashboard-records.js:123-149`, `dashboard-holdings.js:113-125`, `dashboard-budget.js:138-150`, `dashboard-plan.js:337-342`. |

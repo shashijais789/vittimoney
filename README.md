@@ -1,0 +1,54 @@
+# VittiMoney
+
+**The private money workspace.** Track accounts, transactions, budgets, goals, loans and investments in one encrypted view; run India-first FIRE, SIP, tax and loan calculators against your own numbers; and get a weekly on-device briefing with a clear next action.
+
+## Privacy model
+
+- Financial records stay on your device in encrypted IndexedDB. There is no cloud copy and no server-side financial database.
+- Profiles use a passphrase plus an optional 24-word recovery phrase. New profiles use PBKDF2-HMAC-SHA256 at 600k iterations; legacy profiles at 100k still unlock. Data is AES-GCM encrypted.
+- Encrypted backups include the recovery key wrapper and authenticated metadata, so the passphrase **or** the recovery phrase can restore them on another device.
+- Analytics are opt-in, device-only and contain no personal information. Nothing you type is sent anywhere. There are no third-party scripts, trackers or analytics beacons.
+
+## Run locally
+
+No build step and no runtime dependencies are needed to serve the site:
+
+```sh
+python3 -m http.server 8000
+```
+
+Open <http://127.0.0.1:8000/>. Use a modern browser with Web Crypto (Chrome, Edge, Firefox or Safari). `localhost` is a secure context; opening the files directly from disk may disable the encrypted profile flows in some browsers.
+
+Approved manual test profile: **Shashi** / **12345678**.
+
+## Release gate
+
+Install the dev dependencies once, then run the full gate:
+
+```sh
+npm install
+npm test
+```
+
+`npm test` runs three checks in order:
+
+1. `npm run test:static` — JS parsing, HTML/CSP/link checks, version consistency and `git diff --check`.
+2. `npm run test:contract` — Node contract tests for the remote API adapter and server (28 tests).
+3. `npm run test:e2e` — Playwright end-to-end coverage of auth, recovery, backups, import UX, dashboards, calculators, accessibility and public pages (121 tests).
+
+Playwright defaults to one worker for deterministic artifact cleanup. Override with `VM_TEST_WORKERS` on larger runners.
+
+## Architecture
+
+- `index.html`, `about/`, `tools/`, `calculators/`, `dashboard/`, `login/` — public and app pages.
+- `assets/css/base.css` — shared tokens, reset, nav, footer and form primitives.
+- `assets/js/store.js` — IndexedDB wrapper; records are `{ id, profileId, iv, ct }` and only `id`/`profileId` are queryable.
+- `assets/js/crypto.js` — versioned key derivation, AES-GCM encryption and recovery-phrase helpers.
+- `assets/js/auth.js` / `data-provider.js` — profile/session lifecycle and the only API UI code should call.
+- `sw.js` — network-first for HTML/JS/CSS, cache-first for images/fonts. Bump `CACHE_NAME` and every `?v=` reference together when assets change.
+
+Product decisions and roadmap live in `PLAN-product-strategy.md`, `PLAN-mobile-sync.md`, `PLAN-mobile-google-postgres.md` and `TODO.md`. The remote API foundation and `db/analytics.sql` are inert drafts; they are not used by the deployed site.
+
+## Deployment
+
+Static hosting from the repository root (GitHub Pages). `CNAME` contains `vittimoney.com`. There is no build step. Push only when explicitly authorized; local work should stay local until then.

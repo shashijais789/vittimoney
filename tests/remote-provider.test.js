@@ -14,6 +14,9 @@ const ALLOWED = [
   'snapshots', 'categoryRules'
 ];
 const BASE = 'https://api.test';
+const ZERO_ID = '00000000-0000-0000-0000-000000000000';
+const C1 = { updatedAt: '2026-01-01T00:00:00.000Z', id: ZERO_ID };
+const C2 = { updatedAt: '2026-02-01T00:00:00.000Z', id: ZERO_ID };
 
 function clone(value) {
   return value == null ? value : JSON.parse(JSON.stringify(value));
@@ -83,7 +86,7 @@ function defaultHandler(syncPayload) {
   return async function (url, options) {
     const method = (options && options.method) || 'GET';
     if (url.indexOf('/v1/sync') !== -1) {
-      return jsonResponse(syncPayload || { cursor: 'c1', changes: [], hasMore: false });
+      return jsonResponse(syncPayload || { cursor: C1, changes: [], hasMore: false });
     }
     if (method === 'PUT') {
       const body = JSON.parse(options.body);
@@ -136,7 +139,7 @@ test('sync pushes only opaque fields for allowed stores; analytics are never req
   seed.analyticsEvents = [row('event', PROFILE)];
   const store = makeStore(seed);
   const fetchImpl = makeFetch(defaultHandler({
-    cursor: 'c1',
+    cursor: C1,
     // A remote analytics row must be ignored even when its profile matches.
     changes: [{ store: 'analyticsEvents', id: 'remote-event', profileId: PROFILE,
       iv: 'QUJD', ct: 'REVG', updatedAt: '2026-03-01T00:00:00.000Z' }],
@@ -168,7 +171,7 @@ test('base64 is passed through on push and decoded to numeric arrays on pull', a
     accounts: [row('already-wire', PROFILE, { iv: 'QUJD', ct: 'REVG' })]
   });
   const fetchImpl = makeFetch(defaultHandler({
-    cursor: 'c1',
+    cursor: C1,
     changes: [{ store: 'transactions', id: 'remote-1', profileId: PROFILE,
       iv: 'QUJD', ct: 'REVG', keyVersion: 2, updatedAt: '2026-02-01T00:00:00.000Z' }],
     hasMore: false
@@ -192,7 +195,7 @@ test('base64 is passed through on push and decoded to numeric arrays on pull', a
 test('malformed base64 is rejected clearly and leaves local data untouched', async () => {
   const store = makeStore({ accounts: [row('a-1', PROFILE)] });
   const fetchImpl = makeFetch(defaultHandler({
-    cursor: 'c1',
+    cursor: C1,
     changes: [{ store: 'accounts', id: 'bad', profileId: PROFILE,
       iv: 'not base64!', ct: 'REVG', updatedAt: '2026-03-01T00:00:00.000Z' }],
     hasMore: false
@@ -207,7 +210,7 @@ test('malformed base64 is rejected clearly and leaves local data untouched', asy
 test('remote rows for a different profile are ignored', async () => {
   const store = makeStore();
   const fetchImpl = makeFetch(defaultHandler({
-    cursor: 'c1',
+    cursor: C1,
     changes: [{ store: 'accounts', id: 'foreign', profileId: OTHER,
       iv: 'QUJD', ct: 'REVG', updatedAt: '2026-03-01T00:00:00.000Z' }],
     hasMore: false
@@ -228,7 +231,7 @@ test('newer remote rows are written; older remote rows never clobber local data'
     ]
   });
   const fetchImpl = makeFetch(defaultHandler({
-    cursor: 'c1',
+    cursor: C1,
     changes: [
       { store: 'accounts', id: 'a-newer', profileId: PROFILE,
         iv: 'RVdH', ct: 'SElK', updatedAt: '2026-01-03T00:00:00.000Z' },
@@ -280,22 +283,94 @@ test('remote failure leaves local data untouched and records a clear status', as
   assert.equal(provider.status().syncing, false);
 });
 
-test('pagination follows the server cursor until hasMore is false', async () => {
+test('pagination follows both cursor fields until hasMore is false', async () => {
   const fetchImpl = makeFetch(async function (url, options) {
-    if (url.indexOf('since=c1') !== -1) {
-      return jsonResponse({ cursor: 'c2', changes: [], hasMore: false });
+    if (url.indexOf('since=' + encodeURIComponent(C1.updatedAt)) !== -1) {
+      return jsonResponse({ cursor: C2, changes: [], hasMore: false });
     }
-    return jsonResponse({ cursor: 'c1', changes: [], hasMore: true });
+    return jsonResponse({ cursor: C1, changes: [], hasMore: true });
   });
   const provider = makeProvider(makeLocal(makeStore(), { id: PROFILE }), fetchImpl);
   const result = await provider.sync();
   const gets = fetchImpl.calls.filter((c) => c.method === 'GET').map((c) => c.url);
   assert.equal(gets.length, 2);
-  assert.match(gets[0], /since=&limit=500&profileId=/);
-  assert.match(gets[1], /since=c1&limit=500&profileId=/);
-  gets.forEach((url) => assert.ok(url.indexOf(encodeURIComponent(PROFILE)) !== -1));
-  assert.equal(result.cursor, 'c2');
-  assert.equal(provider.status().cursor, 'c2');
+  assert.ok(gets[0].startsWith(BASE + '/v1/sync?limit=500&profileId='));
+  const second = new URL(gets[1]).searchParams;
+  assert.equal(second.get('since'), C1.updatedAt);
+  assert.equal(second.get('sinceId'), C1.id, 'next page must carry both cursor fields');
+  assert.equal(second.get('profileId'), PROFILE);
+  assert.deepEqual(result.cursor, C2);
+  assert.deepEqual(provider.status().cursor, C2);
+});
+
+test('keyset pagination applies every row sharing a boundary timestamp', async () => {
+  const stamp = '2026-04-01T00:00:00.000Z';
+  const idA = '11111111-1111-4111-8111-111111111111';
+  const idB = '22222222-2222-4222-8222-222222222222';
+  const rows = [
+    { store: 'accounts', id: idA, profileId: PROFILE,
+      iv: 'QUJD', ct: 'REVG', updatedAt: stamp },
+    { store: 'accounts', id: idB, profileId: PROFILE,
+      iv: 'R0hJ', ct: 'SkxN', updatedAt: stamp }
+  ];
+  const store = makeStore();
+  const fetchImpl = makeFetch(async function (url, options) {
+    const query = new URL(url).searchParams;
+    const since = query.get('since') || '';
+    const sinceId = query.get('sinceId') || '';
+    const remaining = rows.filter((row) => (
+      !since || row.updatedAt > since || (row.updatedAt === stamp && row.id > sinceId)
+    ));
+    if (!remaining.length) {
+      return jsonResponse({
+        cursor: { updatedAt: stamp, id: 'ffffffff-ffff-4fff-8fff-ffffffffffff' },
+        changes: [], hasMore: false
+      });
+    }
+    const change = remaining[0];
+    return jsonResponse({
+      cursor: { updatedAt: change.updatedAt, id: change.id },
+      changes: [change], hasMore: remaining.length > 1
+    });
+  });
+  const provider = makeProvider(makeLocal(store, { id: PROFILE }), fetchImpl);
+  const result = await provider.sync();
+
+  const gets = fetchImpl.calls.filter((c) => c.method === 'GET');
+  assert.equal(gets.length, 2, 'both rows share a timestamp and need two pages');
+  const second = new URL(gets[1].url).searchParams;
+  assert.equal(second.get('since'), stamp);
+  assert.equal(second.get('sinceId'), idA, 'resume after the last id, not past the whole timestamp');
+  assert.deepEqual(await store.get('accounts', idA), {
+    id: idA, profileId: PROFILE, iv: [65, 66, 67], ct: [68, 69, 70], updatedAt: stamp
+  });
+  assert.deepEqual((await store.get('accounts', idB)).iv, [71, 72, 73]);
+  assert.equal(result.pulled, 2, 'the row on the boundary timestamp must not be skipped');
+  assert.deepEqual(result.cursor, { updatedAt: stamp, id: idB });
+});
+
+test('a malformed keyset cursor is rejected before any local write', async () => {
+  const store = makeStore();
+  const fetchImpl = makeFetch(defaultHandler({
+    cursor: { updatedAt: 'not-a-date', id: ZERO_ID }, changes: [], hasMore: false
+  }));
+  const provider = makeProvider(makeLocal(store, { id: PROFILE }), fetchImpl);
+  const before = store.snapshot();
+  await assert.rejects(provider.sync(), /invalid sync cursor/);
+  assert.deepEqual(store.snapshot(), before);
+});
+
+test('a hasMore page that does not advance the keyset is rejected', async () => {
+  const stamp = '2026-05-01T00:00:00.000Z';
+  const id = '33333333-3333-4333-8333-333333333333';
+  const fetchImpl = makeFetch(async function () {
+    return jsonResponse({ cursor: { updatedAt: stamp, id }, changes: [], hasMore: true });
+  });
+  const provider = makeProvider(makeLocal(makeStore(), { id: PROFILE }), fetchImpl);
+  await assert.rejects(provider.sync(), /did not advance/);
+  const gets = fetchImpl.calls.filter((c) => c.method === 'GET');
+  assert.equal(gets.length, 2, 'must stop instead of looping on the same keyset');
+  assert.equal(new URL(gets[1].url).searchParams.get('sinceId'), id);
 });
 
 test('a settings row without an id gets a persisted UUID before being pushed', async () => {
