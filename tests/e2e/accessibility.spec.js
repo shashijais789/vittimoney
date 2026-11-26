@@ -268,13 +268,26 @@ test.describe('accessibility', () => {
 
   test('home-loan schedule is keyboard reachable and accessible in both themes', async ({ page }) => {
     await page.goto('/calculators/home-loan/index.html');
+    // Start dates are user-supplied in v73; enter one explicitly so Calculate
+    // actually renders the schedule and its paid-EMI summary for the audits.
+    await page.fill('#amount', '4000000');
+    await page.fill('#rate', '8.5');
+    await page.fill('#years', '20');
+    await page.fill('#startDate', '2024-04-05');
     await page.click('#calculate');
+    await expect(page.locator('.summary-new')).toBeVisible();
+    // v73 removed the auto-restored result, so the results panel now fades in
+    // on this click. Sample contrast only after the opacity transition settles.
+    await expect(page.locator('#results')).toHaveCSS('opacity', '1');
     const schedule = page.locator('.schedule-wrap');
     await expect(schedule).toHaveAttribute('role', 'region');
     await expect(schedule).toHaveAttribute('aria-label', 'Month-wise repayment schedule');
     await expect(schedule).toHaveAttribute('tabindex', '0');
     await schedule.focus();
     await expect(schedule).toBeFocused();
+    await page.click('#btn-dark');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await page.waitForTimeout(250); // let theme colour transitions settle
     await audit(page, 'home-loan results in dark theme');
 
     await page.click('#btn-light');

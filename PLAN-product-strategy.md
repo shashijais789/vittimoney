@@ -249,6 +249,12 @@ only to that user.
   explicitly says the balance could not be restored automatically and never claims a clean undo. Either way
   state is reloaded so in-memory balances match persisted records. No cloud sync, network calls or storage-schema
   change, and no new analytics or uploads; the v64 static-host/IP caveat still applies.
+- ✅ **Honest home-loan start date (v73 · shipped).** Exact boundary: neither twin supplies a
+  fabricated start date. A fresh page stays empty, does not auto-run and shows no paid-EMI progress
+  until the user enters a real date; Calculate without one asks for a start date. Both twins state
+  that the estimate assumes every EMI was paid on time and is not a record of payments. Saved plans
+  restore unchanged. No network calls, store-schema or pricing change; the v64 static-host/IP caveat
+  still applies.
 - **Anomaly detection** — category spend >2× trailing 3-month median, refunds matched to spends,
   duplicate charges, forgotten subscriptions.
 - **Progress narrative** — "FiRE targetgap fell by ₹X this month because you saved ₹Y and markets added

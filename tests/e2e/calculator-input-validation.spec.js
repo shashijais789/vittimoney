@@ -25,10 +25,8 @@ function expectNoExternalRequests(requests, page) {
 }
 
 async function expectNoFalseResult(page) {
-  // The results block is the false-result surface. Home loan restores a full
-  // amortisation schedule on load, whose summary may legitimately contain
-  // ₹0.00 for prepayments/top-ups, so scope the ₹0.00 check to the results
-  // block while keeping the whole-page NaN check.
+  // The results block is the false-result surface: scope the ₹0.00 check there
+  // while keeping the whole-page NaN check.
   const resultsText = await page.locator('#results').innerText();
   expect(resultsText, 'results must not show NaN or a ₹0.00 placeholder').not.toMatch(/NaN|₹0\.00/);
   const bodyText = await page.locator('body').innerText();
@@ -50,16 +48,18 @@ test('A — home loan rejects a blank rate but keeps valid input working', async
   await stubExternal(page);
   await page.goto('/calculators/home-loan/index.html');
 
-  // This calculator restores a result on load. Start from a clean
-  // pre-calculation state so the assertion proves the invalid submit does not
-  // reveal results, without changing any application data.
-  await page.evaluate(() => document.getElementById('results').classList.remove('show'));
+  // A fresh page must be clean: no stored start date, no auto-run and no
+  // rendered schedule before the user supplies a date.
+  await expect(page.locator('#startDate')).toHaveValue('');
+  await expect(page.locator('#results')).not.toHaveClass(/show/);
+  await expect(page.locator('#scheduleSection')).toBeHidden();
 
   await page.fill('#rate', '');
   await page.click('#calculate');
   await expectRateRejected(page);
 
-  // A valid rate still calculates. Home loan also requires a start date.
+  // A valid rate still calculates when a start date is supplied explicitly;
+  // home loan requires one and does not invent a default.
   await page.fill('#rate', '8.3');
   await page.fill('#startDate', '2024-04-05');
   await page.click('#calculate');
@@ -131,9 +131,10 @@ test('D — signed-in calculator twin has the same guard', async ({ page }) => {
   await expect(page.locator('#accountBanner')).toContainText('Signed-in workspace');
   await expect(page.locator('#rate')).toBeVisible();
 
-  // Like the public page, the twin restores a result on load; clear the class
-  // so this proves the invalid submit does not reveal results.
-  await page.evaluate(() => document.getElementById('results').classList.remove('show'));
+  // The signed-in twin also starts clean, with no date or results on load.
+  await expect(page.locator('#startDate')).toHaveValue('');
+  await expect(page.locator('#results')).not.toHaveClass(/show/);
+  await expect(page.locator('#scheduleSection')).toBeHidden();
   await page.fill('#rate', '');
   await page.click('#calculate');
   await expectRateRejected(page);

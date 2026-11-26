@@ -194,6 +194,9 @@ Decision details: `PLAN-mobile-sync.md`.
       any failure so displayed balances match persisted records. No cloud sync, network calls or storage-schema
       change; the standing v64 static-host/IP caveat still applies.
 
+## 🧭 Product direction (v73 · 2026-11-26 · shipped)
+- [x] **Honest home-loan start date** — both twins drop the fabricated `2024-04-05` default. A fresh page leaves the start date empty, does not auto-run and shows no paid-EMI progress until the user supplies a date; Calculate without one says "Please select a start date." Both pages carry the visible note that the estimate assumes on-time payments and is not a record of payments. Saved plans restore unchanged. No network, store-schema or pricing change; the standing v64 static-host/IP caveat still applies.
+
 ## 🔜 Next tools (marked "Soon" on the site)
 - (none — all five tools live. Roadmap ideas welcome.)
 

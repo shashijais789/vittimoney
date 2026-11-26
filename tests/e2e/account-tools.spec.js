@@ -120,6 +120,7 @@ test('home loan save creates a run that must be opened to apply', async ({ page 
   await page.fill('#amount', '4000000');
   await page.fill('#rate', '8.5');
   await page.fill('#years', '20');
+  await page.fill('#startDate', '2024-04-05');
   await page.click('#saveBtn');
   await expect(page.locator('#planStatus')).toContainText('Saved to your dashboard');
 

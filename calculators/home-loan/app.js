@@ -782,12 +782,10 @@ const amountInput = document.getElementById('amount');
       }
     }
 
-    if (!loadFromStorage()) {
-      startDateInput.value = '2024-04-05';
-    }
+    loadFromStorage();
 
     // Restore the last result on refresh: recalculate straight from the saved
-    // (or default) values so the schedule and summaries are always on screen.
+    // values only so the schedule and summaries are always on screen.
     if (amountInput.value && rateInput.value && yearsInput.value && startDateInput.value) {
       runCalculation();
     }
