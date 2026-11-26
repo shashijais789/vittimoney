@@ -3,10 +3,44 @@
 // These checks keep the offline-first promise honest: zero off-origin requests,
 // both families actually loaded, and the fonts survive an offline SW reload.
 
+const fs = require('fs');
+const path = require('path');
 const { test, expect } = require('@playwright/test');
 const {
   PROFILE, attachDiagnostics, createProfile, openDashboard, lockToLogin,
 } = require('./helpers');
+
+function readServiceWorkerVersion() {
+  const swPath = path.resolve(__dirname, '../../sw.js');
+  let source;
+  try {
+    source = fs.readFileSync(swPath, 'utf8');
+  } catch (error) {
+    throw new Error(`Unable to read ${swPath}: ${error.message}`);
+  }
+  const cacheMatch = source.match(/^[ \t]*const[ \t]+CACHE_NAME[ \t]*=[ \t]*'([^']+)'[ \t]*;/m);
+  if (!cacheMatch) {
+    throw new Error(`Could not find const CACHE_NAME = '...' in ${swPath}`);
+  }
+  const cacheName = cacheMatch[1];
+  const versionMatch = cacheName.match(/-v(\d+)$/);
+  if (!versionMatch) {
+    throw new Error(`Cache name "${cacheName}" in ${swPath} has no numeric -vN suffix`);
+  }
+  const version = versionMatch[1];
+  const queryMatch = source.match(/\?v=(\d+)/);
+  if (!queryMatch) {
+    throw new Error(`Could not find a ?v=N version query in ${swPath}`);
+  }
+  if (queryMatch[1] !== version) {
+    throw new Error(
+      `Version mismatch in ${swPath}: CACHE_NAME ends in v${version}, first ?v= is ${queryMatch[1]}`);
+  }
+  return { cacheName, version };
+}
+
+const { cacheName: SW_CACHE_NAME, version: SW_VERSION } = readServiceWorkerVersion();
+const FONT_QUERY = `?v=${SW_VERSION}`;
 
 const APP_ORIGIN = 'http://127.0.0.1:' + (process.env.VM_TEST_PORT || 3000);
 const PUBLIC_PAGES = [
@@ -37,7 +71,7 @@ function offOrigin(requests) {
 
 function expectLocalFontRequests(requests) {
   const fonts = requests.filter((url) =>
-    url.includes('/assets/fonts/') && url.includes('.woff2?v=66'));
+    url.includes('/assets/fonts/') && url.includes(FONT_QUERY));
   expect(fonts.some((url) => url.includes('/inter-')),
     'Inter woff2 requested from the app origin').toBe(true);
   expect(fonts.some((url) => url.includes('/jetbrains-mono-')),
@@ -68,15 +102,15 @@ async function expectFontsReady(page) {
 }
 
 async function expectFontsCached(page) {
-  const urls = await page.evaluate(async () => {
+  const urls = await page.evaluate(async (cacheName) => {
     const names = await caches.keys();
-    if (!names.includes('vittimoney-v66')) return [];
-    const cache = await caches.open('vittimoney-v66');
+    if (!names.includes(cacheName)) return [];
+    const cache = await caches.open(cacheName);
     return (await cache.keys()).map((request) => request.url);
-  });
-  expect(urls.some((url) => url.endsWith('/assets/fonts/inter-latin-400-normal.woff2?v=66')),
+  }, SW_CACHE_NAME);
+  expect(urls.some((url) => url.endsWith(`/assets/fonts/inter-latin-400-normal.woff2${FONT_QUERY}`)),
     'Inter woff2 precached').toBe(true);
-  expect(urls.some((url) => url.endsWith('/assets/fonts/jetbrains-mono-latin-400-normal.woff2?v=66')),
+  expect(urls.some((url) => url.endsWith(`/assets/fonts/jetbrains-mono-latin-400-normal.woff2${FONT_QUERY}`)),
     'JetBrains Mono woff2 precached').toBe(true);
 }
 

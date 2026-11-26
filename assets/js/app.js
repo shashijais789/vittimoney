@@ -130,12 +130,17 @@ window.AppReady = (async function () {
 
     const trigger = plan.querySelector('.nav-dropdown-trigger');
     const menu = plan.querySelector('.nav-dropdown-menu');
+    // Keep the Plan dropdown and the dashboard overlay mutually exclusive.
+    let closePlanMenu = () => {};
+    let closeAccountNav = () => {};
     const setOpen = (open) => {
       menu.hidden = !open;
       trigger.setAttribute('aria-expanded', String(open));
     };
+    closePlanMenu = () => setOpen(false);
     trigger.addEventListener('click', (event) => {
       event.stopPropagation();
+      closeAccountNav();
       setOpen(menu.hidden);
     });
     document.addEventListener('keydown', (event) => {
@@ -153,22 +158,98 @@ window.AppReady = (async function () {
 
     const old = navLinks.querySelector('.auth-nav');
     if (old) old.remove();
-    const link = document.createElement('a');
-    link.className = 'auth-nav';
-    if (Auth.isLoggedIn()) {
-      link.href = base + 'dashboard/index.html';
-      link.title = 'Open your dashboard';
-    } else {
-      link.href = base + 'login/index.html';
-      link.title = 'Log in or create a profile';
-    }
-    // The label is hidden on narrow screens, so the link keeps an icon and an
-    // accessible name at every width. The name must match the visible label.
-    link.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg><span class="auth-nav-label"></span>';
+
+    // The shared icon is identical for the plain link and the dashboard
+    // disclosure button, so the nav looks the same on every page.
+    const authIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>';
     const authLabel =
       (Auth.isLoggedIn() && Auth.currentProfile && Auth.currentProfile.name) || (Auth.isLoggedIn() ? 'Dashboard' : 'Login');
-    link.querySelector('.auth-nav-label').textContent = authLabel;
-    link.setAttribute('aria-label', authLabel);
+    const host = document.getElementById('dashboardNavHost');
+    const accountNavReady = Auth.isLoggedIn() &&
+      document.body && document.body.dataset.dashboardNav === 'true' &&
+      host && !document.getElementById('accountNavMenu');
+
+    let link;
+    if (accountNavReady) {
+      const topNav = document.querySelector('body > nav');
+      if (topNav) {
+        const menu = document.createElement('div');
+        menu.className = 'account-nav';
+        menu.id = 'accountNavMenu';
+        menu.hidden = true;
+        menu.innerHTML = `
+          <div class="account-nav-head">
+            <p class="account-nav-title">Dashboard navigation</p>
+            <button type="button" class="account-nav-close" aria-label="Close dashboard navigation">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+            </button>
+          </div>
+          <div class="account-nav-body"></div>
+        `;
+        topNav.appendChild(menu);
+
+        // Move the authored view tabs and section index, not clones: their
+        // listeners and ids must survive the move into the overlay.
+        const menuBody = menu.querySelector('.account-nav-body');
+        Array.from(host.children).forEach((node) => menuBody.appendChild(node));
+        host.remove();
+
+        link = document.createElement('button');
+        link.type = 'button';
+        link.className = 'auth-nav account-nav-trigger';
+        link.setAttribute('aria-controls', menu.id);
+        link.setAttribute('aria-expanded', 'false');
+        link.setAttribute('aria-label', authLabel + ' dashboard navigation');
+        link.innerHTML = authIcon +
+          '<span class="auth-nav-label"></span>' +
+          '<svg class="account-nav-chevron" viewBox="0 0 10 6" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m1 1 4 4 4-4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        link.querySelector('.auth-nav-label').textContent = authLabel;
+
+        const setOpen = (open) => {
+          if (open) closePlanMenu();
+          menu.hidden = !open;
+          if ('inert' in menu) menu.inert = !open;
+          link.setAttribute('aria-expanded', String(open));
+        };
+        closeAccountNav = () => setOpen(false);
+        setOpen(false);
+        link.addEventListener('click', (event) => {
+          event.stopPropagation();
+          setOpen(menu.hidden);
+        });
+        document.addEventListener('keydown', (event) => {
+          if (event.key === 'Escape' && !menu.hidden) {
+            setOpen(false);
+            link.focus();
+          }
+        });
+        // Capture phase: clicking the Plan trigger (which stops propagation)
+        // must still count as an outside click for this disclosure.
+        document.addEventListener('click', (event) => {
+          if (!menu.hidden && !menu.contains(event.target) && !link.contains(event.target)) setOpen(false);
+        }, true);
+        menu.addEventListener('click', (event) => {
+          if (!event.target.closest('a, button')) return;
+          setOpen(false);
+          link.focus({ preventScroll: true });
+        });
+      }
+    }
+    if (!link) {
+      link = document.createElement('a');
+      if (Auth.isLoggedIn()) {
+        link.href = base + 'dashboard/index.html';
+        link.title = 'Open your dashboard';
+      } else {
+        link.href = base + 'login/index.html';
+        link.title = 'Log in or create a profile';
+      }
+      // The label is hidden on narrow screens, so the link keeps an icon and an
+      // accessible name at every width. The name must match the visible label.
+      link.innerHTML = authIcon + '<span class="auth-nav-label"></span>';
+      link.querySelector('.auth-nav-label').textContent = authLabel;
+      link.setAttribute('aria-label', authLabel);
+    }
     const controls = navLinks.querySelector('.nav-controls');
     if (controls) navLinks.insertBefore(link, controls);
     else navLinks.appendChild(link);

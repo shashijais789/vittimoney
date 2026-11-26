@@ -4,7 +4,7 @@
 
 const { test, expect } = require('@playwright/test');
 const {
-  PROFILE, attachDiagnostics, createProfile,
+  PROFILE, attachDiagnostics, createProfile, openAccountNav,
 } = require('./helpers');
 
 const AXE_SOURCE = require('fs').readFileSync(require('path').join(__dirname, '../../node_modules/axe-core/axe.min.js'), 'utf8');
@@ -72,6 +72,7 @@ test('screen tabs switch views and browser history restores them', async ({ page
   await createProfile(page);
   await page.goto('/dashboard/index.html#screen=overview');
 
+  await openAccountNav(page);
   await page.click('#dashScreens button[data-screen="money"]');
   await expect(page).toHaveURL(/#screen=money$/);
   await expect(page.locator('#cashflowSection')).toBeVisible();
@@ -80,6 +81,7 @@ test('screen tabs switch views and browser history restores them', async ({ page
   await expect(page.locator('#overviewSection')).toBeHidden();
   await expect(page.locator('#dashScreens button[data-screen="money"]')).toHaveAttribute('aria-current', 'page');
 
+  await openAccountNav(page);
   await page.click('#dashScreens button[data-screen="planning"]');
   await expect(page).toHaveURL(/#screen=planning$/);
   await expect(page.locator('#planSetup')).toBeVisible();
@@ -133,11 +135,13 @@ test('all sections restores the legacy single-stream dashboard', async ({ page }
   await page.goto('/dashboard/index.html#screen=overview');
   await expect(page.locator('#dashScreens button[data-screen="overview"]')).toHaveAttribute('aria-current', 'page');
 
+  await openAccountNav(page);
   await page.click('#dashScreens button[data-screen="all"]');
   await expect(page).toHaveURL(/#screen=all$/);
   await expect(page.locator('#dashScreens button[data-screen="all"]')).toHaveAttribute('aria-current', 'page');
   for (const id of ALL_SECTIONS) await expect(page.locator(id)).toBeVisible();
 
+  await openAccountNav(page);
   await page.click('#dashRail a[href="#rulesSection"]');
   await expect(page).toHaveURL(/#rulesSection$/);
   await expect(page.locator('#rulesSection')).toBeVisible();
@@ -152,10 +156,12 @@ test('overview, money and vault views pass axe', async ({ page }) => {
   await expect(page.locator('#dashScreens button[data-screen="overview"]')).toHaveAttribute('aria-current', 'page');
   await audit(page, 'overview screen');
 
+  await openAccountNav(page);
   await page.click('#dashScreens button[data-screen="money"]');
   await expect(page.locator('#cashflowSection')).toBeVisible();
   await audit(page, 'money screen');
 
+  await openAccountNav(page);
   await page.click('#dashScreens button[data-screen="vault"]');
   await expect(page.locator('#dataSection')).toBeVisible();
   await audit(page, 'vault screen');
@@ -170,6 +176,7 @@ test('overview and detail views fit a 390px screen', async ({ page }) => {
   await expect(page.locator('#dashScreens button[data-screen="overview"]')).toHaveAttribute('aria-current', 'page');
   await expectFitsMobile(page, 'overview');
 
+  await openAccountNav(page);
   await page.click('#dashScreens button[data-screen="money"]');
   await expect(page.locator('#cashflowSection')).toBeVisible();
   await expectFitsMobile(page, 'money');

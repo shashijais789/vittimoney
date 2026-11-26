@@ -205,6 +205,14 @@ only to that user.
   no advice or benchmark language. No names, notes, amounts, dates, categories or ids reach the cards, and
   no export date is stored or claimed, so no backup recency is implied. The v64 static-host/IP caveat still
   applies — this is not a claim of zero network metadata.
+- ✅ **Account-only dashboard navigation (v67 · shipped).** Exact boundary: `#dashScreens` and
+  `#dashRail` are presented in a closed-by-default overlay attached to the global top nav, present
+  only for a signed-in user on the dashboard. All section ids, hashes and deep links are unchanged,
+  and these controls appear only in global top navigation — never as a second navigation in `main`.
+  This is presentation/IA only: no new data stores, no financial logic changed, no writes, no network
+  calls, no remote analytics and no third-party assets. Disclosure is complete (trigger state, close,
+  Escape, outside click and focus return), accessible and fits 390px; the v64 static-host/IP caveat
+  still applies.
 - **Anomaly detection** — category spend >2× trailing 3-month median, refunds matched to spends,
   duplicate charges, forgotten subscriptions.
 - **Progress narrative** — "FiRE targetgap fell by ₹X this month because you saved ₹Y and markets added
@@ -366,7 +374,11 @@ CSP unchanged except explicit reviewed additions, INR default, no tracking SDKs.
    "All sections" and deep links preserved, and no financial logic changed.
 4. ✅ v66 ships two deterministic local next-action cards on Overview, with safe links into
    Records/Money/Vault, no record content, no export-date claim and no network, analytics or writes.
-5. Keep Neon/analytics, Google signup and native mobile paused as decided.
+5. ✅ v67 ships the account-only dashboard navigation overlay: `#dashScreens` and `#dashRail` live
+   only in global top navigation on the signed-in dashboard, ids/hashes/deep links are preserved,
+   no data or network behaviour changed, and keyboard disclosure, accessibility and 390px fit are
+   covered by E2E.
+6. Keep Neon/analytics, Google signup and native mobile paused as decided.
 
 Owner input still needed only for: brand/pricing sign-off, IAP or licence provider, and authorising a
 remote-analytics phase (Neon project + consent wording). None of these block the next §5 insight.

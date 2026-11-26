@@ -171,7 +171,7 @@
 .brief-dot.warn { background: var(--negative); }
 
 /* Alerts are compact, local-only planning signals derived from saved records. */
-#alertsSection { scroll-margin-top: calc(var(--nav-height) + var(--rail-height) + 12px); }
+#alertsSection { scroll-margin-top: calc(var(--nav-height) + 12px); }
 .alert-item {
   display: flex;
   align-items: flex-start;
@@ -430,20 +430,81 @@ button.danger.sm:hover { color: var(--negative); border-color: var(--negative); 
 .budget-row[data-state="over"] .budget-bar i { background: var(--negative); }
 .budget-row[data-state="warn"] .budget-bar i { background: var(--accent-text); }
 
-/* --- Dashboard views: one calm screen at a time --- */
-.dash-screens {
+/* --- Account navigation overlay (dashboard only, injected by app.js) --- */
+.account-nav {
+  position: fixed;
+  top: calc(var(--nav-height) + 8px);
+  right: 16px;
+  z-index: 60;
+  width: min(680px, calc(100vw - 32px));
+  max-height: calc(100vh - var(--nav-height) - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 18px;
+  background: var(--panel);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.account-nav[hidden] { display: none; }
+.account-nav-head {
   display: flex;
   align-items: center;
-  gap: 6px;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: thin;
-  padding: 18px 0 2px;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--border);
 }
-.dash-screens button {
-  flex: none;
+.account-nav-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+}
+.account-nav-close {
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+.account-nav-close:hover {
+  color: var(--accent-text);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.account-nav-close svg { width: 16px; height: 16px; }
+.account-nav a:focus-visible,
+.account-nav button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+.account-nav-body { display: grid; gap: 18px; }
+
+/* View tabs: pills on wide screens, one column on phones. */
+.account-nav .dash-screens {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  overflow: visible;
+  padding: 0;
+}
+.account-nav .dash-screens button {
+  flex: 0 1 auto;
+  min-height: 40px;
   font-family: var(--font-body);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--text-muted);
   background: transparent;
@@ -454,82 +515,78 @@ button.danger.sm:hover { color: var(--negative); border-color: var(--negative); 
   white-space: nowrap;
   transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
 }
-.dash-screens button:hover { color: var(--text); border-color: var(--border-strong); }
-.dash-screens button[aria-current="page"] {
+.account-nav .dash-screens button:hover { color: var(--text); border-color: var(--border-strong); }
+.account-nav .dash-screens button[aria-current="page"] {
   color: var(--accent-text);
   background: var(--accent-soft);
   border-color: var(--accent);
 }
-.dash-screens button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-@media (max-width: 640px) {
-  .dash-screens { padding-top: 14px; }
-  .dash-screens button { padding: 7px 11px; }
-}
 
-/* --- Sticky, grouped dashboard index --- */
-.dash-rail {
-  position: sticky;
-  top: var(--nav-height);
-  z-index: 15;
+/* Grouped section index: a vertical list with readable group labels. */
+.account-nav .dash-rail {
+  display: block;
+  position: static;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  overflow: visible;
+}
+.account-nav .dash-rail-group {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
-  min-height: var(--rail-height);
-  margin-bottom: 4px;
-  padding: 4px 0;
-  background: color-mix(in srgb, var(--bg) 92%, transparent);
-  backdrop-filter: blur(10px);
-  border-bottom: 1px solid var(--border);
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: thin;
+  gap: 6px;
 }
-.dash-rail-group {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex: none;
+.account-nav .dash-rail-group + .dash-rail-group {
+  margin-top: 14px;
+  padding-top: 14px;
+  padding-left: 0;
+  border-top: 1px solid var(--border);
+  border-left: 0;
 }
-.dash-rail-group + .dash-rail-group {
-  padding-left: 14px;
-  border-left: 1px solid var(--border);
-}
-.dash-rail-label {
+.account-nav .dash-rail-label {
+  display: block;
+  flex: 1 1 100%;
+  margin: 0 0 2px;
   font-family: var(--font-mono);
   font-size: 10px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--text-faint);
-  white-space: nowrap;
-  margin-right: 4px;
+  white-space: normal;
 }
-.dash-rail a {
+.account-nav .dash-rail a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   text-decoration: none;
-  padding: 8px 10px;
-  border-radius: 999px;
-  white-space: nowrap;
+  white-space: normal;
   transition: color 0.15s ease, background 0.15s ease;
 }
-.dash-rail a:hover,
-.dash-rail a[aria-current="location"] {
+.account-nav .dash-rail a:hover,
+.account-nav .dash-rail a[aria-current="location"] {
   color: var(--accent-text);
   background: var(--accent-soft);
 }
-.dash-rail a:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
 @media (max-width: 640px) {
-  .dash-rail { gap: 10px; }
-  .dash-rail-label { display: none; }
-  .dash-rail-group + .dash-rail-group { padding-left: 10px; }
-  .dash-rail a { padding: 8px; }
+  .account-nav {
+    right: 12px;
+    width: calc(100vw - 24px);
+    padding: 14px;
+  }
+  .account-nav .dash-screens { flex-direction: column; align-items: stretch; }
+  .account-nav .dash-screens button {
+    width: 100%;
+    text-align: left;
+    white-space: normal;
+  }
 }
 
 /* --- Net worth hero + monthly snapshots --- */
@@ -663,7 +720,7 @@ button.danger.sm:hover { color: var(--negative); border-color: var(--negative); 
 }
 
 #overviewSection, #monthlySnapshots {
-  scroll-margin-top:calc(var(--nav-height) + var(--rail-height) + 12px);
+  scroll-margin-top:calc(var(--nav-height) + 12px);
 }
 .plan-setup-head { display:flex; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; gap:12px 16px; }
 .plan-setup-head > div:first-child { flex:1 1 auto; min-width:0; }
@@ -740,7 +797,7 @@ button.danger.sm:hover { color: var(--negative); border-color: var(--negative); 
 .allocation-legend { display: grid; gap: 8px; }
 
 /* --- Allocation check: illustrative, read-only bucket ranges --- */
-#allocationSection { scroll-margin-top: calc(var(--nav-height) + var(--rail-height) + 12px); }
+#allocationSection { scroll-margin-top: calc(var(--nav-height) + 12px); }
 .allocation-controls {
   display: flex;
   align-items: flex-end;
@@ -1226,7 +1283,7 @@ button.danger.sm:hover { color: var(--negative); border-color: var(--negative); 
 }
 
 /* ---------- Debt payoff planner (local estimates from saved loans) ---------- */
-#debtPlannerSection { scroll-margin-top: calc(var(--nav-height) + var(--rail-height) + 12px); }
+#debtPlannerSection { scroll-margin-top: calc(var(--nav-height) + 12px); }
 .debt-controls {
   display: flex;
   align-items: center;
@@ -1357,7 +1414,7 @@ button.danger.sm:hover { color: var(--negative); border-color: var(--negative); 
 }
 
 /* ---------- Scenario simulator (local what-if projections) ---------- */
-#scenarioSection { scroll-margin-top: calc(var(--nav-height) + var(--rail-height) + 12px); }
+#scenarioSection { scroll-margin-top: calc(var(--nav-height) + 12px); }
 .sim-controls {
   display: flex;
   align-items: flex-end;
@@ -1556,7 +1613,7 @@ button.danger.sm:hover { color: var(--negative); border-color: var(--negative); 
 }
 
 /* ---------- Tax planner (local old vs new regime comparison) ---------- */
-#taxPlannerSection { scroll-margin-top: calc(var(--nav-height) + var(--rail-height) + 12px); }
+#taxPlannerSection { scroll-margin-top: calc(var(--nav-height) + 12px); }
 .tax-controls {
   display: flex;
   align-items: flex-end;
@@ -1693,7 +1750,7 @@ button.danger.sm:hover { color: var(--negative); border-color: var(--negative); 
 }
 
 /* ---------- Goal pace & runway (local targets and cash cover) ---------- */
-#paceSection { scroll-margin-top: calc(var(--nav-height) + var(--rail-height) + 12px); }
+#paceSection { scroll-margin-top: calc(var(--nav-height) + 12px); }
 .pace-controls {
   display: flex;
   align-items: flex-end;
@@ -1803,7 +1860,7 @@ button.danger.sm:hover { color: var(--negative); border-color: var(--negative); 
 }
 
 /* ---------- Custom reports (local filters, saved views, CSV export) ---------- */
-#reportsSection { scroll-margin-top: calc(var(--nav-height) + var(--rail-height) + 12px); }
+#reportsSection { scroll-margin-top: calc(var(--nav-height) + 12px); }
 #reportsHint { margin: 0 0 12px; }
 .report-controls {
   display: grid;
@@ -1959,7 +2016,7 @@ button.danger.sm:hover { color: var(--negative); border-color: var(--negative); 
 }
 
 /* ---------- Categorisation rules (local, literal text matches) ---------- */
-#rulesSection { scroll-margin-top: calc(var(--nav-height) + var(--rail-height) + 12px); }
+#rulesSection { scroll-margin-top: calc(var(--nav-height) + 12px); }
 #rulesHint { margin: 0 0 12px; }
 .rule-controls {
   display: grid;
@@ -2038,7 +2095,7 @@ button.danger.sm:hover { color: var(--negative); border-color: var(--negative); 
 }
 
 /* ---------- Household preview (decrypt-only, in-memory) ---------- */
-#householdSection { scroll-margin-top: calc(var(--nav-height) + var(--rail-height) + 12px); }
+#householdSection { scroll-margin-top: calc(var(--nav-height) + 12px); }
 #householdHint { margin: 0 0 12px; }
 .household-controls {
   display: grid;
@@ -2118,7 +2175,7 @@ button.danger.sm:hover { color: var(--negative); border-color: var(--negative); 
 }
 
 /* ---------- TRANSACTION CHECK-UP (v59 · read-only review prompts) ---------- */
-#checkupSection { scroll-margin-top: calc(var(--nav-height) + var(--rail-height) + 12px); }
+#checkupSection { scroll-margin-top: calc(var(--nav-height) + 12px); }
 .checkup-item {
   display: flex;
   align-items: flex-start;
@@ -2185,7 +2242,7 @@ button.danger.sm:hover { color: var(--negative); border-color: var(--negative); 
    documented in dashboard-cashflow-health.js and repeated here so selectors
    stay exact: 'spending above income' -> 'spending-above-income',
    'no records' -> 'no-records'; other bands keep their original spelling. */
-#cashflowHealthSection { scroll-margin-top: calc(var(--nav-height) + var(--rail-height) + 12px); }
+#cashflowHealthSection { scroll-margin-top: calc(var(--nav-height) + 12px); }
 .cashflow-health-bands {
   display: flex;
   flex-wrap: wrap;
@@ -2356,7 +2413,7 @@ button.danger.sm:hover { color: var(--negative); border-color: var(--negative); 
 }
 
 /* ---------- DATA CHECK (v62 · on-device review prompts only) ---------- */
-#dataCheckSection { scroll-margin-top: calc(var(--nav-height) + var(--rail-height) + 12px); }
+#dataCheckSection { scroll-margin-top: calc(var(--nav-height) + 12px); }
 .data-check-findings {
   display: grid;
   gap: 10px;
@@ -2413,7 +2470,7 @@ button.danger.sm:hover { color: var(--negative); border-color: var(--negative); 
 }
 
 /* ---------- BACKUP READINESS CHECK (v63 · decrypt-only, local) ---------- */
-#backupCheckSection { scroll-margin-top: calc(var(--nav-height) + var(--rail-height) + 12px); }
+#backupCheckSection { scroll-margin-top: calc(var(--nav-height) + 12px); }
 #backupCheckHint { margin: 0 0 12px; }
 .backup-check-controls {
   display: grid;

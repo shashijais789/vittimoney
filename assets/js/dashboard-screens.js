@@ -108,7 +108,9 @@
   function focusActiveTab() {
     if (!ready) return;
     const active = buttons.find((button) => button.getAttribute('data-screen') === current);
-    if (active) active.focus({ preventScroll: true });
+    // The tabs live in the account overlay now. A hash change must not pull
+    // focus into a hidden panel, so only focus a genuinely visible nav.
+    if (active && !nav.closest('[hidden]')) active.focus({ preventScroll: true });
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
 

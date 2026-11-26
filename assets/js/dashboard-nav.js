@@ -95,7 +95,10 @@
   }
 
   function keepLinkVisible(link) {
-    if (!rail.scrollTo) return;
+    // The index is a vertical list inside the overlay, and may be hidden in
+    // the source host before app.js moves it. There is nothing to scroll in
+    // either case, so avoid measuring a zero-width box.
+    if (!rail.scrollTo || !rail.clientWidth || rail.scrollWidth <= rail.clientWidth) return;
     const left = link.offsetLeft - 12;
     const right = left + link.offsetWidth + 24 - rail.clientWidth;
     if (left < rail.scrollLeft) rail.scrollTo({ left, behavior: 'smooth' });
@@ -118,7 +121,7 @@
     if (!visible.length) return;
     const navHeight = parseFloat(getComputedStyle(document.documentElement)
       .getPropertyValue('--nav-height')) || 68;
-    const line = navHeight + rail.getBoundingClientRect().height + 20;
+    const line = navHeight + 20;
     let current = visible[0].link;
     const atBottom = window.innerHeight + window.scrollY
       >= document.documentElement.scrollHeight - 4;

@@ -42,7 +42,22 @@ async function showAllScreens(page) {
       window.VMScreens.activate('all');
     }
   });
-  await expect(page.locator('#dashScreens button[data-screen="all"][aria-current="page"]')).toBeVisible();
+  // v67 moves #dashScreens into the account-only overlay, which is hidden by
+  // default. Activation still works through VMScreens, so assert the state,
+  // not the visibility of a control that may be behind a closed menu.
+  await expect(page.locator('#dashScreens button[data-screen="all"]')).toHaveAttribute('aria-current', 'page');
+}
+
+// v67: #dashScreens and #dashRail now live in the account-only top-nav overlay.
+// Any flow that clicks those controls must reveal the menu first. An already
+// open menu is left alone.
+async function openAccountNav(page) {
+  const trigger = page.locator('.account-nav-trigger');
+  const menu = page.locator('#accountNavMenu');
+  await expect(trigger).toBeVisible();
+  if (await menu.isHidden()) await trigger.click();
+  await expect(menu).toBeVisible();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
 }
 
 // Create a profile from the login page that is already open. Used for the
@@ -161,6 +176,7 @@ module.exports = {
   attachDiagnostics,
   stubExternal,
   showAllScreens,
+  openAccountNav,
   createProfile,
   createProfileFromLogin,
   lockToLogin,

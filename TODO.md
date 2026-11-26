@@ -141,6 +141,15 @@ Decision details: `PLAN-mobile-sync.md`.
       backup recency is claimed, and there are no writes, no network calls, no analytics and no advice or
       benchmark language. The v64 static-host/IP caveat still applies.
 
+## 🧭 Product direction (v67 · 2026-11-26 · shipped)
+- [x] **Account-only dashboard navigation** — `#dashScreens` and `#dashRail` move into a
+      closed-by-default overlay on the global top nav, present only on the signed-in dashboard.
+      The controls live only in global top navigation: no second navigation inside `main`. All
+      section ids, hashes and deep links are unchanged, so existing links and view state still work.
+      No data stores, writes, network calls, analytics or financial logic changed; keyboard/AT
+      disclosure, accessibility and 390px fit are covered by E2E. The v64 static-host/IP caveat
+      still applies.
+
 ## 🔜 Next tools (marked "Soon" on the site)
 - (none — all five tools live. Roadmap ideas welcome.)
 
