@@ -8,9 +8,21 @@ const Auth = {
   currentKey: null,
   currentProfileId: null,
 
+  // Fixed policy, not a UI setting: idle sessions expire after 30 minutes and
+  // are re-checked every minute. The epoch keys are opaque counters, never
+  // profile names or other personal data.
+  IDLE_MS: 30 * 60 * 1000,
+  _activityBound: false,
+  _activityTimer: null,
+  _guardRedirecting: false,
+  _fallbackEpoch: null,
+
   async init() {
     await Store.open();
-    const saved = sessionStorage.getItem('vm_session');
+    // Check policy before importing the stored key: a stale or cross-tab
+    // invalidated session must never be trusted, even briefly.
+    if (this._checkSessionGuard()) return;
+    const saved = this._getSessionItem('vm_session');
     if (saved) {
       try {
         const { profileId, keyBytes } = JSON.parse(saved);
@@ -30,21 +42,11 @@ const Auth = {
         this.currentKey = key;
         this.currentProfile = profile;
         this.currentProfileId = profileId;
+        this._touchActivity();
+        this._bindActivityWatchers();
       } catch (e) {
-        this.currentProfile = null;
-        this.currentKey = null;
-        this.currentProfileId = null;
-        sessionStorage.removeItem('vm_session');
-        // app.js also gates protected pages; redirect here as well so a
-        // tampered session never leaves a protected page half-rendered.
-        const requiresAuth = (document.body && document.body.dataset.requiresAuth === 'true') ||
-          (document.documentElement && document.documentElement.dataset.requiresAuth === 'true');
-        if (requiresAuth && window.VMRedirect && window.VM_BASE) {
-          const target = window.location.pathname + window.location.search + window.location.hash;
-          window.location.replace(window.VMRedirect(
-            window.VM_BASE + 'login/index.html?redirect=' + encodeURIComponent(target)
-          ));
-        }
+        this._clearSession();
+        this._redirectToLogin();
       }
     }
   },
@@ -223,17 +225,146 @@ const Auth = {
     this.currentProfileId = profile.id;
     this.currentKey = key;
     const keyBytes = await VMCrypto.exportKey(key);
-    sessionStorage.setItem('vm_session', JSON.stringify({
+    this._setSessionItem('vm_session', JSON.stringify({
       profileId: profile.id,
       keyBytes,
     }));
+    this._setSessionItem('vm_session_epoch', this._currentEpoch());
+    this._touchActivity();
   },
 
   lock() {
+    this._clearSession();
+    // Invalidate every other tab sharing this origin: their session epoch no
+    // longer matches and their next guard check redirects them to login.
+    this._bumpLockEpoch();
+  },
+
+  _getSessionItem(key) {
+    try {
+      return sessionStorage.getItem(key);
+    } catch (e) {
+      return null;
+    }
+  },
+
+  _setSessionItem(key, value) {
+    try {
+      sessionStorage.setItem(key, String(value));
+    } catch (e) { /* storage unavailable; in-memory state still applies */ }
+  },
+
+  _removeSessionItem(key) {
+    try {
+      sessionStorage.removeItem(key);
+    } catch (e) { /* storage unavailable; in-memory state still applies */ }
+  },
+
+  _clearSession() {
     this.currentProfile = null;
     this.currentKey = null;
     this.currentProfileId = null;
-    sessionStorage.removeItem('vm_session');
+    this._removeSessionItem('vm_session');
+    this._removeSessionItem('vm_session_epoch');
+    this._removeSessionItem('vm_last_activity');
+  },
+
+  _currentEpoch() {
+    try {
+      const raw = localStorage.getItem('vm_lock_epoch');
+      if (raw !== null && /^\d+$/.test(raw) && Number.isSafeInteger(Number(raw))) return raw;
+      const fresh = String(Date.now());
+      localStorage.setItem('vm_lock_epoch', fresh);
+      return fresh;
+    } catch (e) {
+      if (!this._fallbackEpoch) this._fallbackEpoch = String(Date.now());
+      return this._fallbackEpoch;
+    }
+  },
+
+  _bumpLockEpoch() {
+    const current = Number(this._currentEpoch());
+    const next = String(Number.isSafeInteger(current)
+      ? Math.max(Date.now(), current + 1)
+      : Date.now());
+    try {
+      localStorage.setItem('vm_lock_epoch', next);
+    } catch (e) {
+      this._fallbackEpoch = next;
+    }
+  },
+
+  _touchActivity() {
+    if (this._getSessionItem('vm_session')) {
+      this._setSessionItem('vm_last_activity', Date.now());
+    }
+  },
+
+  // Shared by init() and every later guard hook. Idempotent: once a redirect
+  // is scheduled, repeated events must not schedule another one.
+  _checkSessionGuard() {
+    if (this._guardRedirecting) return false;
+    if (!this._getSessionItem('vm_session')) return false;
+
+    let invalid = false;
+    const last = Number(this._getSessionItem('vm_last_activity'));
+    if (!Number.isFinite(last) || last <= 0) {
+      // Sessions saved before idle tracking have no timestamp yet.
+      this._setSessionItem('vm_last_activity', Date.now());
+    } else if (Date.now() - last > this.IDLE_MS) {
+      invalid = true;
+    }
+
+    const epoch = this._getSessionItem('vm_session_epoch');
+    const current = this._currentEpoch();
+    if (epoch === null || epoch === '') {
+      // Sessions saved before cross-tab locking inherit the current epoch.
+      this._setSessionItem('vm_session_epoch', current);
+    } else if (epoch !== current) {
+      invalid = true;
+    }
+
+    if (invalid) {
+      this._clearSession();
+      this._redirectToLogin();
+      return true;
+    }
+    return false;
+  },
+
+  _bindActivityWatchers() {
+    if (this._activityBound) return;
+    this._activityBound = true;
+    const activity = () => {
+      // A real interaction refreshes the idle timer before the next periodic
+      // guard; the 60-second check still expires a genuinely idle session.
+      this._touchActivity();
+      this._checkSessionGuard();
+    };
+    document.addEventListener('pointerdown', activity, true);
+    document.addEventListener('keydown', activity, true);
+    window.addEventListener('focus', activity);
+    document.addEventListener('visibilitychange', () => this._checkSessionGuard());
+    this._activityTimer = window.setInterval(() => this._checkSessionGuard(), 60 * 1000);
+  },
+
+  // The only place that navigates on an invalid session. Public pages (no
+  // data-requires-auth=true) are never redirected by Auth.
+  _redirectToLogin() {
+    if (this._guardRedirecting) return false;
+    const requiresAuth = (document.body && document.body.dataset.requiresAuth === 'true') ||
+      (document.documentElement && document.documentElement.dataset.requiresAuth === 'true');
+    if (!requiresAuth || !window.VMRedirect || !window.VM_BASE) return false;
+    this._guardRedirecting = true;
+    if (this._activityTimer) {
+      window.clearInterval(this._activityTimer);
+      this._activityTimer = null;
+    }
+    const target = window.location.pathname + window.location.search + window.location.hash;
+    window.location.replace(window.VMRedirect(
+      window.VM_BASE + 'login/index.html?redirect=' + encodeURIComponent(target)
+    ));
+    return true;
   },
 
   isLoggedIn() {

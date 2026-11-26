@@ -30,7 +30,7 @@ Evidence in this repo:
 
 | Capability | Where |
 |---|---|
-| Encrypted profile create/unlock/lock/delete, versioned PBKDF2-HMAC-SHA256 (600k new / 100k legacy) → AES-GCM 256, session key in `sessionStorage` | `assets/js/auth.js`, `assets/js/crypto.js`, `assets/js/store.js` |
+| Encrypted profile create/unlock/lock/delete, versioned PBKDF2-HMAC-SHA256 (600k new / 100k legacy) → AES-GCM 256, session key in `sessionStorage`; 30-minute idle timeout and cross-tab lock | `assets/js/auth.js`, `assets/js/crypto.js`, `assets/js/store.js` |
 | 24-word recovery phrase with mandatory one-time confirmation and direct unlock; passphrase/recovery encrypted backups with authenticated metadata and legacy restore | `assets/js/auth.js`, `assets/js/login.js`, `assets/js/data-provider.js` |
 | Local-only opt-in analytics with strict field/enum/band validators and explicit forbidden keys | `assets/js/analytics.js:13–100` (no network calls) |
 | Dashboard: net-worth hero + 6-month sparkline, monthly snapshots, KPIs, FIRE/plan summary, cash-flow, monthly budget, spending donut/trend, accounts, transactions with search/filters, goals, loans, investments, "My tools", export/import, lock | `dashboard/index.html:55–744`, `assets/js/dashboard.js` |
@@ -123,10 +123,12 @@ That is a defensible story for press, App Store copy and word-of-mouth.
     visible assumed-return projections, unsaved what-if controls and honest overdue/no-plan states.
 11. ✅ **Custom reports** — filter by account/category/date/type, save encrypted local views, preview grouped
     totals and export spreadsheet-safe CSV with a plaintext confirmation. No report data is uploaded.
-12. **Household view** — merge two encrypted exports locally into a joint view; no shared server account.
-    Decision: a decrypt-only, **in-memory** preview. No merged records, secrets, names or notes are
-    persisted, exported or sent to analytics; duplicate keys must not include narration or file names.
-    This needs a `decodeEncryptedBackup()` API that verifies both secrets and writes nothing.
+12. ✅ **Household view** — merge two encrypted exports locally into a joint view; no shared server account.
+    Decision shipped in v57 (Nov 2026): a decrypt-only, **in-memory** preview. Two encrypted backups are
+    decrypted locally and merged in memory only; nothing is persisted, exported, uploaded or sent to
+    analytics. File names, profile names, narration, notes and raw ids are never shown and never used
+    in dedupe keys. `DataProvider.decodeEncryptedBackup()` verifies the secrets and writes nothing;
+    the explicit, user-triggered dashboard preview uses the pure `VMHouseholdMerge` engine.
 13. ✅ **On-device auto-categorisation rules** — literal case-insensitive matching over an encrypted
     local-only `categoryRules` store, a reviewable dashboard manager, and import-preview suggestions
     with apply/undo before saving. No rule or statement text is uploaded; no regex or remote sync.
@@ -267,8 +269,8 @@ monthly budget, spending insights, statement import, local analytics, encrypted 
 - PDF/CSV exports and encrypted-backup reminders
 - priority support
 
-**Family (later):** local merge of two members' encrypted exports into a joint view; no shared server
-account, no third party holding the combined data.
+**Family:** shipped free in v57 as a decrypt-only, in-memory household preview of two encrypted
+exports; no shared server account and no third party holding the combined data. Not a paid feature.
 
 **Paywall ethics:** never paywall the ability to see or export your own data; never gate security
 fixes; never show ads. Trial = 14 days, one-click cancel, no card required on web where possible.
@@ -279,11 +281,11 @@ fixes; never show ads. Trial = 14 days, one-click cancel, no card required on we
 
 | Phase | Scope | Done when |
 |---|---|---|
-| **0 — Trust basics (next)** | Recovery phrase, encrypted export, harden CSP/docs | Restore from recovery phrase works in E2E; exported backup contains no plaintext; `npm test` green |
-| **1 — Weekly usefulness** | Recurring detection, 90-day forecast, weekly briefing, local alerts | A seeded profile produces a briefing with correct inputs; no network origin except fonts; axe = 0 |
-| **2 — Planning Pro** | Debt planner, scenario simulator, tax planner, reports | Premium features gated by an opaque local entitlement; core features still work unpaid |
-| **3 — Analytics (owner-approved only)** | Consented aggregate rollups to Neon | Payload contains only §6.2 fields; k-anonymity gate enforced; no IP/logs; privacy page updated |
-| **4 — Capture & mobile** | AA consent import feasibility, Capacitor shell, keystore/biometrics | Sample consented statement imports locally; biometric unlock never uploads a key |
+| **0 — Trust basics (shipped)** | Recovery phrase, encrypted export, harden CSP/docs, idle timeout, cross-tab lock | Restore from recovery phrase works in E2E; exported backup contains no plaintext; `npm test` green |
+| **1 — Weekly usefulness (shipped)** | Recurring detection, 90-day forecast, weekly briefing, local alerts, household preview | A seeded profile produces a briefing with correct inputs; no network origin except fonts; axe = 0 |
+| **2 — Planning tools (shipped free)** | Debt planner, scenario simulator, tax planner, reports, categorisation rules | Opaque entitlement is design-only; every feature works unpaid with no account |
+| **3 — Analytics (owner-approved only, paused)** | Consented aggregate rollups to Neon | Payload contains only §6.2 fields; k-anonymity gate enforced; no IP/logs; privacy page updated |
+| **4 — Capture & mobile (paused)** | AA consent import feasibility, Capacitor shell, keystore/biometrics | Sample consented statement imports locally; biometric unlock never uploads a key |
 
 Release gate throughout: `npm test` (static + contract + Playwright E2E), axe accessibility 0,
 CSP unchanged except explicit reviewed additions, INR default, no tracking SDKs.
@@ -303,15 +305,17 @@ CSP unchanged except explicit reviewed additions, INR default, no tracking SDKs.
 
 ---
 
-## 11. Immediate next actions (no owner input needed)
+## 11. Delivery status and next actions (no owner input needed)
 
-1. Implement P0 recovery phrase + encrypted backup and test them.
-2. Build the recurring-transaction detector and 90-day forecast against existing records.
-3. Prototype the weekly briefing card with seeded data; keep it entirely on-device.
+1. ✅ P0 recovery phrase, encrypted backup, idle timeout and cross-tab lock are implemented and gated.
+2. ✅ Recurring detection, 90-day forecast, weekly briefing, local alerts and household preview are
+   implemented against encrypted on-device records.
+3. Next: ship one explainable on-device insight from §5 (no external calls, no advice language) with
+   pure-module tests, an accessible dashboard card and E2E coverage.
 4. Keep Neon/analytics, Google signup and native mobile paused as decided.
 
 Owner input still needed only for: brand/pricing sign-off, IAP or licence provider, and authorising a
-remote-analytics phase (Neon project + consent wording). None of these block actions 1–4.
+remote-analytics phase (Neon project + consent wording). None of these block action 3.
 
 ---
 

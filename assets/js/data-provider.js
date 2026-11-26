@@ -94,6 +94,7 @@ const DataProvider = {
   exportAll() { this._check(); return this._impl.exportAll(); },
   importAll(blob) { this._check(); return this._impl.importAll(blob); },
   exportEncryptedBackup() { this._check(); return this._impl.exportEncryptedBackup(); },
+  decodeEncryptedBackup(json, secret) { this._check(); return this._impl.decodeEncryptedBackup(json, secret); },
   importEncryptedBackup(json, secret) { this._check(); return this._impl.importEncryptedBackup(json, secret); },
 };
 
@@ -618,7 +619,10 @@ class LocalProvider {
     }
   }
 
-  async importEncryptedBackup(json, secret) {
+  // Decode an encrypted backup to its plaintext payload without touching any
+  // profile or store. Only the envelope and the supplied secret are used, so
+  // this also works while no profile is unlocked (backup preview).
+  async decodeEncryptedBackup(json, secret) {
     let backup;
     try { backup = JSON.parse(json); } catch (e) { throw new Error('Invalid encrypted backup file.'); }
     if (!backup || typeof backup !== 'object' || Array.isArray(backup) ||
@@ -642,7 +646,7 @@ class LocalProvider {
     // Derivation uses the passphrase exactly as typed. Try the raw secret
     // first, then the trimmed value only if it differs, then the recovery
     // phrase (normalised inside deriveRecoveryKey). Verification tokens are
-    // checked before any write, so a wrong secret cannot change the store.
+    // checked before decryption, so a wrong secret cannot reveal plaintext.
     const raw = secret == null ? '' : String(secret);
     const trimmed = raw.trim();
     const candidates = [];
@@ -705,9 +709,37 @@ class LocalProvider {
       }
     }
     if (payload == null) throw new Error('Encrypted backup could not be decrypted.');
+
+    let data;
+    try { data = JSON.parse(payload); } catch (e) { throw new Error('Invalid JSON file.'); }
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Invalid data format.');
+
+    // Same shape importAll accepts, checked before any caller can import it.
+    // Older backups may omit stores; normalise those to empty arrays.
+    const arrayKeys = [
+      'accounts', 'transactions', 'loans', 'goals', 'calculatorRuns',
+      'sips', 'budgets', 'holdings', 'documents', 'snapshots', 'categoryRules',
+      'reports'
+    ];
+    for (const key of arrayKeys) {
+      if (data[key] != null && !Array.isArray(data[key])) {
+        throw new Error(`"${key}" must be an array.`);
+      }
+    }
+    if (!Object.prototype.hasOwnProperty.call(data, 'schemaVersion')) {
+      throw new Error('Invalid data format.');
+    }
+    for (const key of arrayKeys) {
+      if (data[key] == null) data[key] = [];
+    }
+    return data;
+  }
+
+  async importEncryptedBackup(json, secret) {
+    const payload = await this.decodeEncryptedBackup(json, secret);
     // importAll already allocates fresh ids and remaps references, so an
     // imported backup can never overwrite another profile's records.
-    return this.importAll(payload);
+    return this.importAll(JSON.stringify(payload));
   }
 
   _freshId(used) {

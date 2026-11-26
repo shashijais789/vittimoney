@@ -76,6 +76,14 @@ Decision details: `PLAN-mobile-sync.md`.
 - [ ] Premium tier implementation and opaque entitlement layer (design only;
       nothing is charged yet)
 
+## 🧭 Product direction (v57 · 2026-11-26 · shipped)
+- [x] In-memory household preview from two encrypted exports: decrypt locally and merge in memory
+      only; persist nothing, export nothing, upload nothing and send nothing to analytics. File names,
+      profile names, narration, notes and raw ids are never shown or used in dedupe keys. Shipped with
+      a dash preview, `DataProvider.decodeEncryptedBackup()` and a pure merge engine.
+- [x] Session hardening: 30-minute idle timeout and cross-tab lock (locking one tab signs out the
+      others), with safe return paths and no new plaintext secrets in storage.
+
 ## 🔜 Next tools (marked "Soon" on the site)
 - (none — all five tools live. Roadmap ideas welcome.)
 

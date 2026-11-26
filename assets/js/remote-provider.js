@@ -429,8 +429,8 @@ class RemoteProvider {
 // assets/js/data-provider.js exactly; delete* methods in DELETE_STORES below
 // override these. Auth and backup helpers (finishProfileCreation,
 // unlockWithRecovery, export/importEncryptedBackup), custom report views and
-// categorisation rules stay local-only: they delegate without any fetch, push,
-// pull or tombstone side effects.
+// categorisation rules and the decrypt-only backup reader stay local-only:
+// they delegate without any fetch, push, pull or tombstone side effects.
 const DELEGATED = [
   'getSession', 'listProfiles', 'createProfile', 'finishProfileCreation',
   'unlock', 'unlockWithRecovery', 'lock', 'isLoggedIn', 'deleteProfile',
@@ -448,7 +448,8 @@ const DELEGATED = [
   'saveSnapshot', 'saveNetWorthSnapshot',
   'listCategoryRules', 'saveCategoryRule', 'deleteCategoryRule',
   'listReports', 'saveReport', 'deleteReport',
-  'exportAll', 'importAll', 'exportEncryptedBackup', 'importEncryptedBackup'
+  'exportAll', 'importAll', 'exportEncryptedBackup', 'importEncryptedBackup',
+  'decodeEncryptedBackup'
 ];
 
 DELEGATED.forEach(function (name) {

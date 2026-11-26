@@ -30,7 +30,8 @@
         ['accountsSection', 'Accounts'],
         ['transactionsSection', 'Transactions'],
         ['reportsSection', 'Custom reports'],
-        ['rulesSection', 'Categorisation rules']
+        ['rulesSection', 'Categorisation rules'],
+        ['householdSection', 'Household preview']
       ]
     },
     {

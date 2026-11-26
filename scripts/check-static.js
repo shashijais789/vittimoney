@@ -10,7 +10,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const EXPECTED_VERSION = 56;
+const EXPECTED_VERSION = 57;
 const SKIP = new Set([
   '.git', 'node_modules', 'playwright-report', 'test-results',
   'vendor', 'check-static.js',
@@ -23,6 +23,7 @@ const PURE_MODULES = [
   'assets/js/category-rules.js',
   'assets/js/debt-planner.js',
   'assets/js/goal-pace.js',
+  'assets/js/household-merge.js',
   'assets/js/report-builder.js',
   'assets/js/scenario-simulator.js',
   'assets/js/statement-parsers.js',
@@ -37,8 +38,10 @@ const PURE_EXTRA_TOKENS = ['document', 'window', 'setTimeout', 'setInterval', 'D
 //   statement-parsers.js  - window.crypto.subtle digests uploaded bytes; Dates normalise statement rows.
 //   statement-pdf.js      - injects the local pdf.js vendor script via document/window.
 //   statement-import.js   - import form UI (document/window) and default report dates.
+//   household-merge.js    - parses injected Date instances in options.now; never reads the clock.
 const PURE_TOKEN_EXCEPTIONS = {
   'assets/js/alerts.js': ['Date'],
+  'assets/js/household-merge.js': ['Date'],
   'assets/js/statement-parsers.js': ['window', 'Date'],
   'assets/js/statement-pdf.js': ['window', 'document'],
   'assets/js/statement-import.js': ['window', 'document', 'Date'],
@@ -90,6 +93,21 @@ function staleVersionQueries(src) {
   const found = staleVersionQueries(probe);
   if (found.length !== 1 || !found[0].endsWith(`v=${EXPECTED_VERSION + 1}`)) {
     failures.push('check-static self-test: stale ?v= detector is broken');
+  }
+})();
+
+// Every documented purity exception must point at a registered pure module and
+// only allow tokens the checker knows how to detect.
+(function selfTestPureExceptions() {
+  for (const [file, tokens] of Object.entries(PURE_TOKEN_EXCEPTIONS)) {
+    if (!PURE_MODULES.includes(file)) {
+      failures.push(`check-static self-test: purity exception for unregistered module ${file}`);
+    }
+    for (const token of tokens) {
+      if (!PURE_EXTRA_TOKENS.includes(token)) {
+        failures.push(`check-static self-test: unknown purity token ${token} for ${file}`);
+      }
+    }
   }
 })();
 
