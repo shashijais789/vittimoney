@@ -543,8 +543,16 @@
 
   const fileDate = new Date().toISOString().slice(0, 10);
 
-  // Export (plaintext — kept for backward compatibility)
+  // Export (plaintext — kept for backward compatibility). The confirmation
+  // must name the risk before any readable JSON leaves the browser.
   document.getElementById('exportBtn').addEventListener('click', async () => {
+    const agreed = window.confirm(
+      'Export plaintext JSON? This file is readable by anyone who gets it and ' +
+      'includes your profile and all stored records. It is NOT an encrypted ' +
+      'backup. To move your data to another device, choose "Export encrypted ' +
+      'backup" instead.'
+    );
+    if (!agreed) return;
     downloadJson(await DataProvider.exportAll(), 'vittimoney-export-' + fileDate + '.json');
   });
 

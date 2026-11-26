@@ -117,7 +117,8 @@ That is a defensible story for press, App Store copy and word-of-mouth.
 9. ✅ **Tax planner for India** — old/new regime comparison from the encrypted snapshot, 80C/80D/NPS
    headroom, an unsaved extra-80C what-if, and explicit capital-gains verification notes. Reuses
    `VMFinance.tax()` instead of duplicating slabs.
-10. **Goal pacing & emergency-fund runway** — months covered, required monthly SIP, risk of miss.
+10. ✅ **Goal pacing & emergency-fund runway** — bank/cash-only months covered, required monthly SIP,
+    visible assumed-return projections, unsaved what-if controls and honest overdue/no-plan states.
 11. **Custom reports** — filter by account/category/date, save as a named local view, export CSV/PDF.
 12. **Household view** — merge two encrypted exports locally into a joint view; no shared server account.
 13. **On-device auto-categorisation rules** — extend the existing `categoryRules` store with a

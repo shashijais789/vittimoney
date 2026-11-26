@@ -4,6 +4,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const RemoteProvider = require('../assets/js/remote-provider.js');
 
 const PROFILE = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -17,6 +19,12 @@ const BASE = 'https://api.test';
 const ZERO_ID = '00000000-0000-0000-0000-000000000000';
 const C1 = { updatedAt: '2026-01-01T00:00:00.000Z', id: ZERO_ID };
 const C2 = { updatedAt: '2026-02-01T00:00:00.000Z', id: ZERO_ID };
+const FACADE_PATH = path.join(__dirname, '..', 'assets', 'js', 'data-provider.js');
+// Previously missing from DELEGATED; these must stay on the remote facade.
+const LOCAL_ONLY = [
+  'finishProfileCreation', 'unlockWithRecovery',
+  'exportEncryptedBackup', 'importEncryptedBackup'
+];
 
 function clone(value) {
   return value == null ? value : JSON.parse(JSON.stringify(value));
@@ -399,5 +407,39 @@ test('sync requires a base URL, a token provider and an unlocked profile', async
     local: makeLocal(store, null), baseUrl: BASE, fetchImpl: fetchImpl,
     tokenProvider: async () => 't'
   }).sync(), /locked/);
+  assert.equal(fetchImpl.calls.length, 0);
+});
+
+test('RemoteProvider implements the full DataProvider facade', async () => {
+  // Derive the contract from the facade source so a future facade method
+  // cannot be added without also being present on the remote provider.
+  const src = fs.readFileSync(FACADE_PATH, 'utf8');
+  const start = src.indexOf('const DataProvider = {');
+  assert.notEqual(start, -1, 'DataProvider facade not found');
+  const end = src.indexOf('\n};', start);
+  assert.notEqual(end, -1, 'DataProvider facade terminator not found');
+  const body = src.slice(start, end);
+  const methods = Array.from(
+    body.matchAll(/^  ([A-Za-z_$][\w$]*)\([^)]*\) \{/gm),
+    (match) => match[1]
+  ).filter((name) => name !== 'setProvider' && !name.startsWith('_'));
+
+  assert.ok(methods.length > 30, 'facade parsing produced too few methods');
+  LOCAL_ONLY.forEach((name) => {
+    assert.ok(methods.includes(name), 'facade no longer declares ' + name);
+  });
+  methods.forEach((name) => {
+    assert.equal(typeof RemoteProvider.prototype[name], 'function',
+      'RemoteProvider.prototype.' + name + ' must be a function');
+  });
+
+  // Auth/backup members remain local-only: delegation must not touch the wire.
+  const fetchImpl = makeFetch(defaultHandler());
+  const local = makeLocal(makeStore(), { id: PROFILE });
+  LOCAL_ONLY.forEach((name) => { local[name] = () => 'local:' + name; });
+  const provider = makeProvider(local, fetchImpl);
+  LOCAL_ONLY.forEach((name) => {
+    assert.equal(provider[name](), 'local:' + name);
+  });
   assert.equal(fetchImpl.calls.length, 0);
 });

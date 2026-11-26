@@ -16,9 +16,19 @@
   const PERIOD_RE = /^\d{4}-\d{2}$/;
   const AGE_BAND_RE = /^\d{1,2}-\d{1,2}$|^\d{2}\+$/;
   // VMFinance.bandMoney only emits ranges ("₹50k-₹1L") or open-ended bands
-  // ("₹2.5Cr+"), never a bare amount. The separator is mandatory so an exact
-  // figure such as ₹123456 or 123456 cannot slip into an insights event.
-  const MONEY_BAND_RE = /^₹?\d+(?:\.\d+)?(?:k|L|Cr)?\s*[-–—]\s*₹?\d+(?:\.\d+)?(?:k|L|Cr)?(?:\s*\/\s*month)?$|^₹?\d+(?:\.\d+)?(?:k|L|Cr)?\+(?:\s*\/\s*month)?$/;
+  // ("₹2.5Cr+"), never a bare amount or an unsuffixed exact range such as
+  // "₹123456-₹789012". Every endpoint must be a compact money token; ₹0 is
+  // the only unsuffixed value it emits.
+  const MONEY_TOKEN = '(?:₹0|₹\\d+(?:\\.\\d+)?(?:k|L|Cr))';
+  const MONEY_BAND_RE = new RegExp(
+    '^' + MONEY_TOKEN + '\\s*[-–—]\\s*' + MONEY_TOKEN + '(?:\\s*\\/\\s*month)?$' +
+    '|^' + MONEY_TOKEN + '\\+(?:\\s*\\/\\s*month)?$'
+  );
+  // Only the calculator keys that really emit ages and horizons may use the
+  // compact numeric bands; everywhere else that shape would be an exact value.
+  const AGE_KEY_RE = /^age(?:Band)?$/;
+  const HORIZON_KEY_RE = /^horizon(?:Band|Years)?$/;
+  const HORIZON_BAND_RE = /^\d{1,3}\+$/;
   // bandPercent always includes '%'; a bare number is a count, not a rate.
   const PERCENT_BAND_RE = /^\d+(?:\.\d+)?-\d+(?:\.\d+)?%$|^\d+(?:\.\d+)?%\+?$/;
   const COUNT_BAND_RE = /^\d+(?:-\d+|\+)?$/;
@@ -85,11 +95,15 @@
       if (!KEY_RE.test(key)) return false;
       if (allowedKeys && !allowedKeys.includes(key)) return false;
       const child = value[key];
-      // Band maps hold money/rate bands only. COUNT_BAND_RE is deliberately
-      // not accepted here: it would let any number-shaped string through as
-      // a "band", including an exact amount.
-      const valid = typeof child === 'string' &&
-        (MONEY_BAND_RE.test(child) || PERCENT_BAND_RE.test(child));
+      // COUNT_BAND_RE is deliberately not accepted here: it would let any
+      // number-shaped string through as a "band", including an exact amount.
+      // Age and horizon bands are allowed only under their own keys so that
+      // unsuffixed ranges such as "25-34" cannot pose as money elsewhere.
+      const valid = typeof child === 'string' && (
+        AGE_KEY_RE.test(key) ? AGE_BAND_RE.test(child)
+          : HORIZON_KEY_RE.test(key) ? HORIZON_BAND_RE.test(child)
+            : MONEY_BAND_RE.test(child) || PERCENT_BAND_RE.test(child)
+      );
       if (!valid) return false;
     }
     return true;

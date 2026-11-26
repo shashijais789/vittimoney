@@ -86,14 +86,17 @@
     return ok(event !== null, 'Cr band should be accepted');
   });
 
-  await check('exact money amounts are rejected as bands', async function () {
+  await check('exact money amounts and unsuffixed ranges are rejected as bands', async function () {
     for (const field of ['incomeBand', 'taxBand', 'fireTargetBand', 'fireGapBand']) {
-      for (const value of ['₹123456', '123456', '₹2500000', '99999']) {
+      for (const value of [
+        '₹123456', '123456', '₹2500000', '99999',
+        '₹123456-₹789012', '123456-789012', '100-499'
+      ]) {
         const event = await Analytics.capture('finance_snapshot', { [field]: value });
-        ok(event === null, field + ' accepted exact amount ' + value);
+        ok(event === null, field + ' accepted exact amount/range ' + value);
       }
     }
-    return 'exact amounts rejected';
+    return 'exact amounts and ranges rejected';
   });
 
   await check('explicit money ranges and plus bands are accepted', async function () {
@@ -113,7 +116,10 @@
       ['finance_snapshot', { expenseBands: { housing: '₹123456' } }],
       ['allocation_event', { bucketMixBands: { equity: '40' } }],
       ['calculator_run', { inputBands: { income: '₹2500000' } }],
-      ['calculator_run', { outputBands: { growth: '50000' } }]
+      ['calculator_run', { outputBands: { growth: '50000' } }],
+      ['calculator_run', { inputBands: { income: '₹123456-₹789012' } }],
+      ['calculator_run', { inputBands: { horizon: '100-499' } }],
+      ['calculator_run', { inputBands: { income: '25-34' } }]
     ];
     for (const [type, raw] of badMaps) {
       const event = await Analytics.capture(type, raw);
@@ -125,7 +131,9 @@
   await check('legitimate calculator band maps are still accepted', async function () {
     const event = await Analytics.capture('calculator_run', {
       tool: 'sip-goal',
-      inputBands: { monthlySip: '₹10k-₹25k', expectedReturn: '10-20%' },
+      inputBands: {
+        age: '25-34', horizon: '30+', monthlySip: '₹10k-₹25k', expectedReturn: '10-20%'
+      },
       outputBands: { corpus: '₹1Cr+', growth: '₹50L-₹1Cr' }
     });
     return ok(event !== null, 'calculator band maps should be accepted');

@@ -375,6 +375,8 @@ test.describe('statement import', () => {
     await expect(page.locator('#importStatusMsg')).toContainText('Imported 1 transaction(s)');
     await page.click('#cancelImportBtn');
 
+    // Plaintext export now has an explicit confirmation gate.
+    page.once('dialog', (dialog) => dialog.accept());
     const [download] = await Promise.all([
       page.waitForEvent('download'),
       page.click('#exportBtn'),

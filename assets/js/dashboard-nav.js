@@ -33,6 +33,7 @@
         ['debtPlannerSection', 'Debt planner'],
         ['scenarioSection', 'What-if'],
         ['taxPlannerSection', 'Tax planner'],
+        ['paceSection', 'Goal pace'],
         ['holdingsSection', 'Investments']
       ]
     },

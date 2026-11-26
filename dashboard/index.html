@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/css/base.css?v=53">
-<link rel="stylesheet" href="../assets/css/app.css?v=53">
+<link rel="stylesheet" href="../assets/css/base.css?v=54">
+<link rel="stylesheet" href="../assets/css/app.css?v=54">
 </head>
 <body>
 
@@ -249,6 +249,41 @@
     <details>
       <summary>How are these estimates calculated?</summary>
       <p class="dash-card-sub">These estimates are calculated on this device from your encrypted snapshot. Nothing is uploaded. Capital gains and business income are not modelled. This is a planning estimate, not tax advice. The ruleset is shown above; verify the numbers before filing.</p>
+    </details>
+  </div>
+
+  <!-- On-device goal pacing and emergency-fund runway from encrypted records -->
+  <div class="section-label-row" id="paceSection" style="margin-top:24px">
+    <h2 class="section-label">Goal pace &amp; runway</h2>
+    <span class="dash-card-sub">Local targets and cash cover</span>
+  </div>
+  <div class="dash-card" aria-labelledby="paceTitle">
+    <div class="dash-card-head">
+      <span class="dash-card-title" id="paceTitle">Pace and resilience</span>
+      <span class="dash-card-sub" id="paceRuleset">Local only · no writes</span>
+    </div>
+    <div class="pace-controls">
+      <div class="pace-field">
+        <label for="paceOutflow">Monthly essentials</label>
+        <input type="number" id="paceOutflow" min="0" step="any" inputmode="decimal" aria-describedby="paceHint">
+      </div>
+      <div class="pace-field">
+        <label for="paceTargetMonths">Target months of cover</label>
+        <input type="number" id="paceTargetMonths" min="1" max="60" step="1" value="6" inputmode="numeric" aria-describedby="paceHint">
+      </div>
+      <div class="pace-field">
+        <label for="paceAnnualRate">Assumed annual return (%)</label>
+        <input type="number" id="paceAnnualRate" min="0" max="30" step="0.5" value="8" inputmode="decimal" aria-describedby="paceHint">
+      </div>
+      <button type="button" class="calc-btn" id="paceRunBtn">Refresh estimates</button>
+    </div>
+    <p class="dash-card-sub" id="paceHint">Uses the encrypted goals and accounts saved on this device. Control edits are unsaved local what-ifs. Only bank and cash balances count toward the runway. This is a planning estimate, not financial advice.</p>
+    <div class="error" id="paceError" role="alert"></div>
+    <p class="dash-card-sub" id="paceSummary" role="status" aria-live="polite"></p>
+    <div id="paceResults"><p class="empty-state">Set up your money snapshot to see goal pace.</p></div>
+    <details class="pace-disclosure">
+      <summary>How are these estimates calculated?</summary>
+      <p class="dash-card-sub">These estimates are computed on this device from your encrypted records. Nothing is uploaded. SIP projections use the shown annual return and are not guarantees. The runway counts only bank and cash balances, not investments. Your saved expenses plus saved loan EMIs seed the monthly outflow, but control edits are not saved. This is a planning estimate, not financial advice.</p>
     </details>
   </div>
 
@@ -942,38 +977,40 @@
 
 <script src="../assets/js/theme.js"></script>
 <script src="../assets/js/currency.js"></script>
-<script src="../assets/js/store.js?v=53"></script>
+<script src="../assets/js/store.js?v=54"></script>
 <script src="../assets/js/crypto.js"></script>
-<script src="../assets/js/auth.js?v=53"></script>
-<script src="../assets/js/analytics.js?v=53"></script>
-<script src="../assets/js/data-provider.js?v=53"></script>
-<script src="../assets/js/finance.js?v=53"></script>
-<script src="../assets/js/cashflow-forecast.js?v=53"></script>
-<script src="../assets/js/dashboard-cashflow.js?v=53"></script>
-<script src="../assets/js/plan.js?v=53"></script>
-<script src="../assets/js/app.js?v=53"></script>
-<script src="../assets/js/sw-register.js?v=53"></script>
-<script src="../assets/js/modal.js?v=53"></script>
-<script src="../assets/js/dashboard-overview.js?v=53"></script>
-<script src="../assets/js/dashboard-nav.js?v=53"></script>
-<script src="../assets/js/dashboard-budget.js?v=53"></script>
-<script src="../assets/js/dashboard-insights.js?v=53"></script>
-<script src="../assets/js/dashboard.js?v=53"></script>
-<script src="../assets/js/dashboard-records.js?v=53"></script>
-<script src="../assets/js/alerts.js?v=53"></script>
-<script src="../assets/js/dashboard-alerts.js?v=53"></script>
-<script src="../assets/js/debt-planner.js?v=53"></script>
-<script src="../assets/js/dashboard-debt.js?v=53"></script>
-<script src="../assets/js/dashboard-holdings.js?v=53"></script>
-<script src="../assets/js/statement-parsers.js?v=53"></script>
-<script src="../assets/js/statement-pdf.js?v=53"></script>
-<script src="../assets/js/statement-import.js?v=53"></script>
-<script src="../assets/js/dashboard-plan.js?v=53"></script>
-<script src="../assets/js/calculator-runs.js?v=53"></script>
-<script src="../assets/js/account-tools.js?v=53"></script>
-<script src="../assets/js/scenario-simulator.js?v=53"></script>
-<script src="../assets/js/dashboard-scenario.js?v=53"></script>
-<script src="../assets/js/tax-planner.js?v=53"></script>
-<script src="../assets/js/dashboard-tax.js?v=53"></script>
+<script src="../assets/js/auth.js?v=54"></script>
+<script src="../assets/js/analytics.js?v=54"></script>
+<script src="../assets/js/data-provider.js?v=54"></script>
+<script src="../assets/js/finance.js?v=54"></script>
+<script src="../assets/js/cashflow-forecast.js?v=54"></script>
+<script src="../assets/js/dashboard-cashflow.js?v=54"></script>
+<script src="../assets/js/plan.js?v=54"></script>
+<script src="../assets/js/app.js?v=54"></script>
+<script src="../assets/js/sw-register.js?v=54"></script>
+<script src="../assets/js/modal.js?v=54"></script>
+<script src="../assets/js/dashboard-overview.js?v=54"></script>
+<script src="../assets/js/dashboard-nav.js?v=54"></script>
+<script src="../assets/js/dashboard-budget.js?v=54"></script>
+<script src="../assets/js/dashboard-insights.js?v=54"></script>
+<script src="../assets/js/dashboard.js?v=54"></script>
+<script src="../assets/js/dashboard-records.js?v=54"></script>
+<script src="../assets/js/alerts.js?v=54"></script>
+<script src="../assets/js/dashboard-alerts.js?v=54"></script>
+<script src="../assets/js/debt-planner.js?v=54"></script>
+<script src="../assets/js/dashboard-debt.js?v=54"></script>
+<script src="../assets/js/dashboard-holdings.js?v=54"></script>
+<script src="../assets/js/statement-parsers.js?v=54"></script>
+<script src="../assets/js/statement-pdf.js?v=54"></script>
+<script src="../assets/js/statement-import.js?v=54"></script>
+<script src="../assets/js/dashboard-plan.js?v=54"></script>
+<script src="../assets/js/calculator-runs.js?v=54"></script>
+<script src="../assets/js/account-tools.js?v=54"></script>
+<script src="../assets/js/scenario-simulator.js?v=54"></script>
+<script src="../assets/js/dashboard-scenario.js?v=54"></script>
+<script src="../assets/js/tax-planner.js?v=54"></script>
+<script src="../assets/js/dashboard-tax.js?v=54"></script>
+<script src="../assets/js/goal-pace.js?v=54"></script>
+<script src="../assets/js/dashboard-pace.js?v=54"></script>
 </body>
 </html>

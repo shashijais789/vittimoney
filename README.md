@@ -1,12 +1,13 @@
 # VittiMoney
 
-**The private money workspace.** Track accounts, transactions, budgets, goals, loans and investments in one encrypted view; run India-first FIRE, SIP, tax and loan calculators against your own numbers; compare avalanche/snowball debt payoff plans from your saved loans; explore local what-if scenarios with a fan chart; compare old vs new tax regimes with deduction headroom; and get a weekly on-device briefing, local spending alerts and a clear next action.
+**The private money workspace.** Track accounts, transactions, budgets, goals, loans and investments in one encrypted view; run India-first FIRE, SIP, tax and loan calculators against your own numbers; compare avalanche/snowball debt payoff plans from your saved loans; explore local what-if scenarios with a fan chart; compare old vs new tax regimes with deduction headroom; check goal pace and emergency-fund runway; and get a weekly on-device briefing, local spending alerts and a clear next action.
 
 ## Privacy model
 
 - Financial records stay on your device in encrypted IndexedDB. There is no cloud copy and no server-side financial database.
 - Profiles use a passphrase plus an optional 24-word recovery phrase. New profiles use PBKDF2-HMAC-SHA256 at 600k iterations; legacy profiles at 100k still unlock. Data is AES-GCM encrypted.
 - Encrypted backups include the recovery key wrapper and authenticated metadata, so the passphrase **or** the recovery phrase can restore them on another device.
+- Plaintext JSON export asks for confirmation because anyone with that file can read it; use the encrypted backup for device transfers.
 - Analytics are opt-in, device-only and contain no personal information. Nothing you type is sent anywhere. There are no third-party scripts, trackers or analytics beacons.
 
 ## Run locally
@@ -34,7 +35,7 @@ npm test
 
 1. `npm run test:static` — JS parsing, HTML/CSP/link checks, version consistency and `git diff --check`.
 2. `npm run test:contract` — Node contract tests for the remote API adapter and server (28 tests).
-3. `npm run test:e2e` — Playwright end-to-end coverage of auth, recovery, backups, import UX, dashboards, local alerts, debt payoff planning, what-if scenarios, tax planning, cross-profile data ownership, calculators, accessibility and public pages (153 tests).
+3. `npm run test:e2e` — Playwright end-to-end coverage of auth, recovery, backups, import UX, dashboards, local alerts, debt payoff planning, what-if scenarios, tax planning, goal pacing, export safety, cross-profile data ownership, calculators, accessibility and public pages (164 tests).
 
 Playwright defaults to one worker for deterministic artifact cleanup. Override with `VM_TEST_WORKERS` on larger runners.
 
@@ -49,6 +50,7 @@ Playwright defaults to one worker for deterministic artifact cleanup. Override w
 - `assets/js/debt-planner.js` / `dashboard-debt.js` — pure payoff scenarios and their dashboard renderer.
 - `assets/js/scenario-simulator.js` / `dashboard-scenario.js` — pure what-if projections and their accessible fan-chart renderer.
 - `assets/js/tax-planner.js` / `dashboard-tax.js` — pure old-vs-new regime comparison and deduction-utilisation renderer, reusing `VMFinance.tax()`.
+- `assets/js/goal-pace.js` / `dashboard-pace.js` — clock-free goal pacing and bank/cash-only runway engine with an unsaved local what-if renderer.
 - `sw.js` — network-first for HTML/JS/CSS, cache-first for images/fonts. Bump `CACHE_NAME` and every `?v=` reference together when assets change.
 
 Product decisions and roadmap live in `PLAN-product-strategy.md`, `PLAN-mobile-sync.md`, `PLAN-mobile-google-postgres.md` and `TODO.md`. The remote API foundation and `db/analytics.sql` are inert drafts; they are not used by the deployed site.

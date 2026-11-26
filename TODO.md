@@ -62,6 +62,9 @@ Decision details: `PLAN-mobile-sync.md`.
 - [x] Debt payoff planner with avalanche/snowball and extra-payment scenarios from saved loans
 - [x] Local scenario simulator with return-band fan chart and honest target disclosures
 - [x] India tax planner with old/new regime comparison, 80C/80D/NPS headroom and local what-if
+- [x] Goal pace and emergency-fund runway from encrypted goals, loans and bank/cash accounts
+- [x] Explicit plaintext-export confirmation and complete remote-provider facade parity
+- [x] Social-preview metadata on all public pages with a Playwright regression
 - [ ] Premium tier implementation and opaque entitlement layer (design only;
       nothing is charged yet)
 

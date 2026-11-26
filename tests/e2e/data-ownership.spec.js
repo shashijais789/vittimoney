@@ -60,6 +60,14 @@ test('another profile cannot delete, approve or overwrite id-keyed records', asy
   const otherProfileId = await page.evaluate(() => Auth.currentProfileId);
   expect(otherProfileId).not.toBe(owned.profileId);
 
+  const nullAccountTxnId = await page.evaluate(async () => {
+    const txn = await DataProvider.saveTransaction({
+      type: 'expense', amount: 9, date: '2026-11-25',
+      category: 'other', accountId: null
+    });
+    return txn.id;
+  });
+
   const attempts = await page.evaluate(async (ids) => {
     const attempt = async (label, fn) => {
       try {
@@ -87,6 +95,11 @@ test('another profile cannot delete, approve or overwrite id-keyed records', asy
     expect(result.message).toBe('Record does not belong to the current profile.');
   }
   expect(attempts[5].threw, 'missing id delete should remain a no-op').toBe(false);
+  const nullTxnKept = await page.evaluate(async (id) => {
+    const txns = await DataProvider.listTransactions();
+    return txns.some((txn) => txn.id === id);
+  }, nullAccountTxnId);
+  expect(nullTxnKept, 'deleteAccount(null) must not cascade null-account transactions').toBe(true);
   expect(await rawRows(page, owned.ids)).toEqual(before);
 
   const bLists = await page.evaluate(async (ids) => Promise.all([

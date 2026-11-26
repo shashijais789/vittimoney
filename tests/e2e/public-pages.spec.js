@@ -76,6 +76,19 @@ test('public tools page has no horizontal overflow at 390px', async ({ page }) =
   expect(widths.scrollWidth, `document scrollWidth ${widths.scrollWidth} at 390px`).toBeLessThanOrEqual(widths.innerWidth + 1);
 });
 
+test('shareable pages include complete social-preview metadata', async ({ page }) => {
+  await stubExternal(page);
+  for (const url of ['/index.html', '/about/index.html', '/tools/index.html', '/calculators/home-loan/index.html']) {
+    await page.goto(url);
+    await expect(page.locator('meta[property="og:image"]')).toHaveCount(1);
+    await expect(page.locator('meta[property="og:image:width"]')).toHaveAttribute('content', '1200');
+    await expect(page.locator('meta[property="og:image:height"]')).toHaveAttribute('content', '630');
+    await expect(page.locator('meta[property="og:image:alt"]')).toHaveAttribute(
+      'content', 'VittiMoney — your private money workspace');
+    await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute('content', 'summary_large_image');
+  }
+});
+
 test('landing page explains the private workspace and links into it', async ({ page }) => {
   const errors = attachDiagnostics(page);
   await stubExternal(page);

@@ -424,8 +424,12 @@ class RemoteProvider {
 
 // Every remaining DataProvider method is a transparent delegate. Names mirror
 // assets/js/data-provider.js exactly; delete* methods below override these.
+// Auth and backup helpers (finishProfileCreation, unlockWithRecovery,
+// export/importEncryptedBackup) stay local-only: they delegate without any
+// fetch or sync side effects.
 const DELEGATED = [
-  'getSession', 'listProfiles', 'createProfile', 'unlock', 'lock', 'isLoggedIn', 'deleteProfile',
+  'getSession', 'listProfiles', 'createProfile', 'finishProfileCreation',
+  'unlock', 'unlockWithRecovery', 'lock', 'isLoggedIn', 'deleteProfile',
   'listAccounts', 'saveAccount',
   'listTransactions', 'saveTransaction',
   'listLoans', 'saveLoan',
@@ -439,7 +443,7 @@ const DELEGATED = [
   'listSnapshots', 'listBaselineSnapshots', 'listNetWorthHistory', 'getLatestSnapshot',
   'saveSnapshot', 'saveNetWorthSnapshot',
   'listCategoryRules', 'saveCategoryRule',
-  'exportAll', 'importAll'
+  'exportAll', 'importAll', 'exportEncryptedBackup', 'importEncryptedBackup'
 ];
 
 DELEGATED.forEach(function (name) {

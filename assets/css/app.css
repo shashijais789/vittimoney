@@ -1425,3 +1425,113 @@ button.danger.sm:hover { color: var(--negative); border-color: var(--negative); 
   .tax-field, .tax-controls label, .tax-controls input, .tax-controls .calc-btn { width: 100%; }
   .tax-controls input { max-width: none; }
 }
+
+/* ---------- Goal pace & runway (local targets and cash cover) ---------- */
+#paceSection { scroll-margin-top: calc(var(--nav-height) + var(--rail-height) + 12px); }
+.pace-controls {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+.pace-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pace-controls label { margin: 0; font-size: 12px; }
+.pace-controls input {
+  width: 100%;
+  min-width: 104px;
+  max-width: 180px;
+  margin: 0;
+  padding: 9px 12px;
+  font-size: 14px;
+}
+.pace-controls .calc-btn {
+  width: auto;
+  min-width: 0;
+  margin: 0;
+  padding: 9px 16px;
+  font-size: 13px;
+}
+#paceHint { margin: 10px 0 0; }
+#paceError:empty { display: none; }
+#paceSummary { margin: 12px 0 0; }
+
+.pace-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+[data-pace-goal],
+[data-pace-runway] {
+  min-width: 0;
+  padding: 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+[data-pace-goal][data-status='behind'],
+[data-pace-goal][data-status='overdue'],
+[data-pace-runway][data-status='partial'],
+[data-pace-runway][data-status='none'],
+[data-pace-runway][data-status='needs-outflow'] {
+  border-left: 3px solid var(--accent);
+}
+.pace-card-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+.pace-badge {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+  background: var(--accent-soft);
+  border-radius: 999px;
+  padding: 3px 8px;
+}
+.pace-card-note { margin: 8px 0 0; font-size: 12px; color: var(--text-muted); }
+.pace-metrics { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.pace-metric {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+.pace-metric:last-child { border-bottom: 0; padding-bottom: 0; }
+.pace-metric-label { color: var(--text-muted); }
+.pace-metric-value {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.pace-notes {
+  margin: 12px 0 0;
+  padding: 8px 12px 8px 30px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  font-size: 12px;
+  color: var(--accent-text);
+}
+.pace-notes li + li { margin-top: 4px; }
+
+.pace-controls input:focus-visible,
+.pace-controls button:focus-visible,
+.pace-disclosure > summary:focus-visible,
+[data-pace-goal] :focus-visible,
+[data-pace-runway] :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+@media (max-width: 520px) {
+  .pace-field, .pace-controls label, .pace-controls input, .pace-controls .calc-btn { width: 100%; }
+  .pace-controls input { max-width: none; }
+}

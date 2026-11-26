@@ -162,6 +162,9 @@ class LocalProvider {
   }
 
   async deleteAccount(id) {
+    // A null id is a no-op, not a request to delete transactions whose
+    // accountId happens to be null.
+    if (!id) return;
     await this._deleteOwned('accounts', id);
     // Transactions are stored fully encrypted (only id + profileId are indexed),
     // so they have to be decrypted and filtered in memory — querying the

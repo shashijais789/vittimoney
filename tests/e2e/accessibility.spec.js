@@ -203,6 +203,8 @@ test.describe('accessibility', () => {
       };
     });
 
+    // Plaintext export now has an explicit confirmation gate.
+    page.once('dialog', (dialog) => dialog.accept());
     const downloadPromise = page.waitForEvent('download');
     await page.click('#exportBtn');
     const download = await downloadPromise;
