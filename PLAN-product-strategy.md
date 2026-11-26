@@ -1,0 +1,315 @@
+# VittiMoney — Product, Analytics & Monetisation Plan
+
+> Owner decisions fixed for this plan: **user financial data stays on the user's device**
+> (encrypted IndexedDB). **Neon is for analytics only, later — never for financial records.**
+> **Google signup is deferred.** Login must stay easy and must not create a PII burden.
+> Premium features may be charged for later. Plan date: 2026-11-26.
+
+---
+
+## 0. Executive summary
+
+VittiMoney should win on a wedge the incumbents cannot easily copy: **a complete personal-finance
+workspace where the money data never leaves the device, and the company only receives anonymous,
+aggregate product-usage counts — never a balance, a transaction, a name, or an email.**
+
+The product is not "another budgeting app". It is an **offline-first financial planning console**:
+capture everything (manual, statement import, later India Account Aggregator consent), turn it into
+a live net-worth/cash-flow picture, run Indian planning calculators (FIRE, SIP, tax, home loan) against
+*your own* numbers, and get an on-device "what should I do next?" briefing every week.
+
+Business model: free core, paid **Insights/Planning Pro** tier. Revenue comes from subscriptions,
+not ads or data brokerage. That alignment is the sales story.
+
+---
+
+## 1. What exists today (verified, not assumed)
+
+Evidence in this repo:
+
+| Capability | Where |
+|---|---|
+| Encrypted profile create/unlock/lock/delete, PBKDF2 100k → AES-GCM 256, session key in `sessionStorage` | `assets/js/auth.js`, `assets/js/crypto.js`, `assets/js/store.js` |
+| Local-only opt-in analytics with strict field/enum/band validators and explicit forbidden keys | `assets/js/analytics.js:13–100` (no network calls) |
+| Dashboard: net-worth hero + 6-month sparkline, monthly snapshots, KPIs, FIRE/plan summary, cash-flow, monthly budget, spending donut/trend, accounts, transactions with search/filters, goals, loans, investments, "My tools", export/import, lock | `dashboard/index.html:55–744`, `assets/js/dashboard.js` |
+| Statement import into accounts / transactions / loans / investments, with review + undo | `assets/js/statement-import.js`, `dashboard/index.html:676–720` |
+| Six calculators: home loan, other loan, income tax, SIP goal, PPF, FIRE number | `calculators/*/index.html`, `dashboard/tools/*` |
+| "Save to plan" bridge from calculators into the encrypted dashboard | `assets/js/plan.js` |
+| Installable PWA shell (manifest + service worker) | `manifest.webmanifest`, `sw-register.js` |
+| Inert Postgres/remote foundation (parked by owner decision) | `db/`, `server/`, `assets/js/remote-provider.js` |
+
+Gaps that matter immediately: today's `DataProvider.exportAll()` (`assets/js/data-provider.js:483–505`)
+writes **plaintext JSON**; there is no recovery phrase; no automated data capture; no recurring/subscription
+detection; no cash-flow forecast; no alerts; no mobile native app; no premium entitlement layer; no remote
+analytics (and that is deliberate).
+
+---
+
+## 2. Positioning and customer
+
+**One-liner:** *VittiMoney — the private money workspace. All your accounts in one encrypted view,
+Indian planning calculators that use your real numbers, and a weekly action plan. Your data stays on
+your device; we only learn which features help, never what you earn.*
+
+**Elevator pitch (sales):** Free finance apps monetise your data; paid apps store your entire financial
+life on someone else's server. VittiMoney does neither. It keeps your encrypted records on your own
+machine, turns them into a net-worth and cash-flow picture, and tells you what to do next — using
+FIRE, SIP, tax and loan calculators built for India. You pay only if you want the deeper planning tools.
+
+**Primary personas**
+
+1. **The Indian salaried planner (25–40)** — salary, SIPs, PPF/EPF, one home loan, wants FIRE number
+   and tax estimate. Today uses Excel + 3 calculators. Job: "tell me if I'm on track."
+2. **The household CFO (30–50)** — manages family budgets, multiple accounts, wants shared visibility
+   without exposing data to a cloud vendor. Job: "give us a monthly money review in 10 minutes."
+3. **The privacy-conscious professional** — refuses cloud finance apps, but wants modern UX and insights.
+   Job: "I want Copilot-like clarity without Copilot-like data custody."
+
+**Why they switch:** no email required, no bank-login credentials stored by us, no ads, no data sale,
+works offline, India-first maths (₹, crore/lakh bands, old/new tax regime, PPF/EPF/NPS).
+**Why they stay:** the weekly briefing gets measurably more useful as history accumulates — the
+switching cost is their own data, which only they hold.
+
+---
+
+## 3. Competitive comparison (sources in §12)
+
+| Product | Price (verified) | Strength | Weakness vs our wedge |
+|---|---|---|---|
+| **Monarch Money** | Core $99.99/yr or $14.99/mo; Plus $199.99/yr | Excellent connectivity, households, forecasting in Plus, no ads, pledges not to sell data | All financial data on their servers; USD pricing; requires account; no offline-first guarantee |
+| **YNAB** | $109/yr or $14.99/mo, 34-day trial | Beloved zero-based method, goals, debt plan, share with up to 6 | Envelope method is a learning curve; single-currency per plan; direct import limited to US/CA/UK/EU; cloud-hosted |
+| **Copilot Money** | $109/yr (intro $9/mo) | Beautiful UI, AI money assistant, 16k+ institutions, households coming | Apple-first, cloud-hosted, AI framing; no local-only mode |
+| **Actual Budget** | Free / self-host | Local-first, self-hosted sync, optional E2EE, envelope budgeting, reports, bank sync (goCardless/SimpleFIN) | Self-hosting burden; developer-oriented; no India-first tax/FIRE calculators or polished onboarding |
+| **India AA ecosystem (Sahamati)** | Consent-led data rail, 1,117 live entities, 17 AAs, 500M+ consents (Sep 2026) | Structured, consented bank/investment data without screen scraping | Acting as an FIU is a regulated onboarding burden; not needed for MVP; data flows to a registered entity, not purely device-local |
+
+**The gap we occupy:** *the polish of Copilot/Monarch, the local-first ownership of Actual, Indian
+planning maths nobody else bundles, and a company that literally cannot read your money data.*
+That is a defensible story for press, App Store copy and word-of-mouth.
+
+---
+
+## 4. Missing features — prioritised backlog
+
+### P0 — required for "worthy of regular use"
+1. **Recovery phrase / encrypted recovery file (24 words).** Today a lost passphrase means lost data
+   (`login.js` says so plainly). This is the single biggest trust/retention blocker. Generate locally,
+   never transmit, verify on restore.
+2. **Harden export to ciphertext.** Make `exportAll()` able to emit a passphrase-encrypted backup
+   (salt + verify token + `{iv, ct}`), keeping plaintext import for backward compatibility. This is
+   also the phone↔web bridge while no cloud sync exists.
+3. **Recurring transactions & subscriptions.** Detect/review monthly repeats from imported data; show
+   "₹X/year on recurring charges" and upcoming renewals. Highest-frequency reason to reopen the app.
+4. **Cash-flow forecast (next 90 days).** Project known income, EMI, recurring bills and average variable
+   spend; show a daily "safe-to-spend" number and low-balance dates.
+5. **Weekly briefing card** on the dashboard: 3 factual observations + 1 suggested action, generated
+   **on-device** from the user's own records (no LLM calls, no upload).
+6. **Alerts** (local notifications on mobile / in-app badges on web): budget >80%, low balance, unusual
+   category spike, goal off-pace. No push tokens sent to us.
+
+### P1 — planning depth (premium candidates)
+7. **Debt payoff planner** (avalanche/snowball, extra-payment scenarios) using existing loan records.
+8. **Scenario simulator** — "if I invest ₹5k more / retire at 55 / get a 10% raise" — reuse the FIRE,
+   SIP and tax engines; show a fan chart, not a single number.
+9. **Tax planner for India** — regime comparison, 80C/80D/NPS utilisation, capital gains notes,
+   downloadable summary for the CA. Reuse `income-tax` calculator logic.
+10. **Goal pacing & emergency-fund runway** — months covered, required monthly SIP, risk of miss.
+11. **Custom reports** — filter by account/category/date, save as a named local view, export CSV/PDF.
+12. **Household view** — merge two encrypted exports locally into a joint view; no shared server account.
+13. **On-device auto-categorisation rules** — extend the existing `categoryRules` store with a
+    reviewable "learn from your corrections" UI. All matching happens locally.
+
+### P2 — data capture and platform
+14. **India Account Aggregator consent import** as an *optional* FIU integration — user consents, data
+    is fetched and immediately encrypted on device. Only start after regulatory/operational review.
+15. **Native shell (Capacitor)** with OS keystore + biometric unlock, SMS share-sheet parsing, widgets.
+    WebView IndexedDB stays separate from the browser's; encrypted file/LAN exchange is the bridge.
+16. **Multi-currency per account with user-provided rates** — never invent FX conversion; keep the
+    current display-only currency selector honest.
+17. **Document vault** (encrypted policy/property/deed metadata) with expiry reminders.
+
+---
+
+## 5. On-device analytics & insights (product side)
+
+All of this runs against the user's decrypted records, in the browser/WebView, and produces output
+only to that user.
+
+- **Net-worth trajectory** — already have a 6-month sparkline; extend to a 24-month trend with
+  contribution-vs-growth split (money added vs market move).
+- **Cash-flow health** — 3-month average income/expense, savings rate band, volatility band.
+- **Allocation check** — compare current bucket mix (emergency / tax-saving / debt / equity) against a
+  chosen risk profile; output a *range* and a nudge, never a specific investment recommendation.
+- **Anomaly detection** — category spend >2× trailing 3-month median, refunds matched to spends,
+  duplicate charges, forgotten subscriptions.
+- **Progress narrative** — "FiRE targetgap fell by ₹X this month because you saved ₹Y and markets added
+  ₹Z"; ties calculators to real records (the "save to plan" bridge already exists).
+- **Decision prompts** — "You have ₹X above your usual buffer and ₹Y unused 80C room", phrased as
+  questions with a calculator deep-link. Every insight must be explainable: show the input rows.
+
+**Guardrails:** no external AI/LLM calls, no "advice" language, no benchmark against other users'
+financial data (we cannot see it), and every card has a "why am I seeing this?" disclosure.
+
+---
+
+## 6. Collecting analytics safely without PII (tech side)
+
+### 6.1 Principles
+1. **Financial data never leaves the device.** No transaction, balance, holding, note, filename,
+   account ID, PAN, phone or email ever enters an analytics payload.
+2. **Device-first.** `assets/js/analytics.js` already implements opt-in, local-only events with strict
+   validators (`FIELD_VALIDATORS`), an allowlist (`ALLOWED_FIELDS`) and a forbidden-key list including
+   `name`, `email`, `phone`, `aadhaar`, `pan`, `accountNumber`, `upi`, `ip`, `deviceId`, `userAgent`,
+   `location`, `exactDate`, `timestamp`. **Reuse this as the only event boundary.**
+3. **Aggregate-only upload, later, with fresh consent.** Nothing is uploaded at all until the owner
+   authorises a remote phase and the user explicitly opts in again (separate consent version).
+4. **No identifiers at all.** No user ID, install ID, session ID, cookie, IP stored, user-agent, or
+   cross-device linkage. Uploads are one-way daily counters, not per-session events.
+
+### 6.2 What may be counted (allowlist)
+
+| Dimension | Allowed values |
+|---|---|
+| `event` | `profile_created`, `unlock_success`, `calculator_run`, `import_parsed`, `insight_viewed`, `backup_exported`, `upgrade_clicked` |
+| `platform` | `web`, `ios`, `android` |
+| `app_version_major` | integer |
+| `cohort_age_band` | e.g. `25–34`, `35–44`, `45+` |
+| `cohort_income_band` | e.g. `₹50k–₹1L/month` |
+| `cohort_savings_rate_band` | e.g. `20–30%` |
+| `tool` | enum from `analytics.js` |
+| `parse_status` | enum from `analytics.js` |
+| `count` | integer ≥ 1, aggregated per calendar day |
+
+Everything is a band or an enum. **No exact dates, no free text, no order of events, no IP.**
+
+### 6.3 Server rules (Neon, later)
+
+Draft schema is in `db/analytics.sql` (**not deployed**). Shape:
+
+```sql
+-- analytics only. No user_id, no ip, no raw payload, no timestamp finer than a day.
+create table analytics_daily_rollup (
+  day               date    not null,
+  event             text    not null,
+  platform          text    not null check (platform in ('web','ios','android')),
+  version_major     smallint not null,
+  age_band          text    not null,
+  income_band       text    not null,
+  savings_band      text    not null,
+  n                 integer not null check (n > 0),
+  primary key (day, event, platform, version_major, age_band, income_band, savings_band)
+);
+```
+
+- **k-anonymity gate:** reject/collapse any cell where `n < k` (start with **k = 20**) into a single
+  `other` bucket; never store a unique combination. Optionally add small random noise to counts.
+- **Validation at the edge:** re-run the same allowlist/enum validators server-side; reject any payload
+  with an unknown key. Fail closed.
+- **No request logs with IPs** at the analytics endpoint; no CDN access logs retained for it.
+- **Retention:** 13 months, then hard delete. User can withdraw consent; withdrawal stops future
+  uploads and deletes any in-flight daily batch (there is no profile to delete because there is no ID).
+- **CSP:** add only the analytics API origin to `connect-src`; no third-party script, no Google
+  Analytics, no ad pixel, no session replay. Neon holds rollups only — never the `db/schema.sql`
+  financial-record tables.
+- **Operational burden:** one table, one ingest endpoint, one cron for rollup/deletion. No user
+  database, no auth on the analytics endpoint beyond a shared app token, no GDPR subject-access
+  workflow for financial data because we never hold it.
+
+**Benchmark used as reference:** Plausible's model — no cookies, no personal data, daily-reset
+identifier, no cross-site/device/time tracking, open source, no consent banner needed for such minimal
+collection. We go further: we don't even keep a daily random ID; we send counts.
+
+### 6.4 Metrics we can actually act on
+Activation = profile created → onboarding saved → first calculator result → first "save to plan".
+Retention = weekly briefing opened, transactions added, budget reviewed. Quality = parse success rate
+by source kind, unlock failure rate, export rate. Upgrade = `upgrade_clicked` / `paywall_viewed` counts.
+All of these are counts by day and coarse cohort — enough to run the business, useless for profiling a
+person.
+
+---
+
+## 7. Easy login and account model
+
+- **No email, no server account for money data.** Profile name + passphrase only; data key derived
+  locally. This is already the fastest possible "signup" and the strongest privacy claim.
+- **Add a 24-word recovery phrase / encrypted recovery file (P0)** so "easy" does not mean "fragile".
+- **Mobile:** OS keystore wraps the data key; biometric unlock unwraps it. Raw passphrase never stored.
+- **Google signup stays deferred.** It answers identity, not decryption, and with no cloud sync it adds
+  little. If revisited, it must never become the key to the data.
+- **Premium entitlement must not become a PII account.** Prefer app-store/IAP receipts or an opaque
+  signed licence token verified locally; never require an email to use core features.
+
+---
+
+## 8. Premium design (chargeable later)
+
+**Free forever:** all six calculators, encrypted profile, accounts/transactions/loans/goals/holdings,
+monthly budget, spending insights, statement import, local analytics, encrypted export.
+
+**Insights Pro (suggested ₹999/yr or ₹149/mo — undercuts every verified competitor's USD pricing):**
+- 90-day cash-flow forecast + safe-to-spend
+- scenario simulator and debt-payoff optimiser
+- India tax planner (regime comparison, 80C/80D/NPS utilisation, CA-ready summary)
+- custom reports, 24-month history, unlimited snapshots
+- on-device anomaly/subscription detection and weekly briefing
+- PDF/CSV exports and encrypted-backup reminders
+- priority support
+
+**Family (later):** local merge of two members' encrypted exports into a joint view; no shared server
+account, no third party holding the combined data.
+
+**Paywall ethics:** never paywall the ability to see or export your own data; never gate security
+fixes; never show ads. Trial = 14 days, one-click cancel, no card required on web where possible.
+
+---
+
+## 9. Roadmap and acceptance criteria
+
+| Phase | Scope | Done when |
+|---|---|---|
+| **0 — Trust basics (next)** | Recovery phrase, encrypted export, harden CSP/docs | Restore from recovery phrase works in E2E; exported backup contains no plaintext; `npm test` green |
+| **1 — Weekly usefulness** | Recurring detection, 90-day forecast, weekly briefing, local alerts | A seeded profile produces a briefing with correct inputs; no network origin except fonts; axe = 0 |
+| **2 — Planning Pro** | Debt planner, scenario simulator, tax planner, reports | Premium features gated by an opaque local entitlement; core features still work unpaid |
+| **3 — Analytics (owner-approved only)** | Consented aggregate rollups to Neon | Payload contains only §6.2 fields; k-anonymity gate enforced; no IP/logs; privacy page updated |
+| **4 — Capture & mobile** | AA consent import feasibility, Capacitor shell, keystore/biometrics | Sample consented statement imports locally; biometric unlock never uploads a key |
+
+Release gate throughout: `npm test` (static + contract + Playwright E2E), axe accessibility 0,
+CSP unchanged except explicit reviewed additions, INR default, no tracking SDKs.
+
+---
+
+## 10. Risks and mitigations
+
+| Risk | Mitigation |
+|---|---|
+| "Local-only" means no cross-device magic | Be explicit in marketing; sell encrypted file/LAN transfer as a feature, not a limitation |
+| Losing passphrase looks catastrophic | Recovery phrase P0; prominent onboarding copy; encrypted backup reminders |
+| Analytics perceived as spyware | Publish the exact allowlist and Neon schema; k-anonymity; opt-in with fresh consent; no third-party scripts |
+| Competitors' bank sync convenience | File/AA import is good enough for MVP; AA gives consent-led parity in India later |
+| Monetisation without accounts | Opaque licence tokens / IAP; never require PII for core use |
+| Feature bloat | Free core stays small; depth goes behind Pro; every feature must support a weekly habit |
+
+---
+
+## 11. Immediate next actions (no owner input needed)
+
+1. Implement P0 recovery phrase + encrypted backup and test them.
+2. Build the recurring-transaction detector and 90-day forecast against existing records.
+3. Prototype the weekly briefing card with seeded data; keep it entirely on-device.
+4. Keep Neon/analytics, Google signup and native mobile paused as decided.
+
+Owner input still needed only for: brand/pricing sign-off, IAP or licence provider, and authorising a
+remote-analytics phase (Neon project + consent wording). None of these block actions 1–4.
+
+---
+
+## 12. Sources consulted (direct fetches, 2026-11-26)
+
+- Monarch Money pricing & positioning: https://www.monarchmoney.com/pricing
+- YNAB pricing, import regions, multi-currency limitation: https://www.youneedabudget.com/pricing/
+- Copilot Money features, pricing, privacy claims: https://copilot.money/
+- Actual Budget local-first/E2EE/sync/import features: https://actualbudget.org/
+- Plausible privacy model (no cookies/PII/cross-device tracking): https://plausible.io/privacy-focused-web-analytics , https://plausible.io/docs
+- India Account Aggregator ecosystem stats and PFM use case: https://sahamati.org.in/
+
+Repository evidence: `TODO.md`, `PLAN-mobile-google-postgres.md`, `assets/js/analytics.js`,
+`assets/js/data-provider.js`, `dashboard/index.html`, `tools/index.html`.

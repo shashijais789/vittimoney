@@ -43,6 +43,16 @@ app later, once that app exists. No native build tooling belongs in this repo.
 ## ⏸️ Paused (revisit only with an explicit decision)
 - [ ] Supabase provider + phone OTP + Razorpay subscriptions — paused; needs
       credentials and a decision on whether cloud sync fits the privacy positioning
+- [ ] Google signup — deferred (identity only; no cloud sync to justify it yet)
+- [ ] Remote analytics to Neon — later, consented, aggregate counts only;
+      draft schema in `db/analytics.sql`, never financial records
+- [ ] Native mobile app — separate project; PWA + encrypted file bridge first
+
+## 🧭 Product direction (2026-11-26)
+- Financial data stays on the user's device (encrypted IndexedDB); no cloud copy.
+- Full product/competitor/pricing/analytics plan: `PLAN-product-strategy.md`.
+- Next build: recovery phrase, encrypted backup, recurring detection, 90-day forecast,
+  on-device weekly briefing. Premium tier design is in the plan; nothing is charged yet.
 
 ## 🔜 Next tools (marked "Soon" on the site)
 - (none — all five tools live. Roadmap ideas welcome.)
