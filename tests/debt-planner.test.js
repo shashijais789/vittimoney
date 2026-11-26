@@ -14,6 +14,11 @@
     if (!condition) throw new Error(message);
     return 'ok';
   }
+  function near(actual, expected, tolerance) {
+    const t = tolerance || 1;
+    if (Math.abs(actual - expected) > t) throw new Error('Expected ~' + expected + ', got ' + actual);
+    return actual + ' ~ ' + expected;
+  }
 
   const P = window.VMDebtPlanner;
   const F = window.VMFinance;
@@ -32,9 +37,12 @@
     ]);
     ok(normalized.length === 2, 'expected two valid loans: ' + normalized.length);
     ok(normalized[0].id === 'loan-0' && normalized[0].name === 'Loan', 'id/name defaults wrong');
-    ok(normalized[0].emi === F.emi({ principal: 50000, annualRate: 12, months: 10 }).monthlyEmi, 'derived EMI wrong');
+    const derived = F.emi({ principal: 50000, annualRate: 12, months: 10 });
+    ok(normalized[0].emi === derived.monthlyEmi, 'derived EMI wrong');
+    ok(normalized[0].emiExact === derived.monthlyEmiExact, 'derived exact EMI wrong');
     ok(normalized[0].monthlyRate === 12 / 100 / 12, 'monthly rate wrong');
-    ok(normalized[1].emi === 1400 && normalized[1].monthsRemaining === 6, 'aliases not applied');
+    ok(normalized[1].emi === 1400 && normalized[1].emiExact === 1400 &&
+      normalized[1].monthsRemaining === 6, 'aliases not applied');
     ok(normalized.warnings.length === 2 && normalized.warnings.some((w) => w.indexOf('Bad months') > -1), 'skip warnings missing');
     const compared = P.compare([{ name: 'Bad', principal: -1, monthsRemaining: 6 }], {});
     ok(compared.loans.length === 0 && compared.warnings.length === 1, 'compare did not surface the skip');
@@ -47,11 +55,15 @@
       startMonth: '2026-01'
     });
     ok(result.loans[0].emi === expected.monthlyEmi, 'EMI mismatch: ' + result.loans[0].emi);
+    ok(result.loans[0].emiExact === expected.monthlyEmiExact, 'exact EMI mismatch: ' + result.loans[0].emiExact);
     ok(result.baseline.months === 10, 'months mismatch: ' + result.baseline.months);
-    ok(result.baseline.totalInterest === expected.totalInterest, 'interest mismatch: ' + result.baseline.totalInterest);
-    ok(result.baseline.totalPaid === 20000 + expected.totalInterest, 'total paid mismatch: ' + result.baseline.totalPaid);
+    // The planner accrues interest every month at 2dp; the shared helper
+    // rounds the whole total to rupees. They agree within that rounding.
+    near(result.baseline.totalInterest, expected.totalInterest, 1);
+    near(result.baseline.totalPaid, expected.totalPayable, 1);
     ok(result.baseline.interestSaved === 0 && result.baseline.monthsSaved === 0, 'baseline savings must be zero');
-    return '10 months · ₹' + expected.totalInterest + ' interest';
+    return '10 months · ₹' + expected.totalInterest + ' interest (planner ₹' +
+      result.baseline.totalInterest + ')';
   });
 
   check('avalanche order is highest rate first, snowball smallest balance first', function () {
@@ -197,6 +209,71 @@
     }
     ok(partial.indexOf('emi') > -1, 'missing emi not named: ' + partial);
     return 'window.VMFinance.emi required';
+  });
+
+  check('derived zero-rate EMI clears exactly on the stated term', function () {
+    const derived = F.emi({ principal: 100000, annualRate: 0, months: 12 });
+    const result = P.compare([{
+      id: 'z', name: 'Zero', principal: 100000, annualRate: 0, monthsRemaining: 12
+    }], { startMonth: '2026-01' });
+    ok(derived.monthlyEmi === 8333 && derived.finalPayment === 8337, 'shared EMI fixture changed');
+    ok(result.loans[0].emi === 8333 && result.loans[0].emiExact === derived.monthlyEmiExact,
+      'derived payment wrong');
+    ok(result.baseline.months === 12, 'months mismatch: ' + result.baseline.months);
+    ok(result.baseline.payoffMonth === '2026-12', 'payoffMonth wrong: ' + result.baseline.payoffMonth);
+    ok(result.baseline.totalInterest === 0 && result.baseline.feasible === true,
+      'zero-interest baseline wrong');
+    const closing = result.baseline.schedule[result.baseline.schedule.length - 1].balances;
+    ok(Object.keys(closing).every((id) => closing[id] === 0), 'final balance not zero');
+    return '12 months · payoff 2026-12 · ₹0 interest';
+  });
+
+  check('user-supplied EMI stays authoritative and unchanged', function () {
+    const result = P.compare([{
+      id: 'z', name: 'Zero', principal: 100000, annualRate: 0, monthsRemaining: 12, monthlyEmi: 8333
+    }], { startMonth: '2026-01' });
+    ok(result.loans[0].emi === 8333 && result.loans[0].emiExact === 8333, 'supplied EMI was replaced');
+    ok(result.baseline.months === 13 && result.baseline.payoffMonth === '2027-01',
+      'supplied EMI payoff wrong: ' + result.baseline.payoffMonth);
+    const aliased = P.normalizeLoans([{ principal: 100000, annualRate: 0, months: 12, emi: 7777 }]);
+    ok(aliased[0].emi === 7777 && aliased[0].emiExact === 7777, 'emi alias was replaced');
+    return '₹8333 stays a 13-month plan · aliases unchanged';
+  });
+
+  check('derived payoff interest matches shared EMI totals within rounding', function () {
+    const expected = F.emi({ principal: 100000, annualRate: 8.5, months: 36 });
+    const result = P.compare([{
+      id: 'h', name: 'Home', principal: 100000, annualRate: 8.5, monthsRemaining: 36
+    }], { startMonth: '2026-01' });
+    ok(result.baseline.months === 36, 'months mismatch: ' + result.baseline.months);
+    near(result.baseline.totalInterest, expected.totalInterest, 1);
+    near(result.baseline.totalPaid, expected.totalPayable, 1);
+    ok(result.baseline.payoffMonth === '2028-12', 'payoffMonth wrong: ' + result.baseline.payoffMonth);
+    return '36 months · ₹' + expected.totalInterest + ' vs planner ₹' + result.baseline.totalInterest;
+  });
+
+  check('invalid annual rates are skipped without NaN or Infinity', function () {
+    const result = P.compare([
+      { id: 'bad', name: 'Bad rate', principal: 1000, annualRate: -100, monthsRemaining: 6 },
+      { id: 'good', name: 'Good', principal: 12000, annualRate: 0, monthsRemaining: 3, monthlyEmi: 4000 }
+    ], { startMonth: '2026-01' });
+    ok(result.loans.length === 1 && result.loans[0].id === 'good', 'invalid-rate loan was not skipped');
+    ok(result.warnings.some((w) => w.indexOf('Bad rate') > -1), 'skip warning missing');
+    ['baseline', 'avalanche', 'snowball'].forEach(function (strategy) {
+      const scenario = result[strategy];
+      ['months', 'totalInterest', 'totalPaid', 'interestSaved', 'monthsSaved'].forEach(function (key) {
+        ok(Number.isFinite(scenario[key]), strategy + '.' + key + ' was ' + scenario[key]);
+      });
+      scenario.schedule.forEach(function (row) {
+        ['payment', 'interest', 'principal'].forEach(function (key) {
+          ok(Number.isFinite(row[key]), strategy + ' row ' + key + ' was ' + row[key]);
+        });
+        Object.keys(row.balances).forEach(function (id) {
+          ok(Number.isFinite(row.balances[id]), strategy + ' balance was ' + row.balances[id]);
+        });
+      });
+    });
+    return 'bad rate skipped · all figures finite';
   });
 
   const passed = results.filter((r) => r.ok).length;

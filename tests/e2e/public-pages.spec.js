@@ -34,6 +34,7 @@ for (const url of PAGES) {
     expect(await page.locator('meta[http-equiv="Content-Security-Policy"]').count(), `${url} CSP`).toBe(1);
     expect(await page.locator('script:not([src])').count(), `${url} inline scripts`).toBe(0);
     expect(await page.locator('a[href^="/"], script[src^="/"], link[href^="/"]').count(), `${url} root-absolute links`).toBe(0);
+    expect(await page.locator('meta[content^="/"]').count(), `${url} root-absolute meta content`).toBe(0);
 
     await expect(page.locator('.plan-nav')).toHaveCount(1);
     await expect(page.locator('.plan-nav .nav-dropdown-trigger')).toBeVisible();
@@ -48,6 +49,34 @@ for (const url of PAGES) {
     expect(errors, `${url} console errors`).toEqual([]);
   });
 }
+
+// Heading levels must never skip on a rendered page. The 1px clipped headings
+// count (they are in the accessibility tree); display:none blocks, such as the
+// home-loan Events Summary, do not and must not create a false h1 -> h3 jump.
+test('public pages keep headings in sequential order', async ({ page }) => {
+  await stubExternal(page);
+  for (const url of PAGES) {
+    await page.goto(url);
+    const jumps = await page.evaluate(() => {
+      const headings = Array.from(document.querySelectorAll('h1,h2,h3,h4,h5,h6'))
+        .filter((el) => el.offsetParent !== null || el.getClientRects().length > 0)
+        .map((el) => ({
+          level: Number(el.tagName.slice(1)),
+          text: el.textContent.trim().slice(0, 60),
+        }));
+      const bad = [];
+      let previous = 0;
+      for (const heading of headings) {
+        if (heading.level > previous + 1) {
+          bad.push(`${previous || 'none'} -> h${heading.level} (${heading.text})`);
+        }
+        previous = heading.level;
+      }
+      return bad;
+    });
+    expect(jumps, `${url} heading order`).toEqual([]);
+  }
+});
 
 // This legacy URL is a client-side redirect, so it must not be treated as a
 // normal rendered page (the generic assertions above would run on Tools).
@@ -80,16 +109,35 @@ test('shareable pages include complete social-preview metadata', async ({ page }
   await stubExternal(page);
   for (const url of [
     '/index.html', '/about/index.html', '/tools/index.html',
-    '/calculators/home-loan/index.html', '/privacy.html', '/terms.html', '/disclaimer.html'
+    '/calculators/home-loan/index.html', '/privacy.html', '/terms.html', '/disclaimer.html',
+    '/login/index.html'
   ]) {
     await page.goto(url);
     await expect(page.locator('meta[property="og:image"]')).toHaveCount(1);
+    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+      'content', 'https://vittimoney.com/assets/og/og-image.png');
     await expect(page.locator('meta[property="og:image:width"]')).toHaveAttribute('content', '1200');
     await expect(page.locator('meta[property="og:image:height"]')).toHaveAttribute('content', '630');
     await expect(page.locator('meta[property="og:image:alt"]')).toHaveAttribute(
       'content', 'VittiMoney — your private money workspace');
     await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute('content', 'summary_large_image');
   }
+});
+
+test('login page carries safe social metadata with no tracking tokens', async ({ page }) => {
+  const errors = attachDiagnostics(page);
+  await stubExternal(page);
+  await page.goto('/login/index.html');
+
+  for (const property of ['og:title', 'og:description', 'og:type', 'og:url',
+    'og:image', 'og:image:width', 'og:image:height', 'og:image:alt']) {
+    await expect(page.locator(`meta[property="${property}"]`)).toHaveCount(1);
+  }
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+    'content', 'https://vittimoney.com/assets/og/og-image.png');
+  await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute('content', 'summary_large_image');
+  expect(await page.locator('meta[content^="/"]').count()).toBe(0);
+  expect(errors).toEqual([]);
 });
 
 test('PWA manifest and home-screen icon are complete', async ({ page }) => {
@@ -99,7 +147,7 @@ test('PWA manifest and home-screen icon are complete', async ({ page }) => {
 
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', 'manifest.webmanifest');
   await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute(
-    'href', 'assets/icon-180.png?v=55');
+    'href', 'assets/icon-180.png?v=56');
 
   const response = await page.request.get('/manifest.webmanifest');
   expect(response.ok(), 'manifest HTTP status').toBe(true);

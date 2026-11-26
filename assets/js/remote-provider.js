@@ -6,17 +6,21 @@
 'use strict';
 
 // Exactly the client stores mirrored in Postgres (db/schema.sql). Analytics
-// stores (analyticsConsent/analyticsEvents) are deliberately absent.
+// stores (analyticsConsent/analyticsEvents) are deliberately absent, and so is
+// categoryRules: categorisation rules stay encrypted and local-only, so neither
+// push nor pull ever touches that store.
 const REMOTE_STORES = Object.freeze([
   'accounts', 'transactions', 'loans', 'goals', 'settings',
   'calculatorRuns', 'sips', 'budgets', 'holdings', 'documents',
-  'snapshots', 'categoryRules'
+  'snapshots'
 ]);
 const REMOTE_STORE_SET = new Set(REMOTE_STORES);
 
 // Public delete* methods enqueue a server tombstone after the local delete
 // succeeds. Import batches live in `documents`; deleting a profile is an auth
-// operation, not a record delete, so it is simply delegated.
+// operation, not a record delete, so it is simply delegated. Categorisation
+// rules are local-only, so deleteCategoryRule is a plain delegate too and never
+// enqueues a tombstone.
 const DELETE_STORES = Object.freeze({
   deleteAccount: 'accounts',
   deleteTransaction: 'transactions',
@@ -28,8 +32,7 @@ const DELETE_STORES = Object.freeze({
   deleteHolding: 'holdings',
   deleteDocument: 'documents',
   deleteImportBatch: 'documents',
-  deleteSnapshot: 'snapshots',
-  deleteCategoryRule: 'categoryRules'
+  deleteSnapshot: 'snapshots'
 });
 
 // IndexedDB holds iv/ct as numeric byte arrays (see crypto.js); the REST API
@@ -423,10 +426,11 @@ class RemoteProvider {
 }
 
 // Every remaining DataProvider method is a transparent delegate. Names mirror
-// assets/js/data-provider.js exactly; delete* methods below override these.
-// Auth and backup helpers (finishProfileCreation, unlockWithRecovery,
-// export/importEncryptedBackup) stay local-only: they delegate without any
-// fetch or sync side effects.
+// assets/js/data-provider.js exactly; delete* methods in DELETE_STORES below
+// override these. Auth and backup helpers (finishProfileCreation,
+// unlockWithRecovery, export/importEncryptedBackup), custom report views and
+// categorisation rules stay local-only: they delegate without any fetch, push,
+// pull or tombstone side effects.
 const DELEGATED = [
   'getSession', 'listProfiles', 'createProfile', 'finishProfileCreation',
   'unlock', 'unlockWithRecovery', 'lock', 'isLoggedIn', 'deleteProfile',
@@ -442,7 +446,7 @@ const DELEGATED = [
   'listImportBatches', 'saveImportBatch', 'commitImportBatch', 'rollbackImportBatch',
   'listSnapshots', 'listBaselineSnapshots', 'listNetWorthHistory', 'getLatestSnapshot',
   'saveSnapshot', 'saveNetWorthSnapshot',
-  'listCategoryRules', 'saveCategoryRule',
+  'listCategoryRules', 'saveCategoryRule', 'deleteCategoryRule',
   'listReports', 'saveReport', 'deleteReport',
   'exportAll', 'importAll', 'exportEncryptedBackup', 'importEncryptedBackup'
 ];

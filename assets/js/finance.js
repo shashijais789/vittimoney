@@ -133,10 +133,16 @@
 
     let surcharge = 0;
     if (threshold > 0) {
-      const rate = surTable.find((s) => s.threshold === threshold).rate;
+      const index = surTable.findIndex((s) => s.threshold === threshold);
+      const rate = surTable[index].rate;
+      // surTable runs high → low. Income just below this threshold still bore
+      // the next lower band's surcharge, so marginal relief must preserve it;
+      // omitting it drops total tax by a whole band when ₹1 crosses the edge.
+      const lowerRate = index + 1 < surTable.length ? surTable[index + 1].rate : 0;
       surcharge = base * rate;
-      const surchargeCap = slabTax(threshold, slabs) + (taxableIncome - threshold);
-      surcharge = Math.max(0, Math.min(surcharge, surchargeCap - base));
+      const taxAtThreshold = slabTax(threshold, slabs) * (1 + lowerRate);
+      const surchargeCap = taxAtThreshold + (taxableIncome - threshold) - base;
+      surcharge = clamp(surcharge, 0, surchargeCap);
     }
 
     const totalBeforeCess = base + roundMoney(surcharge);
@@ -255,17 +261,42 @@
     const principal = Math.max(0, num(input.principal));
     const months = Math.max(0, Math.floor(num(input.months)));
     const i = monthlyRate(input.annualRate);
-    if (months === 0 || principal === 0) {
-      return { monthlyEmi: 0, totalInterest: 0, totalPayable: principal, schedule: [] };
+    function unamortizable() {
+      // No safe instalment amortises this input; keep every field finite so
+      // callers can treat a zero EMI as an underpayment instead of NaN/Infinity.
+      return {
+        monthlyEmi: 0, monthlyEmiExact: 0, finalPayment: 0,
+        totalInterest: 0, totalPayable: principal, schedule: []
+      };
     }
-    const monthlyEmi = Math.abs(i) < 1e-12
-      ? principal / months
-      : principal * i * Math.pow(1 + i, months) / (Math.pow(1 + i, months) - 1);
-    const totalPayable = monthlyEmi * months;
+    if (months === 0 || principal === 0 || i <= -1) return unamortizable();
+
+    let monthlyEmiExact;
+    if (Math.abs(i) < 1e-12) {
+      monthlyEmiExact = principal / months;
+    } else {
+      // The discounted form cannot overflow on (1 + i)^months at high rates.
+      const discount = Math.pow(1 + i, -months);
+      monthlyEmiExact = Number.isFinite(discount)
+        ? principal * i / (1 - discount)
+        : 0;
+    }
+    if (!Number.isFinite(monthlyEmiExact) || monthlyEmiExact <= 0) return unamortizable();
+
+    // One payment model: the displayed instalment is a whole rupee, the exact
+    // instalment drives amortisation, and the final instalment absorbs the
+    // rounding residue so the rounded totals repay the principal exactly.
+    const monthlyEmi = roundMoney(monthlyEmiExact);
+    const exactTotal = monthlyEmiExact * months;
+    if (!Number.isFinite(exactTotal)) return unamortizable();
+    const finalPayment = Math.max(0, roundMoney(exactTotal) - monthlyEmi * (months - 1));
+    const totalPayable = monthlyEmi * (months - 1) + finalPayment;
     return {
-      monthlyEmi: roundMoney(monthlyEmi),
-      totalInterest: roundMoney(totalPayable - principal),
-      totalPayable: roundMoney(totalPayable),
+      monthlyEmi,
+      monthlyEmiExact,
+      finalPayment,
+      totalInterest: totalPayable - principal,
+      totalPayable,
       schedule: []
     };
   }

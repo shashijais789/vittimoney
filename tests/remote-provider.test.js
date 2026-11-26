@@ -13,7 +13,7 @@ const OTHER = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const ALLOWED = [
   'accounts', 'transactions', 'loans', 'goals', 'settings',
   'calculatorRuns', 'sips', 'budgets', 'holdings', 'documents',
-  'snapshots', 'categoryRules'
+  'snapshots'
 ];
 const BASE = 'https://api.test';
 const ZERO_ID = '00000000-0000-0000-0000-000000000000';
@@ -25,8 +25,10 @@ const LOCAL_ONLY = [
   'finishProfileCreation', 'unlockWithRecovery',
   'exportEncryptedBackup', 'importEncryptedBackup'
 ];
-// Custom report views are local-only delegates: no fetch, no sync, no tombstones.
+// Custom report views and categorisation rules are local-only delegates:
+// no fetch, no push, no pull, no tombstones.
 const REPORT_METHODS = ['listReports', 'saveReport', 'deleteReport'];
+const RULE_METHODS = ['listCategoryRules', 'saveCategoryRule', 'deleteCategoryRule'];
 
 function clone(value) {
   return value == null ? value : JSON.parse(JSON.stringify(value));
@@ -78,7 +80,7 @@ function makeLocal(store, session) {
     deleteAccount: 'accounts', deleteTransaction: 'transactions', deleteLoan: 'loans',
     deleteGoal: 'goals', deleteRun: 'calculatorRuns', deleteSip: 'sips',
     deleteBudget: 'budgets', deleteHolding: 'holdings', deleteDocument: 'documents',
-    deleteImportBatch: 'documents', deleteSnapshot: 'snapshots', deleteCategoryRule: 'categoryRules'
+    deleteImportBatch: 'documents', deleteSnapshot: 'snapshots'
   };
   Object.keys(deleters).forEach((method) => {
     const storeName = deleters[method];
@@ -427,25 +429,27 @@ test('RemoteProvider implements the full DataProvider facade', async () => {
   ).filter((name) => name !== 'setProvider' && !name.startsWith('_'));
 
   assert.ok(methods.length > 30, 'facade parsing produced too few methods');
-  LOCAL_ONLY.concat(REPORT_METHODS).forEach((name) => {
+  LOCAL_ONLY.concat(REPORT_METHODS, RULE_METHODS).forEach((name) => {
     assert.ok(methods.includes(name), 'facade no longer declares ' + name);
   });
   methods.forEach((name) => {
     assert.equal(typeof RemoteProvider.prototype[name], 'function',
       'RemoteProvider.prototype.' + name + ' must be a function');
   });
-  REPORT_METHODS.forEach((name) => {
+  REPORT_METHODS.concat(RULE_METHODS).forEach((name) => {
     assert.equal(typeof RemoteProvider.prototype[name], 'function',
       'RemoteProvider.prototype.' + name + ' must stay a local-only delegate');
   });
 
-  // Auth/backup and report members remain local-only: delegation must not
-  // touch the wire or enqueue a remote tombstone.
+  // Auth/backup, report and rule members remain local-only: delegation must
+  // not touch the wire or enqueue a remote tombstone.
   const fetchImpl = makeFetch(defaultHandler());
   const local = makeLocal(makeStore(), { id: PROFILE });
-  LOCAL_ONLY.concat(REPORT_METHODS).forEach((name) => { local[name] = () => 'local:' + name; });
+  LOCAL_ONLY.concat(REPORT_METHODS, RULE_METHODS).forEach((name) => {
+    local[name] = () => 'local:' + name;
+  });
   const provider = makeProvider(local, fetchImpl);
-  LOCAL_ONLY.concat(REPORT_METHODS).forEach((name) => {
+  LOCAL_ONLY.concat(REPORT_METHODS, RULE_METHODS).forEach((name) => {
     assert.equal(provider[name](), 'local:' + name);
   });
   assert.equal(fetchImpl.calls.length, 0);
@@ -472,4 +476,68 @@ test('report delegates forward arguments to the local provider without fetch', a
   ]);
   assert.equal(fetchImpl.calls.length, 0);
   assert.equal(provider.status().pendingDeletes, 0);
+});
+
+test('category rule delegates forward arguments to the local provider without fetch', async () => {
+  const fetchImpl = makeFetch(defaultHandler());
+  const local = makeLocal(makeStore(), { id: PROFILE });
+  const seen = [];
+  const rule = {
+    id: 'rule-1', profileId: PROFILE, pattern: 'Coffee Shop',
+    category: 'food', note: 'local only',
+  };
+  local.listCategoryRules = (...args) => { seen.push(['listCategoryRules', args]); return [rule]; };
+  local.saveCategoryRule = (...args) => { seen.push(['saveCategoryRule', args]); return rule; };
+  local.deleteCategoryRule = (...args) => { seen.push(['deleteCategoryRule', args]); return undefined; };
+  const provider = makeProvider(local, fetchImpl);
+
+  assert.deepEqual(await provider.listCategoryRules(), [rule]);
+  assert.equal(await provider.saveCategoryRule(rule), rule);
+  await provider.deleteCategoryRule('rule-1');
+  assert.deepEqual(seen, [
+    ['listCategoryRules', []],
+    ['saveCategoryRule', [rule]],
+    ['deleteCategoryRule', ['rule-1']],
+  ]);
+  assert.equal(fetchImpl.calls.length, 0);
+  assert.equal(provider.status().pendingDeletes, 0);
+  assert.deepEqual(provider._tombstones, []);
+});
+
+test('category rules never sync: seeded rows are ignored and deletes enqueue no tombstone', async () => {
+  const seeded = row('rule-1', PROFILE, {
+    pattern: 'Coffee Shop', category: 'food', note: 'never leaves this device',
+  });
+  const store = makeStore({ categoryRules: [seeded] });
+  const fetchImpl = makeFetch(defaultHandler({
+    cursor: C1,
+    changes: [{ store: 'categoryRules', id: 'remote-rule', profileId: PROFILE,
+      iv: 'QUJD', ct: 'REVG', updatedAt: '2026-03-01T00:00:00.000Z' }],
+    hasMore: false
+  }));
+  const local = makeLocal(store, { id: PROFILE });
+  local.listCategoryRules = () => store.getAll('categoryRules', 'profileId', PROFILE);
+  local.saveCategoryRule = async (rule) => { await store.put('categoryRules', rule); return rule; };
+  local.deleteCategoryRule = async (id) => { await store.delete('categoryRules', id); };
+  const provider = makeProvider(local, fetchImpl);
+
+  await provider.sync();
+
+  // No push, no pull and no request of any kind mentions categoryRules.
+  assert.equal(fetchImpl.calls.filter((c) => c.url.indexOf('categoryRules') !== -1).length, 0);
+  assert.equal(fetchImpl.calls.filter((c) => c.method === 'PUT').length, 0);
+  assert.equal(fetchImpl.calls.filter((c) => c.method === 'DELETE').length, 0);
+  assert.equal(fetchImpl.calls.filter((c) => c.method === 'GET').length, 1);
+  assert.ok(store.calls.every((c) => c.store !== 'categoryRules'));
+  assert.deepEqual(await store.get('categoryRules', 'rule-1'), seeded);
+  assert.equal(await store.get('categoryRules', 'remote-rule'), null);
+
+  // A local rule delete must not leave a tombstone for a later sync to flush.
+  await provider.deleteCategoryRule('rule-1');
+  assert.equal(provider.status().pendingDeletes, 0);
+  assert.deepEqual(provider._tombstones, []);
+  assert.equal(await store.get('categoryRules', 'rule-1'), null);
+  await provider.sync();
+  assert.equal(fetchImpl.calls.filter((c) => c.method === 'DELETE').length, 0);
+  assert.equal(fetchImpl.calls.filter((c) => c.url.indexOf('categoryRules') !== -1).length, 0);
 });

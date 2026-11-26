@@ -5,23 +5,23 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Privacy Policy — VittiMoney</title>
-<meta name="description" content="VittiMoney privacy policy — no tracking, no server-side accounts, and your inputs never leave your browser.">
+<meta name="description" content="VittiMoney privacy policy — as of Nov 2026, no tracking, no server-side accounts, and your inputs stay in your browser.">
 <meta property="og:title" content="Privacy Policy — VittiMoney">
-<meta property="og:description" content="VittiMoney privacy policy — no tracking, no server-side accounts, and your inputs never leave your browser.">
+<meta property="og:description" content="VittiMoney privacy policy — as of Nov 2026, no tracking, no server-side accounts, and your inputs stay in your browser.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://vittimoney.com/privacy.html">
-<meta property="og:image" content="/assets/og/og-image.png">
+<meta property="og:image" content="https://vittimoney.com/assets/og/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="VittiMoney — your private money workspace">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
-<link rel="apple-touch-icon" href="assets/icon-180.png?v=55">
+<link rel="apple-touch-icon" href="assets/icon-180.png?v=56">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=55">
-<link rel="stylesheet" href="assets/css/legal.css?v=55">
+<link rel="stylesheet" href="assets/css/base.css?v=56">
+<link rel="stylesheet" href="assets/css/legal.css?v=56">
 <script src="assets/js/theme.js"></script>
 </head>
 <body>
@@ -62,13 +62,13 @@
     </header>
 
     <h2>The short version</h2>
-    <p>Every calculator works without an account. If you create an optional profile, everything you enter is encrypted on your device and stored only in this browser — it is never uploaded to us.</p>
+    <p>Every calculator works without an account. If you create an optional profile, everything you enter is encrypted on your device and stored only in this browser — it is never uploaded to us. As of Nov 2026, VittiMoney has no cloud sync and no server-side database. If a cloud feature is added later, we will announce it separately and ask for fresh consent before anything is uploaded.</p>
 
     <h2>What we collect</h2>
-    <p>We do not collect personally identifiable information, and we do not transmit your financial data to any server. There is no server-side user database. Accounts, if you create one, exist only inside your browser's storage on your device.</p>
+    <p>As of Nov 2026, we do not collect personally identifiable information, we do not transmit your financial data to any server, and there is no server-side user database. Accounts, if you create one, exist only inside your browser's storage on your device.</p>
 
     <h2>Anonymous insights</h2>
-    <p>You choose whether to enable <em>anonymous insights</em> when you create a profile. They are off unless you opt in, and they are stored only in this browser's IndexedDB. We store broad bands such as <code>ageBand: "25-34"</code>, <code>incomeBand: "₹50k-₹1L / month"</code>, tax regime, savings-rate band, FIRE gap band and which calculator was used. We never store your name, email, phone, address, PAN, Aadhaar, account numbers, UPI IDs, passphrase, transaction descriptions, file names, raw statements, exact amounts, exact dates, IP address, device ID or location. Nothing is uploaded. If remote analytics is added later, we will ask for fresh consent before sending anything. You can change your choice or delete stored insights below at any time.</p>
+    <p>You choose whether to enable <em>anonymous insights</em> when you create a profile. They are off unless you opt in, and they are stored only in this browser's IndexedDB. We store broad bands such as <code>ageBand: "25-34"</code>, <code>incomeBand: "₹50k-₹1L / month"</code>, tax regime, savings-rate band, FIRE gap band and which calculator was used. We never store your name, email, phone, address, PAN, Aadhaar, account numbers, UPI IDs, passphrase, transaction descriptions, file names, raw statements, exact amounts, exact dates, IP address, device ID or location. As of Nov 2026, nothing is uploaded. If remote analytics is added later, we will announce it separately and ask for fresh consent before sending anything. You can change your choice or delete stored insights below at any time.</p>
     <div class="insight-controls">
       <p id="insightsStatus" role="status" aria-live="polite">Loading…</p>
       <div class="insight-actions">
@@ -78,7 +78,7 @@
     </div>
 
     <h2>Local storage</h2>
-    <p>To remember your last calculator inputs across visits on the same device, VittiMoney uses your browser's <em>localStorage</em>. Your optional account — profile name, accounts, transactions, loans, goals, budgets, holdings, snapshots and calculator runs — is kept in <em>IndexedDB</em> on your device, encrypted with a key derived from your passphrase (PBKDF2 + AES-GCM). Anonymous insights are kept in separate IndexedDB stores without a profile link. The passphrase itself is never stored. This data never leaves your browser, is not readable by this site's server, and you can clear it anytime through your browser's settings or the Delete account option.</p>
+    <p>To remember your last calculator inputs across visits on the same device, VittiMoney uses your browser's <em>localStorage</em>. Your optional account — profile name, accounts, transactions, loans, goals, budgets, holdings, snapshots and calculator runs — is kept in <em>IndexedDB</em> on your device, encrypted with a key derived from your passphrase (PBKDF2 + AES-GCM). Anonymous insights are kept in separate IndexedDB stores without a profile link. The passphrase itself is never stored. As of Nov 2026, this data never leaves your browser, is not readable by this site's server, and you can clear it anytime through your browser's settings or the Delete account option.</p>
 
     <h3>Optional statement import</h3>
     <p>Statement import is opt-in and lives in individual dashboard sections. Parsing happens entirely in your browser: files are never uploaded. We only accept known standard CSV layouts and text-based PDFs; scanned, password-protected or unknown formats are rejected before anything is saved. We store redacted, normalised rows and a one-way SHA-256 hash of the file contents for duplicate detection — never the original file, its name, or raw account/card/UAN numbers. If you enable local insights, the import records only broad metadata such as type, period month and a row-count band.</p>
@@ -90,6 +90,7 @@
     <p>Because we never receive your passphrase or your data, we cannot reset or recover either one. If you forget your passphrase, the only way back in is an export file you saved yourself. Keep one somewhere safe.</p>
 
     <h2>Third parties</h2>
+    <p>Google Fonts is the only third-party asset request on this site: to load Inter and JetBrains Mono, your browser requests the font CSS from fonts.googleapis.com and the font files from fonts.gstatic.com, so Google receives the IP address and Referer (the page that requested the font) for those requests. No calculator inputs or profile data are included in those requests.</p>
     <p>This site is served by a static file host (GitHub Pages) which, like any web host, records routine technical logs (e.g. IP addresses and requested pages) for security and reliability. We do not use advertising trackers, analytics cookies or third-party tracking scripts.</p>
 
     <h2>Contact</h2>
@@ -103,13 +104,13 @@
 </main>
 
 <script src="assets/js/currency.js"></script>
-<script src="assets/js/store.js?v=55"></script>
+<script src="assets/js/store.js?v=56"></script>
 <script src="assets/js/crypto.js"></script>
-<script src="assets/js/auth.js?v=55"></script>
-<script src="assets/js/data-provider.js?v=55"></script>
-<script src="assets/js/analytics.js?v=55"></script>
-<script src="assets/js/app.js?v=55"></script>
-<script src="assets/js/sw-register.js?v=55"></script>
-<script src="assets/js/privacy.js?v=55"></script>
+<script src="assets/js/auth.js?v=56"></script>
+<script src="assets/js/data-provider.js?v=56"></script>
+<script src="assets/js/analytics.js?v=56"></script>
+<script src="assets/js/app.js?v=56"></script>
+<script src="assets/js/sw-register.js?v=56"></script>
+<script src="assets/js/privacy.js?v=56"></script>
 </body>
 </html>

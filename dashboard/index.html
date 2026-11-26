@@ -7,12 +7,12 @@
 <title>Dashboard — VittiMoney</title>
 <meta name="description" content="Your personal finance dashboard — net worth, cash flow, accounts and transactions.">
 <link rel="icon" type="image/svg+xml" href="../assets/icon.svg">
-<link rel="apple-touch-icon" href="../assets/icon-180.png?v=55">
+<link rel="apple-touch-icon" href="../assets/icon-180.png?v=56">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/css/base.css?v=55">
-<link rel="stylesheet" href="../assets/css/app.css?v=55">
+<link rel="stylesheet" href="../assets/css/base.css?v=56">
+<link rel="stylesheet" href="../assets/css/app.css?v=56">
 </head>
 <body>
 
@@ -661,6 +661,59 @@
     </details>
   </div>
 
+  <!-- On-device categorisation rules: literal statement text mapped to a category -->
+  <div class="section-label-row" id="rulesSection" style="margin-top:24px">
+    <h2 class="section-label">Categorisation rules</h2>
+    <span class="dash-card-sub">Local, literal text matches</span>
+  </div>
+  <div class="dash-card" aria-labelledby="rulesTitle">
+    <div class="dash-card-head">
+      <span class="dash-card-title" id="rulesTitle">Saved rules</span>
+      <span class="dash-card-sub">Encrypted on this device</span>
+    </div>
+    <p class="dash-card-sub" id="rulesHint">Local, literal text matches only. Rules suggest a category while you review statement rows; nothing is saved until you choose Save.</p>
+    <form class="rule-controls" id="ruleForm" novalidate>
+      <div class="rule-field">
+        <label for="rulePattern">Statement text</label>
+        <input type="text" id="rulePattern" maxlength="80" placeholder="e.g. Salary credit" autocomplete="off" spellcheck="false" aria-describedby="rulesHint">
+      </div>
+      <div class="rule-field">
+        <label for="ruleCategory">Category</label>
+        <select id="ruleCategory" aria-describedby="rulesHint">
+          <option value="">Choose a category</option>
+          <option value="salary">Salary</option>
+          <option value="food">Food &amp; dining</option>
+          <option value="transport">Transport</option>
+          <option value="shopping">Shopping</option>
+          <option value="bills">Bills &amp; utilities</option>
+          <option value="health">Health</option>
+          <option value="entertainment">Entertainment</option>
+          <option value="other">Other</option>
+        </select>
+      </div>
+      <div class="rule-field">
+        <label for="ruleType">Applies to</label>
+        <select id="ruleType" aria-describedby="rulesHint">
+          <option value="any">Any type</option>
+          <option value="income">Income only</option>
+          <option value="expense">Expense only</option>
+        </select>
+      </div>
+      <div class="rule-field">
+        <label for="rulePriority">Priority</label>
+        <input type="number" id="rulePriority" min="0" max="100" step="1" value="0" inputmode="numeric" aria-describedby="rulesHint">
+      </div>
+      <button type="submit" class="calc-btn" id="ruleSaveBtn">Save rule</button>
+    </form>
+    <p class="error" id="ruleError" role="alert" aria-live="polite"></p>
+    <p class="dash-card-sub" id="ruleStatus" role="status" aria-live="polite"></p>
+    <div id="ruleList" class="rule-list"><p class="empty-state">No rules yet. Add a rule to suggest categories from statement text.</p></div>
+    <details class="rule-disclosure">
+      <summary>How rules work</summary>
+      <p class="dash-card-sub">A rule matches literal statement text, case-insensitively: it is not a regular expression and supports no wildcards. Rules only suggest a category while you review rows, and you decide whether to save anything. Rules are encrypted on this device and never uploaded.</p>
+    </details>
+  </div>
+
   <!-- Goals -->
   <div class="section-label-row" id="goalsSection" style="margin-top:24px">
     <span class="section-label">Goals</span>
@@ -942,7 +995,10 @@
     <div class="import-actions">
       <button class="calc-btn" id="saveImportBtn" type="button">Save 0 reviewed rows</button>
       <button class="outline" id="undoImportBtn" type="button" hidden>Undo last import</button>
+      <button class="outline" id="applyRulesBtn" type="button" disabled aria-describedby="importRulesHint">Apply saved rules</button>
+      <button class="outline" id="undoRulesBtn" type="button" hidden aria-describedby="importRulesHint">Undo rule changes</button>
       <button class="outline" id="cancelImportBtn" type="button">Cancel</button>
+      <p class="import-summary" id="importRulesHint">Rule matches are only suggestions shown here for your review. Nothing is saved until you choose Save.</p>
     </div>
   </form>
 
@@ -1013,42 +1069,44 @@
 
 <script src="../assets/js/theme.js"></script>
 <script src="../assets/js/currency.js"></script>
-<script src="../assets/js/store.js?v=55"></script>
+<script src="../assets/js/store.js?v=56"></script>
 <script src="../assets/js/crypto.js"></script>
-<script src="../assets/js/auth.js?v=55"></script>
-<script src="../assets/js/analytics.js?v=55"></script>
-<script src="../assets/js/data-provider.js?v=55"></script>
-<script src="../assets/js/finance.js?v=55"></script>
-<script src="../assets/js/cashflow-forecast.js?v=55"></script>
-<script src="../assets/js/dashboard-cashflow.js?v=55"></script>
-<script src="../assets/js/plan.js?v=55"></script>
-<script src="../assets/js/app.js?v=55"></script>
-<script src="../assets/js/sw-register.js?v=55"></script>
-<script src="../assets/js/modal.js?v=55"></script>
-<script src="../assets/js/dashboard-overview.js?v=55"></script>
-<script src="../assets/js/dashboard-nav.js?v=55"></script>
-<script src="../assets/js/dashboard-budget.js?v=55"></script>
-<script src="../assets/js/dashboard-insights.js?v=55"></script>
-<script src="../assets/js/dashboard.js?v=55"></script>
-<script src="../assets/js/dashboard-records.js?v=55"></script>
-<script src="../assets/js/alerts.js?v=55"></script>
-<script src="../assets/js/dashboard-alerts.js?v=55"></script>
-<script src="../assets/js/debt-planner.js?v=55"></script>
-<script src="../assets/js/dashboard-debt.js?v=55"></script>
-<script src="../assets/js/dashboard-holdings.js?v=55"></script>
-<script src="../assets/js/statement-parsers.js?v=55"></script>
-<script src="../assets/js/statement-pdf.js?v=55"></script>
-<script src="../assets/js/statement-import.js?v=55"></script>
-<script src="../assets/js/dashboard-plan.js?v=55"></script>
-<script src="../assets/js/calculator-runs.js?v=55"></script>
-<script src="../assets/js/account-tools.js?v=55"></script>
-<script src="../assets/js/scenario-simulator.js?v=55"></script>
-<script src="../assets/js/dashboard-scenario.js?v=55"></script>
-<script src="../assets/js/tax-planner.js?v=55"></script>
-<script src="../assets/js/dashboard-tax.js?v=55"></script>
-<script src="../assets/js/goal-pace.js?v=55"></script>
-<script src="../assets/js/dashboard-pace.js?v=55"></script>
-<script src="../assets/js/report-builder.js?v=55"></script>
-<script src="../assets/js/dashboard-reports.js?v=55"></script>
+<script src="../assets/js/auth.js?v=56"></script>
+<script src="../assets/js/analytics.js?v=56"></script>
+<script src="../assets/js/data-provider.js?v=56"></script>
+<script src="../assets/js/finance.js?v=56"></script>
+<script src="../assets/js/cashflow-forecast.js?v=56"></script>
+<script src="../assets/js/dashboard-cashflow.js?v=56"></script>
+<script src="../assets/js/plan.js?v=56"></script>
+<script src="../assets/js/app.js?v=56"></script>
+<script src="../assets/js/sw-register.js?v=56"></script>
+<script src="../assets/js/modal.js?v=56"></script>
+<script src="../assets/js/dashboard-overview.js?v=56"></script>
+<script src="../assets/js/dashboard-nav.js?v=56"></script>
+<script src="../assets/js/dashboard-budget.js?v=56"></script>
+<script src="../assets/js/dashboard-insights.js?v=56"></script>
+<script src="../assets/js/dashboard.js?v=56"></script>
+<script src="../assets/js/dashboard-records.js?v=56"></script>
+<script src="../assets/js/alerts.js?v=56"></script>
+<script src="../assets/js/dashboard-alerts.js?v=56"></script>
+<script src="../assets/js/debt-planner.js?v=56"></script>
+<script src="../assets/js/dashboard-debt.js?v=56"></script>
+<script src="../assets/js/dashboard-holdings.js?v=56"></script>
+<script src="../assets/js/statement-parsers.js?v=56"></script>
+<script src="../assets/js/statement-pdf.js?v=56"></script>
+<script src="../assets/js/category-rules.js?v=56"></script>
+<script src="../assets/js/statement-import.js?v=56"></script>
+<script src="../assets/js/dashboard-plan.js?v=56"></script>
+<script src="../assets/js/calculator-runs.js?v=56"></script>
+<script src="../assets/js/account-tools.js?v=56"></script>
+<script src="../assets/js/scenario-simulator.js?v=56"></script>
+<script src="../assets/js/dashboard-scenario.js?v=56"></script>
+<script src="../assets/js/tax-planner.js?v=56"></script>
+<script src="../assets/js/dashboard-tax.js?v=56"></script>
+<script src="../assets/js/goal-pace.js?v=56"></script>
+<script src="../assets/js/dashboard-pace.js?v=56"></script>
+<script src="../assets/js/report-builder.js?v=56"></script>
+<script src="../assets/js/dashboard-reports.js?v=56"></script>
+<script src="../assets/js/dashboard-rules.js?v=56"></script>
 </body>
 </html>

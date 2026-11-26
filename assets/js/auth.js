@@ -59,6 +59,21 @@ const Auth = {
     return (profile && profile.kdf) ? profile.kdf : VMCrypto.legacyKdfParams();
   },
 
+  // A marker-less profile may have been written with the original params or
+  // with the current ones (the marker was lost later). Once a secret has
+  // proved which derivation is correct, persist that marker before any session
+  // is created, so recovery phrases and encrypted backups use the same params.
+  async _persistKdfParams(profile, kdf) {
+    if (!profile || !profile.id || !kdf) return;
+    const repaired = Object.assign({}, profile, {
+      kdf: { version: kdf.version, iterations: kdf.iterations, hash: kdf.hash },
+    });
+    await Store.put('profiles', repaired);
+    // Keep the in-memory record identical to what was stored: exportEncryptedBackup()
+    // reads the KDF marker from Auth.currentProfile.
+    profile.kdf = repaired.kdf;
+  },
+
   // Nothing is written and no session is created here. login.js must show the
   // phrase and require confirmation before the profile becomes real.
   async createProfile(name, passphrase) {
@@ -107,7 +122,10 @@ const Auth = {
   },
 
   async unlock(profile, passphrase) {
-    const key = await this._deriveAndVerify(profile, passphrase);
+    const { key, kdf } = await this._deriveAndVerify(profile, passphrase);
+    // _deriveAndVerify throws on a wrong passphrase, so this write only ever
+    // happens after successful verification and before the session is set.
+    if (!profile.kdf) await this._persistKdfParams(profile, kdf);
     await this._unlock(profile, key);
     return true;
   },
@@ -116,20 +134,39 @@ const Auth = {
   // sessionStorage is touched, so a wrong or tampered phrase leaves no trace.
   async unlockWithRecovery(profile, phrase) {
     if (!profile || !profile.id) throw new Error('Profile not found.');
-    let recoveryKey;
-    try {
-      recoveryKey = await VMCrypto.deriveRecoveryKey(
-        phrase, new Uint8Array(profile.salt), this._kdfParams(profile)
-      );
-      if ((await VMCrypto.decrypt(recoveryKey, profile.recoveryVerify)) !== 'vittimoney-recovery-verify') {
-        throw new Error('bad recovery token');
-      }
-    } catch (e) {
-      throw new Error('Incorrect recovery phrase.');
+    const salt = new Uint8Array(profile.salt);
+    const candidates = [this._kdfParams(profile)];
+    // A lost marker means the tokens may have been written with either the
+    // legacy or the current params. Let recoveryVerify decide which one won;
+    // the wrapped data key was made with those same params.
+    if (!profile.kdf) {
+      const current = VMCrypto.currentKdfParams();
+      if (current.version !== candidates[0].version) candidates.push(current);
     }
+
+    let recoveryKey = null;
+    let winningKdf = null;
+    for (const candidate of candidates) {
+      let derived = null;
+      try {
+        derived = await VMCrypto.deriveRecoveryKey(phrase, salt, candidate);
+        if ((await VMCrypto.decrypt(derived, profile.recoveryVerify)) !==
+            'vittimoney-recovery-verify') {
+          continue;
+        }
+      } catch (e) {
+        continue;
+      }
+      recoveryKey = derived;
+      winningKdf = candidate;
+      break;
+    }
+    if (!recoveryKey) throw new Error('Incorrect recovery phrase.');
 
     let dataKey;
     try {
+      // recoveryKey was derived with winningKdf, exactly as at creation time,
+      // so it is the only key that can open recoveryKeyWrap here.
       const wrapped = await VMCrypto.decrypt(recoveryKey, profile.recoveryKeyWrap);
       const bytes = JSON.parse(wrapped);
       if (!Array.isArray(bytes) || bytes.length !== 32 ||
@@ -144,6 +181,9 @@ const Auth = {
       throw new Error('Incorrect recovery phrase.');
     }
 
+    // All verification succeeded: repair the marker before establishing the
+    // session so passphrase unlock, backups and future recovery agree on it.
+    if (!profile.kdf) await this._persistKdfParams(profile, winningKdf);
     await this._unlock(profile, dataKey);
     return true;
   },
@@ -151,6 +191,7 @@ const Auth = {
   // Wrong keys make AES-GCM throw an opaque OperationError, so verify here and
   // always surface the same readable message. All passphrase paths (unlock,
   // delete) use the stored KDF version, defaulting to legacy for old profiles.
+  // Return the winning params with the key so unlock can repair a lost marker.
   async _deriveAndVerify(profile, passphrase) {
     const params = this._kdfParams(profile);
     const candidates = [params];
@@ -172,7 +213,7 @@ const Auth = {
       } catch (e) {
         ok = false;
       }
-      if (ok) return key;
+      if (ok) return { key, kdf: candidate };
     }
     throw new Error('Incorrect passphrase.');
   },
@@ -211,7 +252,7 @@ const Auth = {
     const profileStores = [
       'accounts', 'transactions', 'loans', 'goals',
       'calculatorRuns', 'sips', 'budgets', 'holdings',
-      'documents', 'snapshots', 'categoryRules'
+      'documents', 'snapshots', 'categoryRules', 'reports'
     ];
     for (const storeName of profileStores) {
       const records = await Store.getAll(storeName, 'profileId', profileId);

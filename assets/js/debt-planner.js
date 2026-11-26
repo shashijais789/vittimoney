@@ -36,6 +36,12 @@
     return a < b ? -1 : a > b ? 1 : 0;
   }
 
+  // Derived loans amortise with the exact instalment; supplied loans keep the
+  // borrower's own payment authoritative in every strategy and budget.
+  function paymentFor(loan) {
+    return loan.emiExact !== undefined ? loan.emiExact : loan.emi;
+  }
+
   function pad(value, width) {
     const text = String(value);
     return text.length >= width ? text : new Array(width - text.length + 1).join('0') + text;
@@ -69,12 +75,18 @@
         return;
       }
       const annualRate = number(record && firstDefined(record, ['annualRate', 'rate', 'interestRate']));
+      if (annualRate <= -100) {
+        // A monthly rate at or below -100% has no meaningful amortisation.
+        warnings.push('Skipped loan "' + name + '": annual rate must be above -100%.');
+        return;
+      }
       const suppliedEmi = number(record && firstDefined(record, ['monthlyEmi', 'emi']));
-      // The helper gives a payable EMI when a record has none; keep the exact
-      // value internally so only result boundaries are rounded.
-      const emi = suppliedEmi > 0
-        ? suppliedEmi
-        : number(finance.emi({ principal, annualRate, months }).monthlyEmi);
+      // Displayed EMIs stay whole rupees, but a derived loan needs the exact
+      // instalment to clear on its stated term; only result boundaries round.
+      const derived = suppliedEmi > 0 ? null : finance.emi({ principal, annualRate, months });
+      const derivedExact = derived ? firstDefined(derived, ['monthlyEmiExact', 'monthlyEmi']) : undefined;
+      const emiExact = suppliedEmi > 0 ? suppliedEmi : number(derivedExact);
+      const emi = suppliedEmi > 0 ? suppliedEmi : number(derived && derived.monthlyEmi);
       normalized.push({
         id: String((record && firstDefined(record, ['id'])) || 'loan-' + index),
         name,
@@ -82,6 +94,7 @@
         annualRate,
         monthsRemaining: months,
         emi,
+        emiExact,
         monthlyRate: annualRate / 100 / 12
       });
     });
@@ -109,7 +122,7 @@
     loans.forEach(function (loan) { balances[loan.id] = loan.principal; });
 
     const schedule = [];
-    const budget = loans.reduce(function (sum, loan) { return sum + loan.emi; }, 0) + settings.extraMonthly;
+    const budget = loans.reduce(function (sum, loan) { return sum + paymentFor(loan); }, 0) + settings.extraMonthly;
     let totalInterest = 0;
     let totalPaid = 0;
 
@@ -126,7 +139,7 @@
       let monthPayment = 0;
       if (strategy === 'baseline') {
         active.forEach(function (loan) {
-          const pay = Math.max(0, Math.min(loan.emi, balances[loan.id]));
+          const pay = Math.max(0, Math.min(paymentFor(loan), balances[loan.id]));
           balances[loan.id] -= pay;
           monthPayment += pay;
         });
@@ -137,7 +150,7 @@
         let remaining = budget;
         active.forEach(function (loan) {
           if (loan === target) return;
-          const pay = Math.min(loan.emi, balances[loan.id]);
+          const pay = Math.min(paymentFor(loan), balances[loan.id]);
           balances[loan.id] -= pay;
           monthPayment += pay;
           remaining -= pay;
@@ -264,6 +277,7 @@
           annualRate: loan.annualRate,
           monthsRemaining: loan.monthsRemaining,
           emi: loan.emi,
+          emiExact: loan.emiExact,
           monthlyRate: loan.monthlyRate
         };
       }),

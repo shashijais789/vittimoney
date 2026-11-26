@@ -4,13 +4,24 @@
 
 create extension if not exists pgcrypto;
 
+-- NOTE: `create table if not exists` never modifies a table that already
+-- exists. The ciphertext CHECK constraints below apply only to fresh tables
+-- created by this script. Legacy deployments must explicitly migrate (drop the
+-- old permissive checks, add these bounds, then validate existing rows) before
+-- relying on them. The API enforces canonical base64 on every write regardless.
+
 -- Profile metadata. `iv`/`ct` are the encrypted profile record itself; only the
 -- owner subject, timestamps and key version are queryable by the server.
 create table if not exists public.profiles (
   id                uuid primary key,
   owner_uid         uuid not null,
-  iv                text not null check (iv ~ '^[A-Za-z0-9+/]+={0,2}$'),
-  ct                text not null check (ct ~ '^[A-Za-z0-9+/]+={0,2}$'),
+  -- 12-byte AES-GCM nonce => 16 unpadded base64 chars.
+  iv                text not null check (char_length(iv) = 16 and iv ~ '^[A-Za-z0-9+/]{16}$'),
+  -- >=16 decoded bytes (the GCM tag) and <=5 MiB (~6990508 base64 chars).
+  -- Canonical round-trip checking is enforced in server/validation.js.
+  ct                text not null check (
+    char_length(ct) between 24 and 6990508 and ct ~ '^[A-Za-z0-9+/]+={0,2}$'
+  ),
   key_version       smallint not null default 1 check (key_version between 1 and 255),
   created_at        timestamptz not null default now(),
   updated_at        timestamptz not null default now()
@@ -18,15 +29,18 @@ create table if not exists public.profiles (
 create unique index if not exists profiles_owner_uid_uidx on public.profiles (owner_uid);
 create index if not exists profiles_updated_at_idx on public.profiles (updated_at);
 
--- One opaque table per encrypted IndexedDB store. Kept separate so RLS,
--- retention and sync cursors stay predictable. Analytics stores are absent by
--- design: they remain device-only until a separately consented phase is built.
+-- One opaque table per synced IndexedDB store. Kept separate so RLS,
+-- retention and sync cursors stay predictable. Analytics stores and
+-- categorisation rules are absent by design: they remain device-only, and the
+-- API allowlist rejects `categoryRules` on push, pull and tombstone requests.
 create table if not exists public.accounts (
   id uuid primary key,
   profile_id uuid not null,
   owner_uid uuid not null,
-  iv text not null check (iv ~ '^[A-Za-z0-9+/]+={0,2}$'),
-  ct text not null check (ct ~ '^[A-Za-z0-9+/]+={0,2}$'),
+  iv text not null check (char_length(iv) = 16 and iv ~ '^[A-Za-z0-9+/]{16}$'),
+  ct text not null check (
+    char_length(ct) between 24 and 6990508 and ct ~ '^[A-Za-z0-9+/]+={0,2}$'
+  ),
   key_version smallint not null default 1 check (key_version between 1 and 255),
   deleted boolean not null default false,
   created_at timestamptz not null default now(),
@@ -36,8 +50,10 @@ create table if not exists public.transactions (
   id uuid primary key,
   profile_id uuid not null,
   owner_uid uuid not null,
-  iv text not null check (iv ~ '^[A-Za-z0-9+/]+={0,2}$'),
-  ct text not null check (ct ~ '^[A-Za-z0-9+/]+={0,2}$'),
+  iv text not null check (char_length(iv) = 16 and iv ~ '^[A-Za-z0-9+/]{16}$'),
+  ct text not null check (
+    char_length(ct) between 24 and 6990508 and ct ~ '^[A-Za-z0-9+/]+={0,2}$'
+  ),
   key_version smallint not null default 1 check (key_version between 1 and 255),
   deleted boolean not null default false,
   created_at timestamptz not null default now(),
@@ -47,8 +63,10 @@ create table if not exists public.loans (
   id uuid primary key,
   profile_id uuid not null,
   owner_uid uuid not null,
-  iv text not null check (iv ~ '^[A-Za-z0-9+/]+={0,2}$'),
-  ct text not null check (ct ~ '^[A-Za-z0-9+/]+={0,2}$'),
+  iv text not null check (char_length(iv) = 16 and iv ~ '^[A-Za-z0-9+/]{16}$'),
+  ct text not null check (
+    char_length(ct) between 24 and 6990508 and ct ~ '^[A-Za-z0-9+/]+={0,2}$'
+  ),
   key_version smallint not null default 1 check (key_version between 1 and 255),
   deleted boolean not null default false,
   created_at timestamptz not null default now(),
@@ -58,8 +76,10 @@ create table if not exists public.goals (
   id uuid primary key,
   profile_id uuid not null,
   owner_uid uuid not null,
-  iv text not null check (iv ~ '^[A-Za-z0-9+/]+={0,2}$'),
-  ct text not null check (ct ~ '^[A-Za-z0-9+/]+={0,2}$'),
+  iv text not null check (char_length(iv) = 16 and iv ~ '^[A-Za-z0-9+/]{16}$'),
+  ct text not null check (
+    char_length(ct) between 24 and 6990508 and ct ~ '^[A-Za-z0-9+/]+={0,2}$'
+  ),
   key_version smallint not null default 1 check (key_version between 1 and 255),
   deleted boolean not null default false,
   created_at timestamptz not null default now(),
@@ -69,8 +89,10 @@ create table if not exists public.settings (
   id uuid primary key,
   profile_id uuid not null,
   owner_uid uuid not null,
-  iv text not null check (iv ~ '^[A-Za-z0-9+/]+={0,2}$'),
-  ct text not null check (ct ~ '^[A-Za-z0-9+/]+={0,2}$'),
+  iv text not null check (char_length(iv) = 16 and iv ~ '^[A-Za-z0-9+/]{16}$'),
+  ct text not null check (
+    char_length(ct) between 24 and 6990508 and ct ~ '^[A-Za-z0-9+/]+={0,2}$'
+  ),
   key_version smallint not null default 1 check (key_version between 1 and 255),
   deleted boolean not null default false,
   created_at timestamptz not null default now(),
@@ -80,8 +102,10 @@ create table if not exists public.calculator_runs (
   id uuid primary key,
   profile_id uuid not null,
   owner_uid uuid not null,
-  iv text not null check (iv ~ '^[A-Za-z0-9+/]+={0,2}$'),
-  ct text not null check (ct ~ '^[A-Za-z0-9+/]+={0,2}$'),
+  iv text not null check (char_length(iv) = 16 and iv ~ '^[A-Za-z0-9+/]{16}$'),
+  ct text not null check (
+    char_length(ct) between 24 and 6990508 and ct ~ '^[A-Za-z0-9+/]+={0,2}$'
+  ),
   key_version smallint not null default 1 check (key_version between 1 and 255),
   deleted boolean not null default false,
   created_at timestamptz not null default now(),
@@ -91,8 +115,10 @@ create table if not exists public.sips (
   id uuid primary key,
   profile_id uuid not null,
   owner_uid uuid not null,
-  iv text not null check (iv ~ '^[A-Za-z0-9+/]+={0,2}$'),
-  ct text not null check (ct ~ '^[A-Za-z0-9+/]+={0,2}$'),
+  iv text not null check (char_length(iv) = 16 and iv ~ '^[A-Za-z0-9+/]{16}$'),
+  ct text not null check (
+    char_length(ct) between 24 and 6990508 and ct ~ '^[A-Za-z0-9+/]+={0,2}$'
+  ),
   key_version smallint not null default 1 check (key_version between 1 and 255),
   deleted boolean not null default false,
   created_at timestamptz not null default now(),
@@ -102,8 +128,10 @@ create table if not exists public.budgets (
   id uuid primary key,
   profile_id uuid not null,
   owner_uid uuid not null,
-  iv text not null check (iv ~ '^[A-Za-z0-9+/]+={0,2}$'),
-  ct text not null check (ct ~ '^[A-Za-z0-9+/]+={0,2}$'),
+  iv text not null check (char_length(iv) = 16 and iv ~ '^[A-Za-z0-9+/]{16}$'),
+  ct text not null check (
+    char_length(ct) between 24 and 6990508 and ct ~ '^[A-Za-z0-9+/]+={0,2}$'
+  ),
   key_version smallint not null default 1 check (key_version between 1 and 255),
   deleted boolean not null default false,
   created_at timestamptz not null default now(),
@@ -113,8 +141,10 @@ create table if not exists public.holdings (
   id uuid primary key,
   profile_id uuid not null,
   owner_uid uuid not null,
-  iv text not null check (iv ~ '^[A-Za-z0-9+/]+={0,2}$'),
-  ct text not null check (ct ~ '^[A-Za-z0-9+/]+={0,2}$'),
+  iv text not null check (char_length(iv) = 16 and iv ~ '^[A-Za-z0-9+/]{16}$'),
+  ct text not null check (
+    char_length(ct) between 24 and 6990508 and ct ~ '^[A-Za-z0-9+/]+={0,2}$'
+  ),
   key_version smallint not null default 1 check (key_version between 1 and 255),
   deleted boolean not null default false,
   created_at timestamptz not null default now(),
@@ -124,8 +154,10 @@ create table if not exists public.documents (
   id uuid primary key,
   profile_id uuid not null,
   owner_uid uuid not null,
-  iv text not null check (iv ~ '^[A-Za-z0-9+/]+={0,2}$'),
-  ct text not null check (ct ~ '^[A-Za-z0-9+/]+={0,2}$'),
+  iv text not null check (char_length(iv) = 16 and iv ~ '^[A-Za-z0-9+/]{16}$'),
+  ct text not null check (
+    char_length(ct) between 24 and 6990508 and ct ~ '^[A-Za-z0-9+/]+={0,2}$'
+  ),
   key_version smallint not null default 1 check (key_version between 1 and 255),
   deleted boolean not null default false,
   created_at timestamptz not null default now(),
@@ -135,25 +167,15 @@ create table if not exists public.snapshots (
   id uuid primary key,
   profile_id uuid not null,
   owner_uid uuid not null,
-  iv text not null check (iv ~ '^[A-Za-z0-9+/]+={0,2}$'),
-  ct text not null check (ct ~ '^[A-Za-z0-9+/]+={0,2}$'),
+  iv text not null check (char_length(iv) = 16 and iv ~ '^[A-Za-z0-9+/]{16}$'),
+  ct text not null check (
+    char_length(ct) between 24 and 6990508 and ct ~ '^[A-Za-z0-9+/]+={0,2}$'
+  ),
   key_version smallint not null default 1 check (key_version between 1 and 255),
   deleted boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
-create table if not exists public.category_rules (
-  id uuid primary key,
-  profile_id uuid not null,
-  owner_uid uuid not null,
-  iv text not null check (iv ~ '^[A-Za-z0-9+/]+={0,2}$'),
-  ct text not null check (ct ~ '^[A-Za-z0-9+/]+={0,2}$'),
-  key_version smallint not null default 1 check (key_version between 1 and 255),
-  deleted boolean not null default false,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
-);
-
 -- Sync cursor queries filter by owner and profile and sort by the full keyset
 -- (updated_at, id) so rows sharing a timestamp are never skipped.
 do $$
@@ -161,7 +183,7 @@ declare store text;
 begin
   foreach store in array array[
     'accounts','transactions','loans','goals','settings','calculator_runs',
-    'sips','budgets','holdings','documents','snapshots','category_rules'
+    'sips','budgets','holdings','documents','snapshots'
   ] loop
     execute format('create index if not exists %I on public.%I (profile_id, updated_at)',
       store || '_profile_updated_idx', store);
@@ -186,7 +208,7 @@ declare store text;
 begin
   foreach store in array array[
     'profiles','accounts','transactions','loans','goals','settings','calculator_runs',
-    'sips','budgets','holdings','documents','snapshots','category_rules'
+    'sips','budgets','holdings','documents','snapshots'
   ] loop
     execute format('drop trigger if exists %I on public.%I', store || '_touch', store);
     execute format('create trigger %I before update on public.%I for each row execute function public.vm_touch_updated_at()',
@@ -222,7 +244,6 @@ grant select, insert, update on public.budgets to vittimoney_api;
 grant select, insert, update on public.holdings to vittimoney_api;
 grant select, insert, update on public.documents to vittimoney_api;
 grant select, insert, update on public.snapshots to vittimoney_api;
-grant select, insert, update on public.category_rules to vittimoney_api;
 
 -- Supabase-only RLS is deliberately not enabled here. RLS policies are useful
 -- only when tables are also exposed to Supabase's `authenticated` role; this

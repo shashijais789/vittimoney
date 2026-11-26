@@ -49,7 +49,7 @@ Decision details: `PLAN-mobile-sync.md`.
       draft schema in `db/analytics.sql`, never financial records
 - [ ] Native mobile app — separate project; PWA + encrypted file bridge first
 
-## 🧭 Product direction (2026-11-26)
+## 🧭 Product direction (v56 · 2026-11-26)
 - Financial data stays on the user's device (encrypted IndexedDB); no cloud copy.
 - Product/competitor/pricing/analytics plan: `PLAN-product-strategy.md`.
 - Mobile decision: `PLAN-mobile-sync.md`.
@@ -67,6 +67,12 @@ Decision details: `PLAN-mobile-sync.md`.
 - [x] Social-preview metadata on all public and legal pages with a Playwright regression
 - [x] Installable PWA PNG icons (180/192/512) with manifest and precache coverage
 - [x] Custom reports with encrypted saved views, safe CSV export and stale-refresh guards
+- [x] Local auto-categorisation rules: literal case-insensitive matching, encrypted
+      on-device storage, reviewable import suggestions with apply/undo, and no remote sync
+- [x] Honest public disclosures: Google Fonts requests, time-scoped device-only claims,
+      point-of-result calculator disclaimers and correct heading semantics
+- [x] Profile deletion clears encrypted reports; marker-less profiles recover and back up
+      with the KDF that actually unlocked them
 - [ ] Premium tier implementation and opaque entitlement layer (design only;
       nothing is charged yet)
 

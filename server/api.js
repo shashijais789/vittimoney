@@ -5,16 +5,23 @@
 'use strict';
 
 const http = require('node:http');
-const { STORES, STORE_TABLES, httpError, isUuid, isBase64, validateEncrypted } = require('./validation');
+const {
+  STORES, STORE_TABLES, httpError, isUuid, isBase64, isStore, validateEncrypted
+} = require('./validation');
 
 const PORT = Number(process.env.PORT || 8787);
-const DEFAULT_DEV_USER_ID = '00000000-0000-0000-0000-000000000001';
+// Must satisfy isUuid (version 4, RFC 4122 variant): default is dev-only.
+const DEFAULT_DEV_USER_ID = '00000000-0000-4000-8000-000000000001';
 const ZERO_ID = '00000000-0000-0000-0000-000000000000';
 const EPOCH = '1970-01-01T00:00:00.000Z';
 const PRODUCTION_ORIGIN = 'https://vittimoney.com';
 const DEV_ORIGINS = ['http://localhost:3000', 'http://127.0.0.1:3000'];
 const CURSOR_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_BODY = 1024 * 1024;
+
+// A response is written at most once. After an oversized body is rejected the
+// socket is drained, so late stream errors must never produce a second write.
+const responded = new WeakSet();
 
 // The pool is created only when a real request needs it. This keeps the module
 // importable by contract tests without pg or a DATABASE_URL, and keeps the
@@ -86,6 +93,8 @@ function mapWriteError(err) {
 }
 
 function json(res, status, payload) {
+  if (responded.has(res) || res.writableEnded === true || res.destroyed === true) return;
+  responded.add(res);
   const body = JSON.stringify(payload);
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
@@ -95,41 +104,76 @@ function json(res, status, payload) {
   res.end(body);
 }
 
+function noContent(res) {
+  if (responded.has(res) || res.writableEnded === true || res.destroyed === true) return;
+  responded.add(res);
+  res.writeHead(204);
+  res.end();
+}
+
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let size = 0;
+    let settled = false;
     const chunks = [];
+
+    const finish = (callback, value) => {
+      if (settled) return;
+      settled = true;
+      callback(value);
+    };
+
     req.on('data', (chunk) => {
+      if (settled) return; // drain remaining bytes without buffering them
       size += chunk.length;
       if (size > MAX_BODY) {
-        reject(httpError(413, 'invalid_record', 'Request body too large'));
-        req.destroy();
+        chunks.length = 0;
+        // Never req.destroy(): that resets the socket before the 413 is sent.
+        // Pause while rejecting, then resume to discard the rest of the body.
+        if (typeof req.pause === 'function') req.pause();
+        finish(reject, httpError(413, 'invalid_record', 'Request body too large'));
+        if (typeof req.resume === 'function') req.resume();
         return;
       }
       chunks.push(chunk);
     });
     req.on('end', () => {
-      if (!chunks.length) return resolve({});
+      if (settled) return;
+      if (!chunks.length) return finish(resolve, {});
       try {
-        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+        finish(resolve, JSON.parse(Buffer.concat(chunks).toString('utf8')));
       } catch (e) {
-        reject(httpError(400, 'invalid_record', 'Body must be valid JSON'));
+        finish(reject, httpError(400, 'invalid_record', 'Body must be valid JSON'));
       }
     });
-    req.on('error', reject);
+    req.on('error', (err) => finish(reject, err));
   });
 }
 
-async function authenticate(req) {
+function devAuthAllowed(env) {
+  return env.VM_ALLOW_DEV_AUTH === '1' && env.NODE_ENV !== 'production';
+}
+
+async function authenticate(req, env) {
+  const settings = env || process.env;
   const match = /^Bearer\s+(.+)$/i.exec(req.headers.authorization || '');
   if (!match) throw httpError(401, 'unauthorized', 'Missing bearer token');
   const token = match[1];
-  const userinfo = process.env.AUTH_USERINFO_URL;
+  const userinfo = settings.AUTH_USERINFO_URL;
 
   if (!userinfo) {
-    // Development only: production refuses to start without a real verifier.
-    return process.env.DEV_USER_ID || DEFAULT_DEV_USER_ID;
+    // start() refuses to listen in production without a verifier, but this
+    // module is also imported directly as a serverless handler. Fail closed.
+    if (!devAuthAllowed(settings)) {
+      throw httpError(500, 'server_error', 'Auth verifier is not configured');
+    }
+    const devUserId = settings.DEV_USER_ID || DEFAULT_DEV_USER_ID;
+    if (!isUuid(devUserId)) {
+      throw httpError(500, 'server_error', 'DEV_USER_ID must be a UUID');
+    }
+    return devUserId;
   }
+
   let response;
   try {
     response = await fetch(userinfo, {
@@ -140,8 +184,13 @@ async function authenticate(req) {
     throw httpError(503, 'auth_unavailable', 'Auth service unavailable');
   }
   if (!response.ok) throw httpError(401, 'unauthorized', 'Invalid bearer token');
-  const user = await response.json();
-  const uid = user.id || user.sub;
+  let user;
+  try {
+    user = await response.json();
+  } catch (e) {
+    throw httpError(401, 'unauthorized', 'Auth service returned invalid subject');
+  }
+  const uid = user && (user.id || user.sub);
   if (!isUuid(uid)) throw httpError(401, 'unauthorized', 'Auth service returned no valid subject');
   return uid;
 }
@@ -168,6 +217,10 @@ function recordView(row) {
 
 async function handleSync(db, req, res, ownerUid, params) {
   const since = parseSince(params);
+  const requestedStore = params.get('store');
+  if (requestedStore && !isStore(requestedStore)) {
+    throw httpError(400, 'invalid_store', 'Unknown store');
+  }
   const profileId = params.get('profileId');
   if (!isUuid(profileId)) {
     throw httpError(400, 'invalid_record', 'profileId must be a UUID');
@@ -211,14 +264,26 @@ async function handleProfiles(db, req, res, ownerUid) {
   json(res, 201, recordView({ ...rows[0], store: 'profiles' }));
 }
 
+// Log only short identifiers. Never log messages, request bodies, tokens,
+// ciphertext, profile IDs or pg `detail`/`hint` strings (they may contain PII).
+function redactedError(err, status) {
+  const safe = (value) => typeof value === 'string' && /^[A-Za-z0-9_]{1,64}$/.test(value);
+  const record = { status: status, code: safe(err && err.code) ? err.code : 'server_error' };
+  if (safe(err && err.constraint)) record.constraint = err.constraint;
+  return record;
+}
+
 // `deps` is used by contract tests to inject a fake pool/authenticator. Real
-// requests use the lazy pg pool and the bearer-token verifier below.
+// requests use the lazy pg pool and the bearer-token verifier below. `env` is
+// injectable too so auth/CORS behaviour is deterministic in tests.
 async function handler(req, res, deps) {
   const options = deps || {};
-  const allowedOrigins = options.allowedOrigins || allowedOriginsFromEnv(process.env);
+  const env = options.env || process.env;
+  const allowedOrigins = options.allowedOrigins || allowedOriginsFromEnv(env);
   const authenticateImpl = options.authenticate || authenticate;
   const db = () => options.pool || getPool();
 
+  if (typeof res.on === 'function') res.on('error', () => {});
   const origin = req.headers.origin;
   if (origin && allowedOrigins.has(origin)) {
     res.setHeader('Access-Control-Allow-Origin', origin);
@@ -228,8 +293,7 @@ async function handler(req, res, deps) {
     res.setHeader('Vary', 'Origin');
   }
   if (req.method === 'OPTIONS') {
-    res.writeHead(204);
-    return res.end();
+    return noContent(res);
   }
 
   try {
@@ -238,7 +302,7 @@ async function handler(req, res, deps) {
       return json(res, 200, { ok: true, version: 1 });
     }
 
-    const ownerUid = await authenticateImpl(req);
+    const ownerUid = await authenticateImpl(req, env);
 
     if (req.method === 'GET' && url.pathname === '/v1/profile') {
       const { rows } = await db().query(
@@ -259,7 +323,7 @@ async function handler(req, res, deps) {
     const recordMatch = /^\/v1\/records\/([A-Za-z_]+)(?:\/([^/]+))?$/.exec(url.pathname);
     if (recordMatch) {
       const store = recordMatch[1];
-      if (!STORES.has(store)) throw httpError(400, 'invalid_record', 'Unknown store');
+      if (!isStore(store)) throw httpError(400, 'invalid_store', 'Unknown store');
       const table = STORE_TABLES[store];
       if (req.method === 'PUT' && !recordMatch[2]) {
         const body = await readBody(req);
@@ -290,20 +354,21 @@ async function handler(req, res, deps) {
           [recordMatch[2], profileId, ownerUid]
         );
         if (!rows.length) throw httpError(404, 'forbidden', 'Record not found');
-        res.writeHead(204);
-        return res.end();
+        return noContent(res);
       }
     }
 
     throw httpError(404, 'not_found', 'Unknown endpoint');
   } catch (err) {
-    const status = err.status || 500;
-    const code = err.code || 'server_error';
-    if (status === 500) console.error('API error:', err);
+    const status = err && Number.isInteger(err.status) ? err.status : 500;
+    if (status !== 400) console.error('API error:', JSON.stringify(redactedError(err, status)));
+    if (status === 413 && typeof res.setHeader === 'function') {
+      res.setHeader('Connection', 'close');
+    }
     json(res, status, {
       error: {
-        code,
-        message: status === 500 ? 'Internal server error' : err.message
+        code: status >= 500 ? 'server_error' : (err.code || 'invalid_record'),
+        message: status >= 500 ? 'Internal server error' : err.message
       }
     });
   }
@@ -314,9 +379,15 @@ function start() {
     console.error('DATABASE_URL is required');
     process.exit(1);
   }
-  if (!process.env.AUTH_USERINFO_URL && process.env.NODE_ENV === 'production') {
-    console.error('AUTH_USERINFO_URL is required in production');
-    process.exit(1);
+  if (!process.env.AUTH_USERINFO_URL) {
+    if (process.env.NODE_ENV === 'production') {
+      console.error('AUTH_USERINFO_URL is required in production');
+      process.exit(1);
+    }
+    if (process.env.VM_ALLOW_DEV_AUTH !== '1') {
+      console.error('AUTH_USERINFO_URL is required; VM_ALLOW_DEV_AUTH=1 is local-only');
+      process.exit(1);
+    }
   }
   const origins = allowedOriginsFromEnv(process.env);
   if (process.env.NODE_ENV !== 'production') {
@@ -329,12 +400,14 @@ function start() {
 
 module.exports = {
   handler,
+  authenticate,
   allowedOriginsFromEnv,
   isCursorId,
   parseSince,
   syncQuery,
   cursorOf,
   mapWriteError,
+  MAX_BODY,
   STORES,
   validateEncrypted,
   isBase64,

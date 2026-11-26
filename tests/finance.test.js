@@ -21,6 +21,25 @@
     if (Math.abs(actual - expected) > t) throw new Error('Expected ~' + expected + ', got ' + actual);
     return actual + ' ~ ' + expected;
   }
+  function slabTaxFor(income, slabs) {
+    let tax = 0;
+    let prev = 0;
+    for (const s of slabs) {
+      if (income <= prev) break;
+      tax += (Math.min(income, s.upTo) - prev) * s.rate;
+      prev = s.upTo;
+    }
+    return tax;
+  }
+  function expectedSurcharge(income, slabs, surTable) {
+    const index = surTable.findIndex((s) => income > s.threshold);
+    if (index < 0) return 0;
+    const threshold = surTable[index].threshold;
+    const lowerRate = surTable[index + 1] ? surTable[index + 1].rate : 0;
+    const base = slabTaxFor(income, slabs);
+    const cap = slabTaxFor(threshold, slabs) * (1 + lowerRate) + (income - threshold) - base;
+    return Math.max(0, Math.min(base * surTable[index].rate, cap));
+  }
 
   check('tax: low income gets rebate', function () {
     const r = VMFinance.tax({ annualIncome: 500000, salaried: true, regime: 'auto' });
@@ -133,6 +152,75 @@
     eq(immediate.requiredMonthlySip, 0);
     ok(immediate.lumpSumRequired > 0, 'FIRE lump-sum requirement missing');
     return eq(immediate.achievedAtRetirement, 0);
+  });
+
+  check('tax: surcharge marginal relief keeps totals non-decreasing at band edges', function () {
+    const rules = VMFinance.rulesets.FY2026_27;
+    const details = [];
+    ['new', 'old'].forEach(function (regime) {
+      [5000000, 10000000, 20000000].forEach(function (threshold) {
+        function totalAt(income) {
+          return VMFinance.tax({
+            annualIncome: income, salaried: false, regime, ruleset: 'FY2026_27'
+          })[regime].total;
+        }
+        const below = totalAt(threshold);
+        const above = totalAt(threshold + 1);
+        ok(above >= below, regime + ' total dropped at ' + threshold + ': ' + below + ' -> ' + above);
+        details.push(regime + ' ' + threshold + '→' + (threshold + 1) + ': ' + below + '→' + above);
+      });
+    });
+    return details.join(' · ');
+  });
+
+  check('tax: surcharge above a band matches the corrected relief formula', function () {
+    const rules = VMFinance.rulesets.FY2026_27;
+    const income = 10001000; // ₹1,000 above the ₹1Cr surcharge band
+    const r = VMFinance.tax({
+      annualIncome: income, salaried: false, regime: 'new', ruleset: 'FY2026_27'
+    }).new;
+    const expected = expectedSurcharge(income, rules.slabsNew, rules.surchargeNew);
+    eq(r.surcharge, Math.round(expected));
+    ok(expected < slabTaxFor(income, rules.slabsNew) * 0.15, 'marginal relief was not applied');
+    return '₹1Cr+₹1,000 surcharge ' + r.surcharge + ' (expected ' + Math.round(expected) + ')';
+  });
+
+  check('emi: whole-rupee instalment plus final payment repays the principal', function () {
+    const r = VMFinance.emi({ principal: 100000, annualRate: 0, months: 12 });
+    eq(r.monthlyEmi, 8333);
+    near(r.monthlyEmiExact, 100000 / 12, 0.000001);
+    eq(r.finalPayment, 8337);
+    eq(r.totalPayable, 100000);
+    eq(r.totalInterest, 0);
+    eq(r.monthlyEmi * 11 + r.finalPayment, r.totalPayable);
+    return '11 × ₹8333 + ₹8337 = ₹100000';
+  });
+
+  check('emi: nonzero-rate totals follow the exact amortisation', function () {
+    const r = VMFinance.emi({ principal: 20000, annualRate: 10, months: 10 });
+    eq(r.monthlyEmi, 2093);
+    eq(r.totalPayable, r.monthlyEmi * 9 + r.finalPayment);
+    eq(r.totalInterest, r.totalPayable - 20000);
+    near(r.totalPayable, r.monthlyEmiExact * 10, 1);
+    return '₹' + r.totalPayable + ' payable · ₹' + r.totalInterest + ' interest';
+  });
+
+  check('emi: invalid and edge rates stay finite', function () {
+    const inputs = [
+      { principal: 100000, annualRate: -100, months: 12 },
+      { principal: 100000, annualRate: -200, months: 12 },
+      { principal: 100000, annualRate: -99.99, months: 12 },
+      { principal: 100000, annualRate: 1e12, months: 12 },
+      { principal: 100000, annualRate: NaN, months: 12 },
+      { principal: -1000, annualRate: 8, months: -12 }
+    ];
+    inputs.forEach(function (input) {
+      const r = VMFinance.emi(input);
+      ['monthlyEmi', 'monthlyEmiExact', 'finalPayment', 'totalPayable', 'totalInterest'].forEach(function (key) {
+        ok(Number.isFinite(r[key]), key + ' was ' + r[key] + ' for ' + JSON.stringify(input));
+      });
+    });
+    return inputs.length + ' edge inputs finite';
   });
 
   const passed = results.filter((r) => r.ok).length;

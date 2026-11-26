@@ -10,8 +10,9 @@
 ## 0. Executive summary
 
 VittiMoney should win on a wedge the incumbents cannot easily copy: **a complete personal-finance
-workspace where the money data never leaves the device, and the company only receives anonymous,
-aggregate product-usage counts — never a balance, a transaction, a name, or an email.**
+workspace where the money data never leaves the device. As of Nov 2026, the company receives nothing;
+a later, separately consented remote phase would only receive anonymous aggregate product-usage counts
+— never a balance, a transaction, a name, or an email.**
 
 The product is not "another budgeting app". It is an **offline-first financial planning console**:
 capture everything (manual, statement import, later India Account Aggregator consent), turn it into
@@ -52,7 +53,8 @@ briefing and local in-app alerts are shipped.
 
 **One-liner:** *VittiMoney — the private money workspace. All your accounts in one encrypted view,
 Indian planning calculators that use your real numbers, and a weekly action plan. Your data stays on
-your device; we only learn which features help, never what you earn.*
+your device; today we learn nothing, and any later consented phase would only learn which features
+help, never what you earn.*
 
 **Elevator pitch (sales):** Free finance apps monetise your data; paid apps store your entire financial
 life on someone else's server. VittiMoney does neither. It keeps your encrypted records on your own
@@ -122,8 +124,12 @@ That is a defensible story for press, App Store copy and word-of-mouth.
 11. ✅ **Custom reports** — filter by account/category/date/type, save encrypted local views, preview grouped
     totals and export spreadsheet-safe CSV with a plaintext confirmation. No report data is uploaded.
 12. **Household view** — merge two encrypted exports locally into a joint view; no shared server account.
-13. **On-device auto-categorisation rules** — extend the existing `categoryRules` store with a
-    reviewable "learn from your corrections" UI. All matching happens locally.
+    Decision: a decrypt-only, **in-memory** preview. No merged records, secrets, names or notes are
+    persisted, exported or sent to analytics; duplicate keys must not include narration or file names.
+    This needs a `decodeEncryptedBackup()` API that verifies both secrets and writes nothing.
+13. ✅ **On-device auto-categorisation rules** — literal case-insensitive matching over an encrypted
+    local-only `categoryRules` store, a reviewable dashboard manager, and import-preview suggestions
+    with apply/undo before saving. No rule or statement text is uploaded; no regex or remote sync.
 
 ### P2 — data capture and platform
 14. **India Account Aggregator consent import** as an *optional* FIU integration — user consents, data

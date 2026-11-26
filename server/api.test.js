@@ -6,10 +6,16 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { EventEmitter } = require('node:events');
 const { Readable } = require('node:stream');
 const {
-  handler, allowedOriginsFromEnv, isCursorId, parseSince, syncQuery, mapWriteError
+  handler, authenticate, allowedOriginsFromEnv, isCursorId, parseSince,
+  syncQuery, mapWriteError, MAX_BODY
 } = require('./api');
+const {
+  STORES, STORE_TABLES, isBase64, isIv, isCiphertext, isStore,
+  MAX_CIPHERTEXT_BYTES
+} = require('./validation');
 
 const OWNER = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const PROFILE = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -20,8 +26,12 @@ const IDS = [
 ];
 const ZERO_ID = '00000000-0000-0000-0000-000000000000';
 const EPOCH = '1970-01-01T00:00:00.000Z';
-const IV = 'QUJD';
-const CT = 'REVG';
+// Valid AES-GCM fixtures: 12-byte IV, 24-byte ciphertext.
+const IV = Buffer.alloc(12, 1).toString('base64');
+const CT = Buffer.alloc(24, 2).toString('base64');
+// 24 chars, passes the loose shape check but has non-zero trailing bits:
+// Buffer round-trips it to 'A' * 23 + '=', so canonical validation rejects it.
+const NON_CANONICAL_CT = 'A'.repeat(22) + 'B=';
 
 function makeReq(method, url, headers, body) {
   const req = Readable.from(body === undefined ? [] : [Buffer.from(JSON.stringify(body))]);
@@ -36,13 +46,16 @@ function makeRes() {
     headers: {},
     statusCode: 200,
     body: '',
+    writes: 0,
+    ends: 0,
     setHeader(name, value) { this.headers[name.toLowerCase()] = value; },
     writeHead(code, headers) {
+      this.writes++;
       this.statusCode = code;
       if (!headers) return;
       Object.keys(headers).forEach((name) => this.setHeader(name, headers[name]));
     },
-    end(body) { if (body != null) this.body += body; }
+    end(body) { this.ends++; if (body != null) this.body += body; }
   };
 }
 
@@ -167,10 +180,10 @@ test('sync pages never skip rows that share the boundary timestamp', async () =>
 
   assert.deepEqual(seen, IDS);
   const syncCalls = pool.calls.filter((entry) => entry.sql.includes('AS store'));
-  assert.equal(syncCalls.length, IDS.length * 12, 'every page queries each record table');
+  assert.equal(syncCalls.length, IDS.length * 11, 'every page queries each synced record table');
   assert.deepEqual(syncCalls[0].params, [OWNER, PROFILE, EPOCH, ZERO_ID, 2]);
-  assert.deepEqual(syncCalls[12].params, [OWNER, PROFILE, stamp, IDS[0], 2]);
-  assert.deepEqual(syncCalls[24].params, [OWNER, PROFILE, stamp, IDS[1], 2]);
+  assert.deepEqual(syncCalls[11].params, [OWNER, PROFILE, stamp, IDS[0], 2]);
+  assert.deepEqual(syncCalls[22].params, [OWNER, PROFILE, stamp, IDS[1], 2]);
 });
 
 test('sync rejects malformed cursor parameters with 400', async () => {
@@ -215,6 +228,8 @@ test('schema has no client-role grants, no dead verifier and explicit API grants
   assert.match(sql, /grant select, insert on public\.profiles to vittimoney_api/i);
   assert.match(sql, /grant select, insert, update on public\.accounts to vittimoney_api/i);
   assert.doesNotMatch(sql, /grant[^;]*analytics/i, 'analytics rollups stay out of client roles');
+  assert.match(sql, /char_length\(iv\) = 16/);
+  assert.match(sql, /char_length\(ct\) between 24 and 6990508/);
 });
 
 test('the dead verification endpoint is gone and never touches the database', async () => {
@@ -225,4 +240,163 @@ test('the dead verification endpoint is gone and never touches the database', as
   assert.equal(res.statusCode, 404);
   assert.equal(JSON.parse(res.body).error.code, 'not_found');
   assert.equal(pool.calls.length, 0);
+});
+
+// --- Hardening regressions -------------------------------------------------
+
+test('auth fails closed without a verifier unless dev auth is explicitly enabled', async () => {
+  const req = makeReq('GET', '/v1/profile', { authorization: 'Bearer t' });
+  const fail = (status) => (err) => err.status === status;
+
+  await assert.rejects(authenticate(req, { NODE_ENV: 'production' }), fail(500));
+  await assert.rejects(authenticate(req, { NODE_ENV: 'development' }), fail(500));
+  await assert.rejects(authenticate(req, {
+    NODE_ENV: 'production', VM_ALLOW_DEV_AUTH: '1', DEV_USER_ID: OWNER
+  }), fail(500), 'the dev opt-in never applies in production');
+  await assert.rejects(authenticate(req, {
+    NODE_ENV: 'development', VM_ALLOW_DEV_AUTH: '1', DEV_USER_ID: 'not-a-uuid'
+  }), fail(500), 'invalid DEV_USER_ID is a server configuration error');
+  await assert.rejects(authenticate(makeReq('GET', '/v1/profile'), {
+    NODE_ENV: 'development', VM_ALLOW_DEV_AUTH: '1'
+  }), fail(401), 'a bearer token is still required in dev mode');
+
+  assert.equal(await authenticate(req, {
+    NODE_ENV: 'development', VM_ALLOW_DEV_AUTH: '1', DEV_USER_ID: OWNER
+  }), OWNER);
+  assert.match(await authenticate(req, {
+    NODE_ENV: 'development', VM_ALLOW_DEV_AUTH: '1'
+  }), /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+});
+
+test('a serverless import with no verifier returns a generic 500, not a dev identity', async () => {
+  const res = await call(makeReq('GET', '/v1/profile', { authorization: 'Bearer t' }), {
+    env: { NODE_ENV: 'production' }
+  });
+  assert.equal(res.statusCode, 500);
+  assert.deepEqual(JSON.parse(res.body), {
+    error: { code: 'server_error', message: 'Internal server error' }
+  });
+  assert.equal(res.writes, 1);
+});
+
+function makeOversizedReq() {
+  const req = new EventEmitter();
+  req.method = 'POST';
+  req.url = '/v1/profiles';
+  req.headers = { authorization: 'Bearer t' };
+  req.destroyCalls = 0;
+  req.pauses = 0;
+  req.resumes = 0;
+  req.pause = () => { req.pauses++; };
+  req.resume = () => { req.resumes++; };
+  req.destroy = () => { req.destroyCalls++; };
+  setImmediate(() => {
+    req.emit('data', Buffer.alloc(MAX_BODY, 0x61));
+    req.emit('data', Buffer.alloc(1, 0x62));
+    req.emit('end');
+    req.emit('error', new Error('late socket error'));
+  });
+  return req;
+}
+
+test('oversized bodies get one 413 JSON response without a socket reset', async () => {
+  const req = makeOversizedReq();
+  const res = await call(req, apiDeps());
+  assert.equal(res.statusCode, 413);
+  assert.equal(res.headers.connection, 'close');
+  assert.deepEqual(JSON.parse(res.body), {
+    error: { code: 'invalid_record', message: 'Request body too large' }
+  });
+  assert.equal(req.destroyCalls, 0);
+  assert.ok(req.pauses >= 1, 'the request is paused while rejecting');
+  assert.ok(req.resumes >= 1, 'the request is resumed to drain remaining bytes');
+  assert.equal(res.writes, 1, 'no second write after rejection');
+  assert.equal(res.ends, 1);
+});
+
+test('encrypted fields require canonical base64, a 12-byte IV and a real GCM tag', () => {
+  assert.equal(isBase64(IV), true);
+  assert.equal(isBase64('QUJD='), false);
+  assert.equal(isBase64(NON_CANONICAL_CT), false);
+  assert.equal(isIv(IV), true);
+  assert.equal(isIv(Buffer.alloc(8, 1).toString('base64')), false);
+  assert.equal(isCiphertext(CT), true);
+  assert.equal(isCiphertext(Buffer.alloc(12, 2).toString('base64')), false);
+  assert.equal(isCiphertext('1234567890123456'), false);
+  assert.equal(isCiphertext(Buffer.alloc(MAX_CIPHERTEXT_BYTES + 1).toString('base64')), false);
+});
+
+test('plaintext-looking ct, short IV/tag and non-canonical base64 are rejected', async () => {
+  const cases = [
+    ['16-digit plaintext ct', { ct: '1234567890123456' }],
+    ['8-byte IV', { iv: Buffer.alloc(8, 1).toString('base64') }],
+    ['12-byte ct (tag too short)', { ct: Buffer.alloc(12, 2).toString('base64') }],
+    ['non-canonical base64', { iv: IV + '=', ct: NON_CANONICAL_CT }]
+  ];
+  for (const [label, fields] of cases) {
+    const body = Object.assign({ id: IDS[0], profileId: PROFILE, iv: IV, ct: CT }, fields);
+    const res = await call(makeReq('POST', '/v1/profiles', {
+      authorization: 'Bearer t'
+    }, body), apiDeps());
+    assert.equal(res.statusCode, 400, label);
+    assert.equal(JSON.parse(res.body).error.code, 'invalid_record', label);
+  }
+});
+
+test('500s return generic JSON and log only a redacted error object', async () => {
+  const detail = 'DETAIL: pan=4111111111111111 token=sk-secret';
+  const err = Object.assign(new Error('sensitive message'), {
+    code: '23505', constraint: 'opaque_constraint', detail: detail
+  });
+  const pool = { query: async () => { throw err; } };
+  const original = console.error;
+  const logs = [];
+  console.error = (...args) => { logs.push(args.map(String).join(' ')); };
+  try {
+    const res = await call(makeReq('GET', '/v1/profile', {
+      authorization: 'Bearer t'
+    }), apiDeps(pool));
+    assert.equal(res.statusCode, 500);
+    assert.deepEqual(JSON.parse(res.body), {
+      error: { code: 'server_error', message: 'Internal server error' }
+    });
+    assert.ok(!res.body.includes('4111111111111111'));
+    assert.ok(!res.body.includes(detail));
+    assert.equal(logs.length, 1);
+    assert.ok(!logs[0].includes(detail), 'pg detail must not be logged');
+    assert.ok(!logs[0].includes('sensitive message'), 'pg message must not be logged');
+    assert.match(logs[0], /"status":500/);
+    assert.match(logs[0], /"constraint":"opaque_constraint"/);
+  } finally {
+    console.error = original;
+  }
+});
+
+test('categoryRules is local-only: not in the allowlist, SQL mapping or schema', () => {
+  assert.equal(isStore('categoryRules'), false);
+  assert.equal(isStore('accounts'), true);
+  assert.equal(STORES.has('categoryRules'), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(STORE_TABLES, 'categoryRules'), false);
+  const sql = fs.readFileSync(path.join(__dirname, '..', 'db', 'schema.sql'), 'utf8');
+  assert.doesNotMatch(sql, /category_rules/i);
+});
+
+test('sync, PUT and DELETE for categoryRules return 400 invalid_store and touch no table', async () => {
+  const pool = makeSyncPool({});
+  const cases = [
+    ['GET', '/v1/sync?store=categoryRules&profileId=' + PROFILE],
+    ['GET', '/v1/records/categoryRules'],
+    ['PUT', '/v1/records/categoryRules', {
+      id: IDS[0], profileId: PROFILE, iv: IV, ct: CT
+    }],
+    ['DELETE', '/v1/records/categoryRules/' + IDS[0] + '?profileId=' + PROFILE]
+  ];
+  for (const [method, url, body] of cases) {
+    const res = await call(makeReq(method, url, { authorization: 'Bearer t' }, body), apiDeps(pool));
+    assert.equal(res.statusCode, 400, method + ' ' + url);
+    assert.deepEqual(JSON.parse(res.body), {
+      error: { code: 'invalid_store', message: 'Unknown store' }
+    }, method + ' ' + url);
+  }
+  assert.equal(pool.calls.length, 0, 'a local-only store must never reach the database');
 });

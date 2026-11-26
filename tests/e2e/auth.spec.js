@@ -269,6 +269,33 @@ test('deleting a profile with the right passphrase removes all of its data', asy
   expect(errors).toEqual([]);
 });
 
+test('deleting a profile removes its encrypted report views too', async ({ page }) => {
+  const errors = attachDiagnostics(page);
+  await createProfile(page);
+  const profileId = await page.evaluate(() => DataProvider.getSession().id);
+  const before = await page.evaluate(async () => {
+    const view = await DataProvider.saveReport({ name: 'Temp', filter: {} });
+    return {
+      id: view.id,
+      rawCount: (await Store.getAll('reports')).length,
+      names: (await DataProvider.listReports()).map((r) => r.name),
+    };
+  });
+  expect(before.rawCount).toBe(1);
+  expect(before.names).toEqual(['Temp']);
+
+  await deleteProfile(page, PROFILE.passphrase);
+  await expect(page.locator('#unlockPass')).toBeVisible();
+
+  const after = await page.evaluate(async (id) => ({
+    raw: await Store.getAll('reports'),
+    scoped: await Store.getAll('reports', 'profileId', id),
+  }), profileId);
+  expect(after.raw).toEqual([]);
+  expect(after.scoped).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
 test('two profiles stay isolated when created and unlocked in turn', async ({ page }) => {
   const errors = attachDiagnostics(page);
   await createProfile(page);

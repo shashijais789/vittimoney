@@ -24,7 +24,15 @@
         ['spendingSection', 'Insights']
       ]
     },
-    { label: 'Records', items: [['accountsSection', 'Accounts'], ['transactionsSection', 'Transactions'], ['reportsSection', 'Custom reports']] },
+    {
+      label: 'Records',
+      items: [
+        ['accountsSection', 'Accounts'],
+        ['transactionsSection', 'Transactions'],
+        ['reportsSection', 'Custom reports'],
+        ['rulesSection', 'Categorisation rules']
+      ]
+    },
     {
       label: 'Planning',
       items: [

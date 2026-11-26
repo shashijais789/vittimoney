@@ -10,7 +10,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const EXPECTED_VERSION = 55;
+const EXPECTED_VERSION = 56;
 const SKIP = new Set([
   '.git', 'node_modules', 'playwright-report', 'test-results',
   'vendor', 'check-static.js',
@@ -20,6 +20,7 @@ const SKIP = new Set([
 // never read storage or the network.
 const PURE_MODULES = [
   'assets/js/alerts.js',
+  'assets/js/category-rules.js',
   'assets/js/debt-planner.js',
   'assets/js/goal-pace.js',
   'assets/js/report-builder.js',
@@ -58,6 +59,18 @@ function pureCode(src) {
     .replace(/\?\s*window\s*:\s*null\b/g, '? null : null');
 }
 const failures = [];
+
+// Self-test: comments and strings must not trigger the network gate, but a
+// real fetch() call must still be rejected.
+(function selfTestPureCode() {
+  const commented = pureCode("// fetch('/nope')\nconst note = 'sendBeacon(';");
+  const executable = pureCode("fetch('/x');");
+  const pattern = /\b(?:fetch|XMLHttpRequest|sendBeacon|WebSocket)\s*\(/g;
+  if (pattern.test(commented) || !pattern.test(executable)) {
+    failures.push('check-static self-test: pure-code network detector is broken');
+  }
+})();
+
 const VERSION_QUERY = /[?&]v=(\d+)/g;
 
 function versionQueries(src) {
@@ -107,7 +120,9 @@ for (const file of jsFiles) {
 
 for (const file of PURE_MODULES) {
   const src = fs.readFileSync(path.join(ROOT, file), 'utf8');
-  const forbidden = src.match(/\b(?:fetch|XMLHttpRequest|sendBeacon|WebSocket)\s*\(|\b(?:localStorage|sessionStorage)\b/g) || [];
+  // Check executable code only: a comment or string that mentions fetch()
+  // must not fail an otherwise pure module.
+  const forbidden = pureCode(src).match(/\b(?:fetch|XMLHttpRequest|sendBeacon|WebSocket)\s*\(|\b(?:localStorage|sessionStorage)\b/g) || [];
   if (forbidden.length) failures.push(`${file}: pure modules must not use network or browser storage (${forbidden.join(', ')})`);
   const allowed = PURE_TOKEN_EXCEPTIONS[file] || [];
   const code = pureCode(src);

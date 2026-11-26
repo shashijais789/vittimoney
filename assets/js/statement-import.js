@@ -25,6 +25,8 @@
   let importScope = 'transactions'; // accounts | transactions | loans | investments
   let lastBatch = null; // only a batch saved during this open page session
   let undoArmed = false;
+  let rules = []; // decrypted saved rules, kept in memory for this page session only
+  let rulePlan = null; // uncommitted category suggestions awaiting review
   let accounts = [];
   let existingTransactions = [];
   let existingLoans = [];
@@ -63,6 +65,49 @@
     return parsed && (parsed.type === 'bank-csv' || parsed.type === 'credit-card-csv');
   }
 
+  function setRuleUndoVisible(visible) {
+    const button = $('undoRulesBtn');
+    if (!button) return;
+    button.hidden = !visible;
+    button.disabled = !visible;
+  }
+
+  function clearRulePlan() {
+    rulePlan = null;
+    setRuleUndoVisible(false);
+  }
+
+  // The balance checkbox lives inside the preview that gets rebuilt on every
+  // render, so its state must be dropped whenever parsed data is replaced.
+  function clearBalanceFlag() {
+    if (parsed) parsed.updateBalance = false;
+  }
+
+  function humanCategoryLabel(value) {
+    return String(value).split(/[-_]/).map((part) => (
+      part ? part.charAt(0).toUpperCase() + part.slice(1) : ''
+    )).join(' ');
+  }
+
+  // The preview select must be able to show any category a saved rule can
+  // suggest, including categories owned by the rules engine.
+  function categoryDefinitions() {
+    const engine = window.VMCategoryRules;
+    const engineCategories = engine && Array.isArray(engine.CATEGORIES)
+      ? engine.CATEGORIES.map((entry) => (
+        Array.isArray(entry) ? entry : (entry && entry.key ? [entry.key, entry.label] : null)
+      )).filter(Boolean)
+      : [];
+    const rowCategories = parsed && Array.isArray(parsed.rows)
+      ? parsed.rows.map((row) => [row.category, row.category]) : [];
+    const seen = new Set();
+    return CATEGORIES.concat(engineCategories, rowCategories).filter((entry) => {
+      if (!Array.isArray(entry) || !entry[0] || seen.has(entry[0])) return false;
+      seen.add(entry[0]);
+      return true;
+    }).map(([value, label]) => [value, label || humanCategoryLabel(value)]);
+  }
+
   function defaultTypeForScope() {
     if (importScope === 'loans') return 'home-loan-csv';
     if (importScope === 'investments') return 'ppf-csv';
@@ -88,8 +133,10 @@
   }
 
   function resetImport() {
+    clearBalanceFlag();
     parsed = null;
     undoArmed = false;
+    clearRulePlan();
     currentFileText = null;
     currentFileHash = '';
     currentDetection = null;
@@ -121,6 +168,8 @@
       : 0;
     const noun = isAccountsScope() ? 'account' : 'row';
     button.textContent = 'Save ' + count + ' reviewed ' + noun + (count === 1 ? '' : 's');
+    const applyBtn = $('applyRulesBtn');
+    if (applyBtn) applyBtn.disabled = !parsed || !Array.isArray(parsed.rows) || !parsed.rows.length;
   }
 
   async function captureImport(parseStatus, count, meta) {
@@ -137,13 +186,18 @@
 
   async function loadRelated() {
     if (!window.DataProvider || !window.DataProvider.getSession || !window.DataProvider.getSession()) return;
-    [accounts, existingTransactions, existingLoans, existingHoldings, batches] = await Promise.all([
+    let loadedRules;
+    [accounts, existingTransactions, existingLoans, existingHoldings, batches, loadedRules] = await Promise.all([
       DataProvider.listAccounts(),
       DataProvider.listTransactions(),
       DataProvider.listLoans(),
       DataProvider.listHoldings(),
-      DataProvider.listImportBatches({ status: 'approved' })
+      DataProvider.listImportBatches({ status: 'approved' }),
+      DataProvider.listCategoryRules()
     ]);
+    // Rules are decrypted by the provider; only patterns and categories are
+    // kept in memory. Never log or forward them to analytics.
+    rules = Array.isArray(loadedRules) ? loadedRules : [];
     // Undo is deliberately page-session scoped: loading the modal must not
     // offer to roll back an unrelated import from a previous visit.
     refreshUndoButton();
@@ -206,7 +260,9 @@
 
   async function rejectFile(message, count, meta) {
     showStatus(message, true);
+    clearBalanceFlag();
     parsed = null;
+    clearRulePlan();
     currentFileText = null;
     currentFileHash = '';
     currentDetection = null;
@@ -223,7 +279,9 @@
   // it must also never leave stale parsed rows on screen.
   async function failReparse(message, meta) {
     showStatus(message, true);
+    clearBalanceFlag();
     parsed = null;
+    clearRulePlan();
     renderPreview();
     await captureImport('failed', 0, meta);
   }
@@ -241,6 +299,10 @@
     const checked = P().validateBatch(currentFileText, normalised, { locale: getLocale() });
     if (!checked || !checked.ok) return (checked && checked.error) || 'Statement failed validation.';
     parsed = checked;
+    // A fresh parse (or reparse) invalidates prior suggestions and balance
+    // choices. Rules are only ever applied by the explicit Apply button.
+    clearBalanceFlag();
+    clearRulePlan();
     parsed.fileKind = currentFileIsPdf ? 'pdf' : 'csv';
     parsed.statementKey = statementKey(parsed.type, parsed.summary,
       isAccountsScope() ? currentFileHash.slice(0, 16) : '');
@@ -283,7 +345,9 @@
     const file = event.target.files && event.target.files[0];
     if (!file) return;
     showStatus('');
+    clearBalanceFlag();
     parsed = null;
+    clearRulePlan();
     currentFileText = null;
     currentFileHash = '';
     currentDetection = null;
@@ -419,8 +483,13 @@
   }
 
   function categoryOptions(selected) {
-    return CATEGORIES.map(([value, label]) => (
-      '<option value="' + value + '"' + (value === selected ? ' selected' : '') + '>' + label + '</option>'
+    const options = categoryDefinitions();
+    if (selected && !options.some(([value]) => value === selected)) {
+      options.push([selected, humanCategoryLabel(selected)]);
+    }
+    return options.map(([value, label]) => (
+      '<option value="' + escapeHtml(value) + '"' + (value === selected ? ' selected' : '') + '>' +
+      escapeHtml(label) + '</option>'
     )).join('');
   }
 
@@ -456,7 +525,8 @@
         '<label for="importClosingBalance">Closing balance (₹)</label>' +
         '<input type="number" step="0.01" id="importClosingBalance" value="' +
         escapeHtml(closingBalanceFor(parsed.type, s.closingBalance)) + '">' +
-        '<label class="import-check"><input type="checkbox" id="importUpdateBalance">' +
+        '<label class="import-check"><input type="checkbox" id="importUpdateBalance"' +
+        (parsed.updateBalance ? ' checked' : '') + '>' +
         ' Apply this closing balance on save</label>' +
         '<p class="import-summary" id="importBalanceHelp">Statement rows never change balances. This applies only when checked.</p>' +
         '</div>';
@@ -618,7 +688,10 @@
       parsed.accountImport.balance = Number(target.value);
       return;
     }
-    if (target.id === 'importUpdateBalance') return;
+    if (target.id === 'importUpdateBalance') {
+      parsed.updateBalance = target.checked;
+      return;
+    }
     if (target.id === 'importBalanceAccount') {
       parsed.balanceAccountId = target.value;
       return;
@@ -642,6 +715,74 @@
     refreshRowStatus(index);
     renderWarnings();
     updateSaveButton();
+  }
+
+  function rulePlanChangeCount(plan) {
+    if (!plan) return 0;
+    if (Array.isArray(plan.changes)) return plan.changes.length;
+    if (Array.isArray(plan.suggestions)) return plan.suggestions.length;
+    const value = plan.applied != null ? plan.applied
+      : (plan.count != null ? plan.count : plan.changes);
+    const count = Number(value);
+    return Number.isFinite(count) ? count : 0;
+  }
+
+  // Suggestions are applied only in memory. Nothing reaches DataProvider (or
+  // analytics) until the user explicitly saves the reviewed rows.
+  function applySavedRules() {
+    const engine = window.VMCategoryRules;
+    if (!parsed || !Array.isArray(parsed.rows) || !parsed.rows.length) {
+      showStatus('Parse a statement first, then apply saved rules.', false);
+      return;
+    }
+    if (!engine || typeof engine.planCategories !== 'function') {
+      showStatus('Categorisation rules are unavailable.', true);
+      return;
+    }
+    let plan;
+    try {
+      plan = engine.planCategories(parsed.rows, rules);
+    } catch (error) {
+      showStatus('Could not apply saved rules.', true);
+      return;
+    }
+    const count = rulePlanChangeCount(plan);
+    if (!count) {
+      clearRulePlan();
+      showStatus('No rows matched your saved rules.', false);
+      return;
+    }
+    rulePlan = plan;
+    if (plan && Array.isArray(plan.rows)) {
+      parsed.rows = plan.rows;
+    } else if (typeof engine.applyPlan === 'function') {
+      const applied = engine.applyPlan(parsed.rows, plan);
+      if (Array.isArray(applied)) parsed.rows = applied;
+    }
+    setRuleUndoVisible(true);
+    renderPreview();
+    showStatus('Applied ' + count + ' rule suggestion(s). Review before saving.', false);
+  }
+
+  function undoSavedRules() {
+    const engine = window.VMCategoryRules;
+    if (!parsed || !rulePlan || !engine || typeof engine.undoPlan !== 'function') {
+      showStatus('No rule suggestions to undo.', true);
+      return;
+    }
+    let restored;
+    try {
+      restored = engine.undoPlan(parsed.rows, rulePlan);
+    } catch (error) {
+      showStatus('Could not undo rule suggestions.', true);
+      return;
+    }
+    const rows = Array.isArray(restored) ? restored
+      : (restored && Array.isArray(restored.rows) ? restored.rows : null);
+    if (rows) parsed.rows = rows;
+    clearRulePlan();
+    renderPreview();
+    showStatus('Rule suggestions undone.', false);
   }
 
   function selectedRows() {
@@ -689,14 +830,19 @@
             amount: Math.abs(Number(row.amount) || 0),
             accountId,
             date: row.date,
-            category: CATEGORIES.some(([value]) => value === row.category) ? row.category : 'other',
+            category: categoryDefinitions().some(([value]) => value === row.category) ? row.category : 'other',
             note: cleanString(row.note),
             reference: row.reference ? cleanString(row.reference) : generatedKey,
             batchIdSource: 'statement-import'
           }
         });
       }
-      const updateBalance = $('importUpdateBalance') && $('importUpdateBalance').checked;
+      // Re-rendering the review table replaces the checkbox, so the choice is
+      // kept on parsed. The DOM value is only a fallback for older callers.
+      const balanceCheckbox = $('importUpdateBalance');
+      const updateBalance = parsed && typeof parsed.updateBalance === 'boolean'
+        ? parsed.updateBalance
+        : Boolean(balanceCheckbox && balanceCheckbox.checked);
       if (updateBalance) {
         const balanceAccountId = ($('importBalanceAccount') && $('importBalanceAccount').value) ||
           parsed.balanceAccountId || accounts[0].id;
@@ -810,6 +956,7 @@
       }
       await captureImport('approved', count);
       parsed = null;
+      clearRulePlan();
       renderPreview();
     } catch (error) {
       showStatus(error && error.message ? error.message : 'Import failed.', true);
@@ -856,8 +1003,15 @@
     if (saveBtn) saveBtn.addEventListener('click', commitImport);
     const undoBtn = $('undoImportBtn');
     if (undoBtn) undoBtn.addEventListener('click', undoImport);
+    const applyRulesBtn = $('applyRulesBtn');
+    if (applyRulesBtn) applyRulesBtn.addEventListener('click', applySavedRules);
+    const undoRulesBtn = $('undoRulesBtn');
+    if (undoRulesBtn) undoRulesBtn.addEventListener('click', undoSavedRules);
     const cancelBtn = $('cancelImportBtn');
-    if (cancelBtn) cancelBtn.addEventListener('click', () => { if (window.VMModal) window.VMModal.close(); });
+    if (cancelBtn) cancelBtn.addEventListener('click', () => {
+      clearRulePlan();
+      if (window.VMModal) window.VMModal.close();
+    });
 
     const buttons = [
       ['importAccountsBtn', 'accounts'], ['importTxBtn', 'transactions'],
@@ -868,6 +1022,7 @@
       if (el) el.addEventListener('click', () => openFor(section));
     }
     refreshUndoButton();
+    setRuleUndoVisible(false);
   }
 
   window.VMStatementImport = { openFor, resetImport, commitImport, undoImport };

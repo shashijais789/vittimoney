@@ -79,7 +79,7 @@ section h2{
 }
 @media (max-width:720px){ .principles{ grid-template-columns:1fr; } }
 .principles .num{ font-family:var(--font-mono); font-size:11px; color:var(--accent-text); letter-spacing:0.08em; }
-.principles h4{ margin-top:10px; font-size:15px; font-weight:600; }
+.principles :is(h3,h4){ margin-top:10px; font-size:15px; font-weight:600; }
 .principles p{ margin-top:6px; font-size:13.5px; color:var(--text-muted); line-height:1.55; }
 
 .contact{ padding-bottom:8px; }
