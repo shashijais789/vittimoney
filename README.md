@@ -81,6 +81,7 @@
   match what is saved on the device. No cloud sync, network calls, analytics or storage-schema change; the
   v64 static-host/IP caveat above still applies.
 - **Shipped in v73 (Nov 2026): honest home-loan start date** — the public and signed-in home-loan calculators no longer insert a fabricated date. A fresh page stays empty, does not auto-calculate and shows no paid-EMI progress until you enter a start date; with no date, Calculate asks you to select one. Both twins state that the estimate assumes every EMI was paid on time and is not a record of payments. Saved plans restore unchanged. No network, storage-schema or pricing change; the v64 static-host/IP caveat above still applies.
+- **Shipped in v74 (Nov 2026): committed IndexedDB writes** — `Store.put`, `Store.delete` and `Store.clear` now resolve only when the IndexedDB transaction completes; an aborted or failed transaction rejects instead of falsely confirming success. Reads (`get`, `getAll`, `count`) and `open` are unchanged. No data leaves the device, and the storage schema, KDF (600k new / 100k legacy), encrypted records and network behaviour are unchanged. The standing v64 static-host/IP caveat above still applies; this is not a claim of zero network metadata.
 - Analytics are opt-in, device-only and contain no personal information. Nothing you type is sent anywhere. There are no third-party scripts, trackers, analytics beacons or third-party asset requests.
 
 ## Run locally
@@ -108,7 +109,7 @@ npm test
 
 1. `npm run test:static` — JS parsing, HTML/CSP/link checks, version consistency and `git diff --check`.
 2. `npm run test:contract` — Node contract tests for the remote API adapter and server (40 tests).
-3. `npm run test:e2e` — Playwright end-to-end coverage of auth, session locking, recovery, backups, decrypt-only preview and verification, import UX, dashboards, dashboard views, net-worth trajectory, transaction check-up, allocation check, cash-flow health, data check, backup readiness check, local alerts, debt payoff planning, what-if scenarios, tax planning, goal pacing, custom reports, categorisation rules, export safety, cross-profile data ownership, calculators, accessibility, public pages and local font loading (300 tests).
+3. `npm run test:e2e` — Playwright end-to-end coverage of auth, session locking, recovery, backups, decrypt-only preview and verification, import UX, dashboards, dashboard views, net-worth trajectory, transaction check-up, allocation check, cash-flow health, data check, backup readiness check, local alerts, debt payoff planning, what-if scenarios, tax planning, goal pacing, custom reports, categorisation rules, export safety, cross-profile data ownership, calculators, accessibility, public pages and local font loading (304 tests).
 
 Playwright defaults to one worker for deterministic artifact cleanup. Override with `VM_TEST_WORKERS` on larger runners.
 

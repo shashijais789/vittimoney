@@ -197,6 +197,9 @@ Decision details: `PLAN-mobile-sync.md`.
 ## 🧭 Product direction (v73 · 2026-11-26 · shipped)
 - [x] **Honest home-loan start date** — both twins drop the fabricated `2024-04-05` default. A fresh page leaves the start date empty, does not auto-run and shows no paid-EMI progress until the user supplies a date; Calculate without one says "Please select a start date." Both pages carry the visible note that the estimate assumes on-time payments and is not a record of payments. Saved plans restore unchanged. No network, store-schema or pricing change; the standing v64 static-host/IP caveat still applies.
 
+## 🧭 Product direction (v74 · 2026-11-26 · shipped)
+- [x] **Committed IndexedDB writes** — `Store.put`, `Store.delete` and `Store.clear` resolve on transaction `oncomplete` and reject on abort/error, so an aborted write no longer falsely confirms success. Reads (`get`, `getAll`, `count`) and `open` are unchanged. No data leaves the device; no storage-schema, KDF or network change; the standing v64 static-host/IP caveat still applies.
+
 ## 🔜 Next tools (marked "Soon" on the site)
 - (none — all five tools live. Roadmap ideas welcome.)
 

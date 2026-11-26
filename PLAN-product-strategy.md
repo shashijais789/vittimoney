@@ -255,6 +255,11 @@ only to that user.
   that the estimate assumes every EMI was paid on time and is not a record of payments. Saved plans
   restore unchanged. No network calls, store-schema or pricing change; the v64 static-host/IP caveat
   still applies.
+- ✅ **Committed IndexedDB writes (v74 · shipped).** Exact boundary: `Store.put`, `Store.delete` and
+  `Store.clear` settle on the IndexedDB transaction rather than the individual request: commit
+  resolves, abort/error rejects instead of falsely confirming success. Reads (`get`, `getAll`,
+  `count`) and `open` are unchanged. No plaintext, no data leaves the device, and no storage-schema,
+  KDF or network change; the v64 static-host/IP caveat still applies.
 - **Anomaly detection** — category spend >2× trailing 3-month median, refunds matched to spends,
   duplicate charges, forgotten subscriptions.
 - **Progress narrative** — "FiRE targetgap fell by ₹X this month because you saved ₹Y and markets added

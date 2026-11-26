@@ -76,27 +76,75 @@ const Store = {
   async put(storeName, record) {
     const tx = this.db.transaction(storeName, 'readwrite');
     return new Promise((resolve, reject) => {
+      let settled = false;
+      let result;
+      const reason = (error) => error ? (error.message || String(error)) : 'unknown error';
+      const fail = (error) => {
+        if (settled) return;
+        settled = true;
+        reject(new Error(`IndexedDB put into ${storeName} failed: ${reason(error)}`));
+      };
       const req = tx.objectStore(storeName).put(record);
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
+      // Request success precedes transaction commit; only oncomplete proves the write persisted.
+      req.onsuccess = () => { result = req.result; };
+      req.onerror = () => fail(req.error);
+      tx.onerror = () => fail(tx.error);
+      tx.onabort = () => fail(tx.error || new Error('transaction aborted'));
+      tx.oncomplete = () => {
+        if (settled) return;
+        settled = true;
+        resolve(result);
+      };
     });
   },
 
   async delete(storeName, key) {
     const tx = this.db.transaction(storeName, 'readwrite');
     return new Promise((resolve, reject) => {
+      let settled = false;
+      let result;
+      const reason = (error) => error ? (error.message || String(error)) : 'unknown error';
+      const fail = (error) => {
+        if (settled) return;
+        settled = true;
+        reject(new Error(`IndexedDB delete from ${storeName} failed: ${reason(error)}`));
+      };
       const req = tx.objectStore(storeName).delete(key);
-      req.onsuccess = () => resolve();
-      req.onerror = () => reject(req.error);
+      // Request success precedes transaction commit; only oncomplete proves the write persisted.
+      req.onsuccess = () => { result = req.result; };
+      req.onerror = () => fail(req.error);
+      tx.onerror = () => fail(tx.error);
+      tx.onabort = () => fail(tx.error || new Error('transaction aborted'));
+      tx.oncomplete = () => {
+        if (settled) return;
+        settled = true;
+        resolve(result);
+      };
     });
   },
 
   async clear(storeName) {
     const tx = this.db.transaction(storeName, 'readwrite');
     return new Promise((resolve, reject) => {
+      let settled = false;
+      let result;
+      const reason = (error) => error ? (error.message || String(error)) : 'unknown error';
+      const fail = (error) => {
+        if (settled) return;
+        settled = true;
+        reject(new Error(`IndexedDB clear of ${storeName} failed: ${reason(error)}`));
+      };
       const req = tx.objectStore(storeName).clear();
-      req.onsuccess = () => resolve();
-      req.onerror = () => reject(req.error);
+      // Request success precedes transaction commit; only oncomplete proves the write persisted.
+      req.onsuccess = () => { result = req.result; };
+      req.onerror = () => fail(req.error);
+      tx.onerror = () => fail(tx.error);
+      tx.onabort = () => fail(tx.error || new Error('transaction aborted'));
+      tx.oncomplete = () => {
+        if (settled) return;
+        settled = true;
+        resolve(result);
+      };
     });
   },
 
