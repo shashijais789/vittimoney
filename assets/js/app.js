@@ -61,6 +61,67 @@ window.VMRedirect = function (raw) {
   }
 };
 
+// bfcache: a restored protected page must never show decrypted data after a
+// lock in another tab or an idle timeout. Blank synchronously on pagehide so
+// the snapshot itself holds no visible account data, then decide on pageshow.
+(function () {
+  const requiresAuth = (document.body && document.body.dataset.requiresAuth === 'true') ||
+    (document.documentElement && document.documentElement.dataset.requiresAuth === 'true');
+  if (!requiresAuth) return;
+
+  const base = window.VM_BASE;
+
+  function readSession(key) {
+    try { return sessionStorage.getItem(key); } catch (e) { return null; }
+  }
+  function readLocal(key) {
+    try { return localStorage.getItem(key); } catch (e) { return null; }
+  }
+  function blank() {
+    if (document.body) document.body.classList.add('vm-auth-blanked');
+  }
+  function unblank() {
+    if (document.body) document.body.classList.remove('vm-auth-blanked');
+  }
+
+  window.addEventListener('pagehide', (event) => {
+    if (event.persisted === true) blank();
+  });
+
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted !== true) {
+      unblank();
+      return;
+    }
+    let decision = 'redirect';
+    try {
+      const guard = window.VMSessionGuard;
+      if (!guard || typeof guard.decide !== 'function') throw new Error('missing session guard');
+      decision = guard.decide({
+        persisted: true,
+        requiresAuth: requiresAuth,
+        hasSession: !!readSession('vm_session'),
+        loggedIn: typeof Auth !== 'undefined' && Auth.isLoggedIn(),
+        pageEpoch: readSession('vm_session_epoch'),
+        currentEpoch: readLocal('vm_lock_epoch'),
+        lastActivity: Number(readSession('vm_last_activity')),
+        now: Date.now(),
+        idleMs: typeof Auth !== 'undefined' ? Auth.IDLE_MS : NaN
+      });
+      if (decision !== 'none' && decision !== 'redirect') decision = 'redirect';
+    } catch (e) {
+      decision = 'redirect';
+    }
+    if (decision !== 'none') {
+      blank();
+      const target = location.pathname + location.search + location.hash;
+      window.location.replace(window.VMRedirect(base + 'login/index.html?redirect=' + encodeURIComponent(target)));
+      return;
+    }
+    unblank();
+  });
+})();
+
 // AppReady resolves to false when the page is redirecting to the login screen,
 // so protected pages can stop before touching data that isn't unlocked yet.
 window.AppReady = (async function () {

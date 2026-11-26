@@ -221,6 +221,14 @@ only to that user.
   `vm:budget-changed` event fires until the existing Save button is used. The summary has fixed keys and
   shows no dates, notes, account names, ids or other profile data. There are no writes on view, no
   external calls, no uploads and no analytics; the v64 static-host/IP caveat still applies.
+- ✅ **Restored-page session guard (v69 · shipped).** Exact boundary: lock and delete-profile use
+  history replacement so an authenticated dashboard is not left in browser history; protected pages
+  blank on a persisted bfcache-style `pagehide` and a pure `VMSessionGuard.decide()` revalidates only
+  injected session, lock-epoch and idle facts on a persisted `pageshow`. A failed check stays blank and
+  redirects to login; successful restore unblanks. No change to the KDF (600k new / 100k legacy), the
+  30-minute idle policy or the encrypted on-device storage model; no new plaintext secrets, network
+  calls, uploads or analytics. This does not claim universal browser bfcache behavior or zero data in
+  memory, and the v64 static-host/IP caveat still applies.
 - **Anomaly detection** — category spend >2× trailing 3-month median, refunds matched to spends,
   duplicate charges, forgotten subscriptions.
 - **Progress narrative** — "FiRE targetgap fell by ₹X this month because you saved ₹Y and markets added
@@ -389,7 +397,12 @@ CSP unchanged except explicit reviewed additions, INR default, no tracking SDKs.
 6. ✅ v68 ships a spend-based budget starting point from the user's own last three complete months:
    descriptive only — not advice, a target or a benchmark — with no save until the existing Save button,
    no record content shown and no view-time writes, network calls or analytics.
-7. Keep Neon/analytics, Google signup and native mobile paused as decided.
+7. ✅ v69 ships the restored-page session guard: lock/delete use history replacement, protected pages
+   blank and revalidate injected session/epoch/idle facts on a persisted restore, and a failed check
+   stays blank and redirects to login. No KDF, idle-policy or storage-model change; no network,
+   analytics or new plaintext secrets. No claim of universal bfcache behavior or zero data in memory,
+   and the v64 static-host/IP caveat still applies.
+8. Keep Neon/analytics, Google signup and native mobile paused as decided.
 
 Owner input still needed only for: brand/pricing sign-off, IAP or licence provider, and authorising a
 remote-analytics phase (Neon project + consent wording). None of these block the next §5 insight.

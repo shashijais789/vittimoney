@@ -159,6 +159,16 @@ Decision details: `PLAN-mobile-sync.md`.
       other profile data are shown, and there are no writes on view, no external calls, no uploads and no
       analytics. The v64 static-host/IP caveat still applies.
 
+## 🧭 Product direction (v69 · 2026-11-26 · shipped)
+- [x] **Restored-page session guard** — `Lock` and delete-profile navigate with history replacement so
+      an authenticated dashboard is not left in history. Protected pages blank on a persisted
+      bfcache-style `pagehide` and revalidate only injected session, lock-epoch and idle facts on a
+      persisted `pageshow`; a failed check stays blank and redirects to login instead of revealing
+      restored content. No change to the KDF (600k new / 100k legacy), the 30-minute idle policy or the
+      encrypted on-device storage model; no new plaintext secrets, network calls, uploads or analytics.
+      This is not a claim of universal browser bfcache behavior or zero data in memory, and the v64
+      static-host/IP caveat still applies.
+
 ## 🔜 Next tools (marked "Soon" on the site)
 - (none — all five tools live. Roadmap ideas welcome.)
 

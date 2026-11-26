@@ -522,7 +522,7 @@
   // Lock
   document.getElementById('lockBtn').addEventListener('click', () => {
     DataProvider.lock();
-    window.location.href = (window.VM_BASE || '') + 'login/index.html';
+    window.location.replace((window.VM_BASE || '') + 'login/index.html');
   });
 
   function downloadJson(json, filename) {
@@ -674,7 +674,7 @@
     btn.textContent = 'Deleting...';
     try {
       await DataProvider.deleteProfile(session.id, pass);
-      window.location.href = (window.VM_BASE || '') + 'login/index.html';
+      window.location.replace((window.VM_BASE || '') + 'login/index.html');
     } catch (e) {
       err.textContent = e.message || 'Could not delete profile.';
       btn.disabled = false;
