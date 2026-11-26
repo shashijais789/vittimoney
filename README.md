@@ -94,7 +94,7 @@
   financial records stay on this device (encrypted) and estimates are for planning, not advice,
   replacing an overbroad “never leave your browser” claim. Copy only; no network, store-schema,
   pricing or auth change; the standing v64 static-host/IP caveat above still applies.
-- Analytics are opt-in, device-only and contain no personal information. Nothing you type is sent anywhere. There are no third-party scripts, trackers, analytics beacons or third-party asset requests.
+- Analytics are opt-in, device-only and contain no personal information. No financial data or calculator entries you type are sent to VittiMoney’s servers; your static host still receives ordinary page requests and IP addresses in its logs (see Privacy model). There are no third-party scripts, trackers, analytics beacons or third-party asset requests.
 
 ## Run locally
 
