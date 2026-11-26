@@ -455,7 +455,12 @@ CSP unchanged except explicit reviewed additions, INR default, no tracking SDKs.
     point-of-result caveats; the signed-in twin also links to the Disclaimer. Rate validation, maths
     and local Save/restore are unchanged. No network, store-schema or pricing change; the v64
     static-host/IP caveat still applies.
-13. Keep Neon/analytics, Google signup and native mobile paused as decided.
+13. ✅ v77 ships copy-only public-page honesty: the first landing CTA is the ungated "Try a calculator"
+    link to Tools, with "Create a profile" secondary; sample figures are explicitly labelled and the
+    hero says estimates are for planning, not advice. Landing, Tools and About now say calculator
+    entries stay on this device, with no claim of zero network metadata. No network, store-schema,
+    pricing or auth change; the v64 static-host/IP caveat still applies.
+14. Keep Neon/analytics, Google signup and native mobile paused as decided.
 
 Owner input still needed only for: brand/pricing sign-off, IAP or licence provider, and authorising a
 remote-analytics phase (Neon project + consent wording). None of these block the next §5 insight.

@@ -147,7 +147,7 @@ test('PWA manifest and home-screen icon are complete', async ({ page }) => {
 
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', 'manifest.webmanifest');
   await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute(
-    'href', 'assets/icon-180.png?v=76');
+    'href', 'assets/icon-180.png?v=77');
 
   const response = await page.request.get('/manifest.webmanifest');
   expect(response.ok(), 'manifest HTTP status').toBe(true);
@@ -173,10 +173,17 @@ test('landing page explains the private workspace and links into it', async ({ p
 
   const cta = page.locator('.hero-cta a');
   await expect(cta).toHaveCount(2);
-  await expect(cta.nth(0)).toContainText('Open your workspace');
-  await expect(cta.nth(0)).toHaveAttribute('href', 'login/index.html');
-  await expect(cta.nth(1)).toContainText('Explore the tools');
-  await expect(cta.nth(1)).toHaveAttribute('href', 'tools/index.html');
+  await expect(cta.nth(0)).toContainText('Try a calculator');
+  await expect(cta.nth(0)).toHaveAttribute('href', 'tools/index.html');
+  await expect(cta.nth(1)).toContainText('Create a profile');
+  await expect(cta.nth(1)).toHaveAttribute('href', 'login/index.html');
+
+  await expect(page.locator('.hero-sub')).toContainText('Estimates are for planning, not advice.');
+  await expect(page.locator('body')).toContainText('Sample data · Monthly snapshot');
+  await expect(page.locator('body')).toContainText('Sample portfolio return');
+  await expect(page.locator('body')).toContainText('Illustrative example');
+  await expect(page.locator('body')).toContainText('Your calculator entries stay on this device');
+  await expect(page.locator('body')).not.toContainText('Nothing you type is sent anywhere');
 
   await page.setViewportSize({ width: 390, height: 844 });
   const widths = await page.evaluate(() => ({
@@ -184,6 +191,19 @@ test('landing page explains the private workspace and links into it', async ({ p
     innerWidth: window.innerWidth,
   }));
   expect(widths.scrollWidth, `landing scrollWidth ${widths.scrollWidth} at 390px`).toBeLessThanOrEqual(widths.innerWidth + 1);
+  expect(errors).toEqual([]);
+});
+
+test('public Tools and About pages describe calculator entries honestly', async ({ page }) => {
+  const errors = attachDiagnostics(page);
+  await stubExternal(page);
+  for (const url of ['/tools/index.html', '/about/index.html']) {
+    await page.goto(url);
+    await expect(page.locator('body'), `${url} privacy sentence`)
+      .toContainText('Your calculator entries stay on this device');
+    await expect(page.locator('body'), `${url} no zero-metadata claim`)
+      .not.toContainText('Nothing you type is sent anywhere');
+  }
   expect(errors).toEqual([]);
 });
 

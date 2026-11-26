@@ -84,6 +84,12 @@
 - **Shipped in v74 (Nov 2026): committed IndexedDB writes** — `Store.put`, `Store.delete` and `Store.clear` now resolve only when the IndexedDB transaction completes; an aborted or failed transaction rejects instead of falsely confirming success. Reads (`get`, `getAll`, `count`) and `open` are unchanged. No data leaves the device, and the storage schema, KDF (600k new / 100k legacy), encrypted records and network behaviour are unchanged. The standing v64 static-host/IP caveat above still applies; this is not a claim of zero network metadata.
 - **Shipped in v75 (Nov 2026): honest 90-day projections** — a projection now requires at least one positive income and one positive expense with valid dates in the trailing three-month window. Until both exist, the outlook shows `—`, an empty sparkline and an explicit "add income and expense" note; no ₹0 assumption is shown as a calculated result. Every figure still comes only from your own on-device encrypted records, and sufficient inputs keep the existing projection unchanged. There is no network, store-schema or pricing change; the standing v64 static-host/IP caveat above still applies.
 - **Shipped in v76 (Nov 2026): honest PPF rate copy** — the public PPF calculator and its signed-in twin now describe the prefilled `7.1` figure only as an **editable assumed annual rate**. Both say the example is yours to edit and that VittiMoney supplies no current or official rate, and results are labelled as based only on your entered rate — not a current-rate quote or advice. The signed-in twin also links to the Disclaimer. The rate itself, validation, maths and local Save/restore behaviour are unchanged; there is no network, store-schema or pricing change. The standing v64 static-host/IP caveat above still applies.
+- **Shipped in v77 (Nov 2026): honest public-page copy** — the first landing CTA is an ungated
+  "Try a calculator" link to Tools, with "Create a profile" as the secondary CTA. Sample figures are
+  explicitly labelled and the hero says estimates are for planning, not advice. The landing, Tools
+  and About pages now say your calculator entries stay on this device instead of claiming nothing
+  you type is sent anywhere. This is copy only: no network, store-schema, pricing or auth change;
+  the standing v64 static-host/IP caveat above still applies.
 - Analytics are opt-in, device-only and contain no personal information. Nothing you type is sent anywhere. There are no third-party scripts, trackers, analytics beacons or third-party asset requests.
 
 ## Run locally

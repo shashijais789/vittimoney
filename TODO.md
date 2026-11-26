@@ -217,6 +217,15 @@ Decision details: `PLAN-mobile-sync.md`.
       maths, local Save/restore and stored shape are unchanged. No network, store-schema or pricing
       change; the standing v64 static-host/IP caveat still applies.
 
+## 🧭 Product direction (v77 · 2026-11-26 · shipped)
+- [x] **Honest public-page copy** — the first landing CTA is the ungated `Try a calculator` link to
+      `tools/index.html`, with `Create a profile` as the secondary CTA. Sample figures are explicitly
+      labelled (`Sample data · Monthly snapshot`, `Sample portfolio return`, `Illustrative example`)
+      and the hero states estimates are for planning, not advice. Landing, Tools and About say
+      "Your calculator entries stay on this device" instead of claiming nothing you type is sent
+      anywhere. Copy only: no network, store-schema, pricing or auth change; the standing v64
+      static-host/IP caveat still applies.
+
 ## 🔜 Next tools (marked "Soon" on the site)
 - (none — all five tools live. Roadmap ideas welcome.)
 
