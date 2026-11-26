@@ -450,7 +450,12 @@ CSP unchanged except explicit reviewed additions, INR default, no tracking SDKs.
     note — no ₹0 assumption is presented as a calculated result. All figures still come only from the
     user's on-device encrypted records, and sufficient inputs keep the existing projection unchanged.
     No network, store-schema or pricing change; the v64 static-host/IP caveat still applies.
-12. Keep Neon/analytics, Google signup and native mobile paused as decided.
+12. ✅ v76 ships honest PPF rate copy on both twins: the prefilled `7.1` rate is only an editable
+    assumed annual rate, with no current or official-rate claim, an "edit to your own rate" note and
+    point-of-result caveats; the signed-in twin also links to the Disclaimer. Rate validation, maths
+    and local Save/restore are unchanged. No network, store-schema or pricing change; the v64
+    static-host/IP caveat still applies.
+13. Keep Neon/analytics, Google signup and native mobile paused as decided.
 
 Owner input still needed only for: brand/pricing sign-off, IAP or licence provider, and authorising a
 remote-analytics phase (Neon project + consent wording). None of these block the next §5 insight.

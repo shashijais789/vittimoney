@@ -208,6 +208,15 @@ Decision details: `PLAN-mobile-sync.md`.
       own on-device encrypted records, and sufficient inputs keep the existing projection unchanged.
       No network, store-schema or pricing change; the standing v64 static-host/IP caveat still applies.
 
+## 🧭 Product direction (v76 · 2026-11-26 · shipped)
+- [x] **Honest PPF rate copy** — the public calculator and its signed-in twin now present the prefilled
+      `7.1` figure only as an editable **assumed annual rate** ("Assumed example — edit to your own
+      rate"), with an explicit note that VittiMoney supplies no current or official rate and a
+      point-of-result caveat that figures are based only on the entered rate, not a current-rate
+      quote or advice. The signed-in twin also gains a visible Disclaimer link. Rate validation,
+      maths, local Save/restore and stored shape are unchanged. No network, store-schema or pricing
+      change; the standing v64 static-host/IP caveat still applies.
+
 ## 🔜 Next tools (marked "Soon" on the site)
 - (none — all five tools live. Roadmap ideas welcome.)
 

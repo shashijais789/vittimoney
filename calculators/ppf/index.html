@@ -16,9 +16,9 @@
 <meta property="og:image:alt" content="VittiMoney — your private money workspace">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="../../assets/icon.svg">
-<link rel="apple-touch-icon" href="../../assets/icon-180.png?v=75">
-<link rel="stylesheet" href="../../assets/css/base.css?v=75">
-<link rel="stylesheet" href="../../assets/css/calculator.css?v=75">
+<link rel="apple-touch-icon" href="../../assets/icon-180.png?v=76">
+<link rel="stylesheet" href="../../assets/css/base.css?v=76">
+<link rel="stylesheet" href="../../assets/css/calculator.css?v=76">
 <script src="../../assets/js/theme.js"></script>
 </head>
 <body>
@@ -55,7 +55,7 @@
   <header class="page-head">
     <p class="page-eyebrow">Calculator · PPF</p>
     <h1>PPF Calculator</h1>
-    <p class="page-sub">See what your Public Provident Fund can grow to. Pick a monthly or yearly deposit, the current PPF rate and your tenure — the compounding is handled for you.</p>
+    <p class="page-sub">See what your Public Provident Fund can grow to. Pick a monthly or yearly deposit, an assumed annual rate and your tenure — the compounding is handled for you.</p>
   </header>
 
   <div class="app">
@@ -88,10 +88,11 @@
           <input type="number" id="years" placeholder="15" min="15" max="50" step="1" value="15">
         </div>
         <div class="form-group input-suffix" data-suffix="%">
-          <label for="rate">Interest Rate</label>
+          <label for="rate">Assumed Annual Rate</label>
           <input type="number" id="rate" placeholder="7.1" min="0" step="0.05" value="7.1">
         </div>
       </div>
+      <p class="note">Assumed example — edit to your own rate. VittiMoney does not supply a current or official rate.</p>
 
       <div class="error" id="error" role="alert" aria-live="polite"></div>
       <div class="note" id="note"></div>
@@ -114,6 +115,7 @@
           <span class="result-value highlight" id="maturity">₹0</span>
         </div>
       </div>
+      <p class="note">Based only on the rate you entered above; not a current-rate quote, not advice.</p>
       <p class="note">Illustrative estimate, not advice — <a href="../../disclaimer.html">Disclaimer</a></p>
     </div>
   </div>
@@ -125,15 +127,15 @@
 </main>
 
 <script src="../../assets/js/currency.js"></script>
-<script src="../../assets/js/store.js?v=75"></script>
+<script src="../../assets/js/store.js?v=76"></script>
 <script src="../../assets/js/crypto.js"></script>
-<script src="../../assets/js/auth.js?v=75"></script>
-<script src="../../assets/js/data-provider.js?v=75"></script>
-<script src="../../assets/js/session-guard.js?v=75"></script>
-<script src="../../assets/js/finance.js?v=75"></script>
-<script src="../../assets/js/app.js?v=75"></script>
-<script src="../../assets/js/calculator-runs.js?v=75"></script>
-<script src="../../assets/js/sw-register.js?v=75"></script>
-<script src="../../calculators/ppf/app.js?v=75"></script>
+<script src="../../assets/js/auth.js?v=76"></script>
+<script src="../../assets/js/data-provider.js?v=76"></script>
+<script src="../../assets/js/session-guard.js?v=76"></script>
+<script src="../../assets/js/finance.js?v=76"></script>
+<script src="../../assets/js/app.js?v=76"></script>
+<script src="../../assets/js/calculator-runs.js?v=76"></script>
+<script src="../../assets/js/sw-register.js?v=76"></script>
+<script src="../../calculators/ppf/app.js?v=76"></script>
 </body>
 </html>

@@ -361,7 +361,7 @@ test('decode and summarize work while locked without changing state', async ({ p
   const seeded = await seedData(page);
   const backup = await page.evaluate(() => DataProvider.exportEncryptedBackup());
   await lockToLogin(page);
-  await page.addScriptTag({ url: '/assets/js/backup-check.js?v=75' });
+  await page.addScriptTag({ url: '/assets/js/backup-check.js?v=76' });
 
   const locked = await state(page);
   expect(locked.profileId).toBeNull();
