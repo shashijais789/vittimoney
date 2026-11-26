@@ -25,6 +25,8 @@ const LOCAL_ONLY = [
   'finishProfileCreation', 'unlockWithRecovery',
   'exportEncryptedBackup', 'importEncryptedBackup'
 ];
+// Custom report views are local-only delegates: no fetch, no sync, no tombstones.
+const REPORT_METHODS = ['listReports', 'saveReport', 'deleteReport'];
 
 function clone(value) {
   return value == null ? value : JSON.parse(JSON.stringify(value));
@@ -425,21 +427,49 @@ test('RemoteProvider implements the full DataProvider facade', async () => {
   ).filter((name) => name !== 'setProvider' && !name.startsWith('_'));
 
   assert.ok(methods.length > 30, 'facade parsing produced too few methods');
-  LOCAL_ONLY.forEach((name) => {
+  LOCAL_ONLY.concat(REPORT_METHODS).forEach((name) => {
     assert.ok(methods.includes(name), 'facade no longer declares ' + name);
   });
   methods.forEach((name) => {
     assert.equal(typeof RemoteProvider.prototype[name], 'function',
       'RemoteProvider.prototype.' + name + ' must be a function');
   });
+  REPORT_METHODS.forEach((name) => {
+    assert.equal(typeof RemoteProvider.prototype[name], 'function',
+      'RemoteProvider.prototype.' + name + ' must stay a local-only delegate');
+  });
 
-  // Auth/backup members remain local-only: delegation must not touch the wire.
+  // Auth/backup and report members remain local-only: delegation must not
+  // touch the wire or enqueue a remote tombstone.
   const fetchImpl = makeFetch(defaultHandler());
   const local = makeLocal(makeStore(), { id: PROFILE });
-  LOCAL_ONLY.forEach((name) => { local[name] = () => 'local:' + name; });
+  LOCAL_ONLY.concat(REPORT_METHODS).forEach((name) => { local[name] = () => 'local:' + name; });
   const provider = makeProvider(local, fetchImpl);
-  LOCAL_ONLY.forEach((name) => {
+  LOCAL_ONLY.concat(REPORT_METHODS).forEach((name) => {
     assert.equal(provider[name](), 'local:' + name);
   });
   assert.equal(fetchImpl.calls.length, 0);
+  assert.equal(provider.status().pendingDeletes, 0);
+});
+
+test('report delegates forward arguments to the local provider without fetch', async () => {
+  const fetchImpl = makeFetch(defaultHandler());
+  const local = makeLocal(makeStore(), { id: PROFILE });
+  const seen = [];
+  const view = { id: 'report-1', name: 'My report', filter: { accountId: 'acct-1' } };
+  local.listReports = (...args) => { seen.push(['listReports', args]); return ['report-1']; };
+  local.saveReport = (...args) => { seen.push(['saveReport', args]); return view; };
+  local.deleteReport = (...args) => { seen.push(['deleteReport', args]); return undefined; };
+  const provider = makeProvider(local, fetchImpl);
+
+  assert.deepEqual(await provider.listReports(), ['report-1']);
+  assert.equal(await provider.saveReport(view), view);
+  await provider.deleteReport('report-1');
+  assert.deepEqual(seen, [
+    ['listReports', []],
+    ['saveReport', [view]],
+    ['deleteReport', ['report-1']],
+  ]);
+  assert.equal(fetchImpl.calls.length, 0);
+  assert.equal(provider.status().pendingDeletes, 0);
 });

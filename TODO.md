@@ -64,7 +64,9 @@ Decision details: `PLAN-mobile-sync.md`.
 - [x] India tax planner with old/new regime comparison, 80C/80D/NPS headroom and local what-if
 - [x] Goal pace and emergency-fund runway from encrypted goals, loans and bank/cash accounts
 - [x] Explicit plaintext-export confirmation and complete remote-provider facade parity
-- [x] Social-preview metadata on all public pages with a Playwright regression
+- [x] Social-preview metadata on all public and legal pages with a Playwright regression
+- [x] Installable PWA PNG icons (180/192/512) with manifest and precache coverage
+- [x] Custom reports with encrypted saved views, safe CSV export and stale-refresh guards
 - [ ] Premium tier implementation and opaque entitlement layer (design only;
       nothing is charged yet)
 

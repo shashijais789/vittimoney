@@ -3,11 +3,11 @@
 // the IndexedDB mechanics; encryption/decryption happens in data-provider.js.
 
 const DB_NAME = 'vittimoney';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const STORES = [
   'profiles', 'accounts', 'transactions', 'loans', 'goals', 'settings',
   'calculatorRuns', 'sips', 'budgets', 'holdings', 'documents',
-  'snapshots', 'categoryRules',
+  'snapshots', 'categoryRules', 'reports',
   'analyticsConsent', 'analyticsEvents'
 ];
 

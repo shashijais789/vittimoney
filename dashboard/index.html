@@ -7,11 +7,12 @@
 <title>Dashboard — VittiMoney</title>
 <meta name="description" content="Your personal finance dashboard — net worth, cash flow, accounts and transactions.">
 <link rel="icon" type="image/svg+xml" href="../assets/icon.svg">
+<link rel="apple-touch-icon" href="../assets/icon-180.png?v=55">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/css/base.css?v=54">
-<link rel="stylesheet" href="../assets/css/app.css?v=54">
+<link rel="stylesheet" href="../assets/css/base.css?v=55">
+<link rel="stylesheet" href="../assets/css/app.css?v=55">
 </head>
 <body>
 
@@ -625,6 +626,41 @@
     </div>
   </form>
 
+  <!-- Local custom reports built from decrypted transactions on this device -->
+  <div class="section-label-row" id="reportsSection" style="margin-top:24px">
+    <h2 class="section-label">Custom reports</h2>
+    <span class="dash-card-sub">Local filters and CSV export</span>
+  </div>
+  <div class="dash-card" aria-labelledby="reportsTitle">
+    <div class="dash-card-head">
+      <span class="dash-card-title" id="reportsTitle">Build a report</span>
+      <span class="dash-card-sub">Local only · no upload</span>
+    </div>
+    <p class="dash-card-sub" id="reportsHint">Reports are built from decrypted transactions on this device. Saved views are encrypted locally. CSV is plaintext: it is generated and downloaded locally and is never uploaded.</p>
+    <div class="report-controls">
+      <div class="report-field"><label for="reportFrom">From</label><input type="date" id="reportFrom" aria-describedby="reportsHint"></div>
+      <div class="report-field"><label for="reportTo">To</label><input type="date" id="reportTo" aria-describedby="reportsHint"></div>
+      <div class="report-field"><label for="reportAccount">Account</label><select id="reportAccount" aria-describedby="reportsHint"><option value="">All accounts</option></select></div>
+      <div class="report-field"><label for="reportCategory">Category</label><select id="reportCategory" aria-describedby="reportsHint"><option value="">All categories</option></select></div>
+      <div class="report-field"><label for="reportType">Type</label><select id="reportType" aria-describedby="reportsHint"><option value="">All types</option><option value="income">Income</option><option value="expense">Expense</option></select></div>
+      <div class="report-field"><label for="reportGroup">Group by</label><select id="reportGroup" aria-describedby="reportsHint"><option value="category" selected>Category</option><option value="account">Account</option><option value="month">Month</option><option value="type">Type</option></select></div>
+      <button type="button" class="calc-btn" id="reportApplyBtn" aria-describedby="reportsHint">Apply filters</button>
+      <div class="report-field"><label for="reportName">Saved view name</label><input type="text" id="reportName" maxlength="60" placeholder="Saved view name" aria-describedby="reportsHint"></div>
+      <button type="button" class="calc-btn" id="reportSaveBtn" aria-describedby="reportsHint">Save view</button>
+      <button type="button" class="calc-btn" id="reportExportBtn" aria-describedby="reportsHint">Export CSV</button>
+    </div>
+    <p class="error" id="reportError" role="alert" aria-live="polite"></p>
+    <p class="dash-card-sub" id="reportStatus" role="status" aria-live="polite"></p>
+    <div id="reportTotals" class="report-totals"></div>
+    <div id="reportGroups" class="report-groups"></div>
+    <div id="reportPreview" class="report-preview"></div>
+    <div id="reportViews" class="report-views"></div>
+    <details class="report-disclosure">
+      <summary>How are reports handled?</summary>
+      <p class="dash-card-sub">Records are decrypted only in the browser. Filters and saved views never leave this device. CSV is plaintext and may include notes; a confirmation is required before download. Nothing is uploaded and no analytics event is sent.</p>
+    </details>
+  </div>
+
   <!-- Goals -->
   <div class="section-label-row" id="goalsSection" style="margin-top:24px">
     <span class="section-label">Goals</span>
@@ -977,40 +1013,42 @@
 
 <script src="../assets/js/theme.js"></script>
 <script src="../assets/js/currency.js"></script>
-<script src="../assets/js/store.js?v=54"></script>
+<script src="../assets/js/store.js?v=55"></script>
 <script src="../assets/js/crypto.js"></script>
-<script src="../assets/js/auth.js?v=54"></script>
-<script src="../assets/js/analytics.js?v=54"></script>
-<script src="../assets/js/data-provider.js?v=54"></script>
-<script src="../assets/js/finance.js?v=54"></script>
-<script src="../assets/js/cashflow-forecast.js?v=54"></script>
-<script src="../assets/js/dashboard-cashflow.js?v=54"></script>
-<script src="../assets/js/plan.js?v=54"></script>
-<script src="../assets/js/app.js?v=54"></script>
-<script src="../assets/js/sw-register.js?v=54"></script>
-<script src="../assets/js/modal.js?v=54"></script>
-<script src="../assets/js/dashboard-overview.js?v=54"></script>
-<script src="../assets/js/dashboard-nav.js?v=54"></script>
-<script src="../assets/js/dashboard-budget.js?v=54"></script>
-<script src="../assets/js/dashboard-insights.js?v=54"></script>
-<script src="../assets/js/dashboard.js?v=54"></script>
-<script src="../assets/js/dashboard-records.js?v=54"></script>
-<script src="../assets/js/alerts.js?v=54"></script>
-<script src="../assets/js/dashboard-alerts.js?v=54"></script>
-<script src="../assets/js/debt-planner.js?v=54"></script>
-<script src="../assets/js/dashboard-debt.js?v=54"></script>
-<script src="../assets/js/dashboard-holdings.js?v=54"></script>
-<script src="../assets/js/statement-parsers.js?v=54"></script>
-<script src="../assets/js/statement-pdf.js?v=54"></script>
-<script src="../assets/js/statement-import.js?v=54"></script>
-<script src="../assets/js/dashboard-plan.js?v=54"></script>
-<script src="../assets/js/calculator-runs.js?v=54"></script>
-<script src="../assets/js/account-tools.js?v=54"></script>
-<script src="../assets/js/scenario-simulator.js?v=54"></script>
-<script src="../assets/js/dashboard-scenario.js?v=54"></script>
-<script src="../assets/js/tax-planner.js?v=54"></script>
-<script src="../assets/js/dashboard-tax.js?v=54"></script>
-<script src="../assets/js/goal-pace.js?v=54"></script>
-<script src="../assets/js/dashboard-pace.js?v=54"></script>
+<script src="../assets/js/auth.js?v=55"></script>
+<script src="../assets/js/analytics.js?v=55"></script>
+<script src="../assets/js/data-provider.js?v=55"></script>
+<script src="../assets/js/finance.js?v=55"></script>
+<script src="../assets/js/cashflow-forecast.js?v=55"></script>
+<script src="../assets/js/dashboard-cashflow.js?v=55"></script>
+<script src="../assets/js/plan.js?v=55"></script>
+<script src="../assets/js/app.js?v=55"></script>
+<script src="../assets/js/sw-register.js?v=55"></script>
+<script src="../assets/js/modal.js?v=55"></script>
+<script src="../assets/js/dashboard-overview.js?v=55"></script>
+<script src="../assets/js/dashboard-nav.js?v=55"></script>
+<script src="../assets/js/dashboard-budget.js?v=55"></script>
+<script src="../assets/js/dashboard-insights.js?v=55"></script>
+<script src="../assets/js/dashboard.js?v=55"></script>
+<script src="../assets/js/dashboard-records.js?v=55"></script>
+<script src="../assets/js/alerts.js?v=55"></script>
+<script src="../assets/js/dashboard-alerts.js?v=55"></script>
+<script src="../assets/js/debt-planner.js?v=55"></script>
+<script src="../assets/js/dashboard-debt.js?v=55"></script>
+<script src="../assets/js/dashboard-holdings.js?v=55"></script>
+<script src="../assets/js/statement-parsers.js?v=55"></script>
+<script src="../assets/js/statement-pdf.js?v=55"></script>
+<script src="../assets/js/statement-import.js?v=55"></script>
+<script src="../assets/js/dashboard-plan.js?v=55"></script>
+<script src="../assets/js/calculator-runs.js?v=55"></script>
+<script src="../assets/js/account-tools.js?v=55"></script>
+<script src="../assets/js/scenario-simulator.js?v=55"></script>
+<script src="../assets/js/dashboard-scenario.js?v=55"></script>
+<script src="../assets/js/tax-planner.js?v=55"></script>
+<script src="../assets/js/dashboard-tax.js?v=55"></script>
+<script src="../assets/js/goal-pace.js?v=55"></script>
+<script src="../assets/js/dashboard-pace.js?v=55"></script>
+<script src="../assets/js/report-builder.js?v=55"></script>
+<script src="../assets/js/dashboard-reports.js?v=55"></script>
 </body>
 </html>

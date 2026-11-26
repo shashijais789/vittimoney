@@ -85,6 +85,11 @@ const DataProvider = {
   saveCategoryRule(r) { this._check(); return this._impl.saveCategoryRule(r); },
   deleteCategoryRule(id) { this._check(); return this._impl.deleteCategoryRule(id); },
 
+  // Custom report views
+  listReports() { this._check(); return this._impl.listReports(); },
+  saveReport(view) { this._check(); return this._impl.saveReport(view); },
+  deleteReport(id) { this._check(); return this._impl.deleteReport(id); },
+
   // Export / Import
   exportAll() { this._check(); return this._impl.exportAll(); },
   importAll(blob) { this._check(); return this._impl.importAll(blob); },
@@ -516,17 +521,23 @@ class LocalProvider {
   saveCategoryRule(r) { return this._saveIn('categoryRules', r); }
   deleteCategoryRule(id) { return this._deleteOwned('categoryRules', id); }
 
+  // Custom report views. The whole view (including its plain filter object)
+  // stays encrypted; only id and profileId are stored in the clear.
+  listReports() { return this._listFrom('reports'); }
+  saveReport(view) { return this._saveIn('reports', view); }
+  deleteReport(id) { return this._deleteOwned('reports', id); }
+
   async exportAll() {
     const profile = this.auth.currentProfile;
     const [
       accounts, transactions, loans, goals,
       calculatorRuns, sips, budgets, holdings,
-      documents, snapshots, categoryRules
+      documents, snapshots, categoryRules, reports
     ] = await Promise.all([
       this.listAccounts(), this.listTransactions(), this.listLoans(), this.listGoals(),
       this.listRuns(), this.listSips(), this._listFrom('budgets'),
       this.listHoldings(), this.listDocuments(), this.listSnapshots(),
-      this.listCategoryRules()
+      this.listCategoryRules(), this.listReports()
     ]);
     // Anonymous insights are intentionally not exported: they are not linked
     // to a profile and are managed separately with Analytics.clear().
@@ -535,7 +546,7 @@ class LocalProvider {
       profile: { id: profile.id, name: profile.name },
       accounts, transactions, loans, goals,
       calculatorRuns, sips, budgets, holdings,
-      documents, snapshots, categoryRules,
+      documents, snapshots, categoryRules, reports,
       exportedAt: new Date().toISOString(),
     }, null, 2);
   }
@@ -714,7 +725,7 @@ class LocalProvider {
     const stores = [
       'profiles', 'accounts', 'transactions', 'loans', 'goals', 'settings',
       'calculatorRuns', 'sips', 'budgets', 'holdings', 'documents',
-      'snapshots', 'categoryRules'
+      'snapshots', 'categoryRules', 'reports'
     ];
     for (const name of stores) {
       for (const record of await this.store.getAll(name)) {
@@ -772,7 +783,8 @@ class LocalProvider {
 
     const arrayKeys = [
       'accounts', 'transactions', 'loans', 'goals', 'calculatorRuns',
-      'sips', 'budgets', 'holdings', 'documents', 'snapshots', 'categoryRules'
+      'sips', 'budgets', 'holdings', 'documents', 'snapshots', 'categoryRules',
+      'reports'
     ];
     for (const key of arrayKeys) {
       if (data[key] != null && !Array.isArray(data[key])) {
@@ -791,7 +803,10 @@ class LocalProvider {
       ['holdings', (x) => x && x.type && (x.currentValue != null || x.value != null), (x) => this.saveHolding(x)],
       ['documents', (x) => x && x.kind, (x) => this.saveDocument(x)],
       ['snapshots', (x) => x && x.month, (x) => this.saveSnapshot(x)],
-      ['categoryRules', (x) => x && x.pattern && x.category, (x) => this.saveCategoryRule(x)]
+      ['categoryRules', (x) => x && x.pattern && x.category, (x) => this.saveCategoryRule(x)],
+      ['reports', (x) => x && typeof x.name === 'string' && x.name.trim() !== '' &&
+        x.filter && typeof x.filter === 'object' && !Array.isArray(x.filter),
+      (x) => this.saveReport(x)]
     ];
 
     // Validate everything before the first write: a bad record late in the

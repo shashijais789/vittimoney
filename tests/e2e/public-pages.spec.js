@@ -78,7 +78,10 @@ test('public tools page has no horizontal overflow at 390px', async ({ page }) =
 
 test('shareable pages include complete social-preview metadata', async ({ page }) => {
   await stubExternal(page);
-  for (const url of ['/index.html', '/about/index.html', '/tools/index.html', '/calculators/home-loan/index.html']) {
+  for (const url of [
+    '/index.html', '/about/index.html', '/tools/index.html',
+    '/calculators/home-loan/index.html', '/privacy.html', '/terms.html', '/disclaimer.html'
+  ]) {
     await page.goto(url);
     await expect(page.locator('meta[property="og:image"]')).toHaveCount(1);
     await expect(page.locator('meta[property="og:image:width"]')).toHaveAttribute('content', '1200');
@@ -87,6 +90,27 @@ test('shareable pages include complete social-preview metadata', async ({ page }
       'content', 'VittiMoney — your private money workspace');
     await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute('content', 'summary_large_image');
   }
+});
+
+test('PWA manifest and home-screen icon are complete', async ({ page }) => {
+  const errors = attachDiagnostics(page);
+  await stubExternal(page);
+  await page.goto('/index.html');
+
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', 'manifest.webmanifest');
+  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute(
+    'href', 'assets/icon-180.png?v=55');
+
+  const response = await page.request.get('/manifest.webmanifest');
+  expect(response.ok(), 'manifest HTTP status').toBe(true);
+  const manifest = await response.json();
+  expect(manifest.name).toBe('VittiMoney');
+  expect(manifest.display).toBe('standalone');
+  expect(manifest.icons.some((icon) => icon.sizes === '192x192' &&
+    icon.src.indexOf('icon-192.png') > -1)).toBe(true);
+  expect(manifest.icons.some((icon) => icon.sizes === '512x512' &&
+    icon.src.indexOf('icon-512.png') > -1)).toBe(true);
+  expect(errors).toEqual([]);
 });
 
 test('landing page explains the private workspace and links into it', async ({ page }) => {

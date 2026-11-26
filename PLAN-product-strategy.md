@@ -119,7 +119,8 @@ That is a defensible story for press, App Store copy and word-of-mouth.
    `VMFinance.tax()` instead of duplicating slabs.
 10. ✅ **Goal pacing & emergency-fund runway** — bank/cash-only months covered, required monthly SIP,
     visible assumed-return projections, unsaved what-if controls and honest overdue/no-plan states.
-11. **Custom reports** — filter by account/category/date, save as a named local view, export CSV/PDF.
+11. ✅ **Custom reports** — filter by account/category/date/type, save encrypted local views, preview grouped
+    totals and export spreadsheet-safe CSV with a plaintext confirmation. No report data is uploaded.
 12. **Household view** — merge two encrypted exports locally into a joint view; no shared server account.
 13. **On-device auto-categorisation rules** — extend the existing `categoryRules` store with a
     reviewable "learn from your corrections" UI. All matching happens locally.

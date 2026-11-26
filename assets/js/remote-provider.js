@@ -443,6 +443,7 @@ const DELEGATED = [
   'listSnapshots', 'listBaselineSnapshots', 'listNetWorthHistory', 'getLatestSnapshot',
   'saveSnapshot', 'saveNetWorthSnapshot',
   'listCategoryRules', 'saveCategoryRule',
+  'listReports', 'saveReport', 'deleteReport',
   'exportAll', 'importAll', 'exportEncryptedBackup', 'importEncryptedBackup'
 ];
 
