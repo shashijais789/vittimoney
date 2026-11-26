@@ -10,7 +10,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const EXPECTED_VERSION = 59;
+const EXPECTED_VERSION = 60;
 const SKIP = new Set([
   '.git', 'node_modules', 'playwright-report', 'test-results',
   'vendor', 'check-static.js',
@@ -19,6 +19,7 @@ const SKIP = new Set([
 // Alerts, debt planning and what-if projections are local math, so they may
 // never read storage or the network.
 const PURE_MODULES = [
+  'assets/js/allocation-check.js',
   'assets/js/alerts.js',
   'assets/js/category-rules.js',
   'assets/js/debt-planner.js',

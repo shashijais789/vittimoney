@@ -650,6 +650,111 @@ button.danger.sm:hover { color: var(--negative); border-color: var(--negative); 
 .allocation-bar i { display: block; height: 100%; }
 .allocation-legend { display: grid; gap: 8px; }
 
+/* --- Allocation check: illustrative, read-only bucket ranges --- */
+#allocationSection { scroll-margin-top: calc(var(--nav-height) + var(--rail-height) + 12px); }
+.allocation-controls {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+.allocation-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.allocation-controls label { margin: 0; font-size: 12px; }
+.allocation-controls select {
+  width: 100%;
+  min-width: 140px;
+  max-width: 220px;
+  margin: 0;
+  padding: 9px 12px;
+  font-size: 14px;
+}
+#allocationHint { margin: 10px 0 0; }
+#allocationError:empty { display: none; }
+#allocationList { display: grid; gap: 12px; margin-top: 12px; }
+.allocation-row {
+  min-width: 0;
+  padding: 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.allocation-row-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.allocation-row-title { font-size: 14px; font-weight: 600; color: var(--text); }
+.allocation-status {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+  background: var(--accent-soft);
+  border-radius: 999px;
+  padding: 3px 8px;
+  white-space: nowrap;
+}
+.allocation-status[data-status="below"] { color: var(--topup); background: transparent; }
+.allocation-status[data-status="above"] { color: var(--negative); background: transparent; }
+.allocation-row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 6px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+#allocationList .allocation-bar { height: 6px; margin: 10px 0 0; }
+#allocationList .allocation-bar i { background: var(--accent); }
+#allocationList .allocation-bar[data-status="below"] i { background: var(--topup); }
+#allocationList .allocation-bar[data-status="above"] i { background: var(--negative); }
+.allocation-note {
+  margin: 12px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--accent-text);
+  overflow-wrap: anywhere;
+}
+.allocation-note:empty { display: none; }
+.allocation-context {
+  margin: 12px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+.allocation-context:empty { display: none; }
+.allocation-disclosure > summary {
+  display: block;
+  min-height: 24px;
+  margin: 8px 0;
+  padding: 8px 0;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--accent-text);
+}
+.allocation-controls select:focus-visible,
+.allocation-disclosure > summary:focus-visible,
+#allocationList a:focus-visible,
+.allocation-row :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+@media (max-width: 520px) {
+  .allocation-field, .allocation-controls label, .allocation-controls select { width: 100%; }
+  .allocation-controls select { max-width: none; }
+}
+@media (max-width: 390px) {
+  .allocation-row { padding: 10px; }
+  .allocation-row-meta { font-size: 11px; gap: 4px 10px; }
+}
+
 /* Every investment option, even the empty ones */
 .investment-type-list { display: grid; gap: 8px; }
 .investment-type-row {

@@ -44,7 +44,8 @@
         ['scenarioSection', 'What-if'],
         ['taxPlannerSection', 'Tax planner'],
         ['paceSection', 'Goal pace'],
-        ['holdingsSection', 'Investments']
+        ['holdingsSection', 'Investments'],
+        ['allocationSection', 'Allocation check']
       ]
     },
     { label: 'Tools', items: [['myToolsSection', 'My tools']] },

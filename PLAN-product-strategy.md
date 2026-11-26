@@ -162,8 +162,13 @@ only to that user.
   raw id or other profile data — with safe in-page links only. Refund-to-spend matching remains
   deferred and is not part of this check-up.
 - **Cash-flow health** — 3-month average income/expense, savings rate band, volatility band.
-- **Allocation check** — compare current bucket mix (emergency / tax-saving / debt / equity) against a
-  chosen risk profile; output a *range* and a nudge, never a specific investment recommendation.
+- ✅ **Allocation check (v60 · shipped)** — compares an illustrative four-bucket mix
+  (emergency / tax-saving / debt funds / equity) against the saved risk profile; outputs an illustrative
+  *range* and a nudge, never a specific investment recommendation. Exact boundary: built only from
+  encrypted on-device accounts, holdings and loans decrypted in memory, reusing the existing `VMFinance`
+  weights; the profile selector is an unsaved local what-if; loans and gold/other holdings are context
+  only. It writes nothing; no external calls, uploads or analytics events; shows no account, holding
+  or loan names, notes, raw ids or other profile data.
 - **Anomaly detection** — category spend >2× trailing 3-month median, refunds matched to spends,
   duplicate charges, forgotten subscriptions.
 - **Progress narrative** — "FiRE targetgap fell by ₹X this month because you saved ₹Y and markets added
@@ -320,7 +325,7 @@ CSP unchanged except explicit reviewed additions, INR default, no tracking SDKs.
 1. ✅ P0 recovery phrase, encrypted backup, idle timeout and cross-tab lock are implemented and gated.
 2. ✅ Recurring detection, 90-day forecast, weekly briefing, local alerts and household preview are
    implemented against encrypted on-device records.
-3. ✅ v59 ships an explainable transaction check-up (no external calls, no advice language) with
+3. ✅ v60 ships an explainable allocation check (no external calls, no advice language) with
    pure-module tests, an accessible dashboard card and E2E coverage. Next: pick another §5 insight.
 4. Keep Neon/analytics, Google signup and native mobile paused as decided.
 
