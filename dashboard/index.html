@@ -7,12 +7,12 @@
 <title>Dashboard — VittiMoney</title>
 <meta name="description" content="Your personal finance dashboard — net worth, cash flow, accounts and transactions.">
 <link rel="icon" type="image/svg+xml" href="../assets/icon.svg">
-<link rel="apple-touch-icon" href="../assets/icon-180.png?v=62">
+<link rel="apple-touch-icon" href="../assets/icon-180.png?v=63">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/css/base.css?v=62">
-<link rel="stylesheet" href="../assets/css/app.css?v=62">
+<link rel="stylesheet" href="../assets/css/base.css?v=63">
+<link rel="stylesheet" href="../assets/css/app.css?v=63">
 </head>
 <body>
 
@@ -1241,6 +1241,41 @@
       <p class="dash-card-sub">These checks run only on this device from your encrypted records. They are review prompts, not advice. Nothing is uploaded. No notes, account names, raw ids, filenames or categories are shown here.</p>
     </details>
   </div>
+
+  <!-- Decrypt-only backup readiness check: local summary, no import and no writes -->
+  <div class="section-label-row" id="backupCheckSection" style="margin-top:24px">
+    <h2 class="section-label" id="backupCheckTitle">Backup readiness check</h2>
+    <span class="dash-card-sub">Decrypt-only · local check</span>
+  </div>
+  <div class="dash-card backup-check-card" aria-labelledby="backupCheckTitle">
+    <div class="dash-card-head">
+      <span class="dash-card-title" id="backupCheckHead">Backup readiness check</span>
+      <span class="dash-card-sub">In memory only · no writes</span>
+    </div>
+    <p class="dash-card-sub" id="backupCheckHint">Choose an encrypted backup and enter its passphrase or recovery phrase. The file is decrypted only in this browser; nothing is imported or uploaded, and file names are never shown.</p>
+    <div class="backup-check-controls">
+      <div class="backup-check-field">
+        <label for="backupCheckFile">Encrypted backup</label>
+        <input type="file" id="backupCheckFile" accept=".json,application/json" aria-describedby="backupCheckHint">
+      </div>
+      <div class="backup-check-field">
+        <label for="backupCheckSecret">Passphrase or recovery phrase</label>
+        <input type="password" id="backupCheckSecret" autocomplete="off" spellcheck="false" aria-describedby="backupCheckHint">
+      </div>
+      <button type="button" class="calc-btn" id="backupCheckBtn">Check backup</button>
+      <button type="button" class="outline" id="backupCheckClearBtn">Clear</button>
+    </div>
+    <p class="dash-card-sub" id="backupCheckStatus" role="status" aria-live="polite" tabindex="-1">Choose an encrypted backup to check.</p>
+    <p class="error" id="backupCheckError" role="alert" aria-live="polite" tabindex="-1"></p>
+    <div id="backupCheckResults" hidden>
+      <ul class="backup-check-findings" id="backupCheckFindings" role="list" aria-live="polite"></ul>
+      <p class="dash-card-sub backup-check-note" id="backupCheckNote"></p>
+    </div>
+    <details class="backup-check-disclosure">
+      <summary>How is this handled?</summary>
+      <p class="dash-card-sub">Decryption happens only in this browser. The check never claims a backup is recent, never imports records, and shows no names, notes, ids, amounts or dates. Nothing is saved, exported or uploaded.</p>
+    </details>
+  </div>
 </main>
 
 <footer>
@@ -1250,55 +1285,57 @@
 
 <script src="../assets/js/theme.js"></script>
 <script src="../assets/js/currency.js"></script>
-<script src="../assets/js/store.js?v=62"></script>
+<script src="../assets/js/store.js?v=63"></script>
 <script src="../assets/js/crypto.js"></script>
-<script src="../assets/js/auth.js?v=62"></script>
-<script src="../assets/js/analytics.js?v=62"></script>
-<script src="../assets/js/data-provider.js?v=62"></script>
-<script src="../assets/js/finance.js?v=62"></script>
-<script src="../assets/js/allocation-check.js?v=62"></script>
-<script src="../assets/js/dashboard-allocation.js?v=62"></script>
-<script src="../assets/js/cashflow-forecast.js?v=62"></script>
-<script src="../assets/js/dashboard-cashflow.js?v=62"></script>
-<script src="../assets/js/plan.js?v=62"></script>
-<script src="../assets/js/app.js?v=62"></script>
-<script src="../assets/js/sw-register.js?v=62"></script>
-<script src="../assets/js/modal.js?v=62"></script>
-<script src="../assets/js/net-worth-trajectory.js?v=62"></script>
-<script src="../assets/js/dashboard-overview.js?v=62"></script>
-<script src="../assets/js/dashboard-nav.js?v=62"></script>
-<script src="../assets/js/dashboard-budget.js?v=62"></script>
-<script src="../assets/js/dashboard-insights.js?v=62"></script>
-<script src="../assets/js/dashboard.js?v=62"></script>
-<script src="../assets/js/dashboard-records.js?v=62"></script>
-<script src="../assets/js/alerts.js?v=62"></script>
-<script src="../assets/js/dashboard-alerts.js?v=62"></script>
-<script src="../assets/js/transaction-checkup.js?v=62"></script>
-<script src="../assets/js/dashboard-checkup.js?v=62"></script>
-<script src="../assets/js/cashflow-health.js?v=62"></script>
-<script src="../assets/js/dashboard-cashflow-health.js?v=62"></script>
-<script src="../assets/js/data-check.js?v=62"></script>
-<script src="../assets/js/dashboard-data-check.js?v=62"></script>
-<script src="../assets/js/debt-planner.js?v=62"></script>
-<script src="../assets/js/dashboard-debt.js?v=62"></script>
-<script src="../assets/js/dashboard-holdings.js?v=62"></script>
-<script src="../assets/js/statement-parsers.js?v=62"></script>
-<script src="../assets/js/statement-pdf.js?v=62"></script>
-<script src="../assets/js/category-rules.js?v=62"></script>
-<script src="../assets/js/statement-import.js?v=62"></script>
-<script src="../assets/js/dashboard-plan.js?v=62"></script>
-<script src="../assets/js/calculator-runs.js?v=62"></script>
-<script src="../assets/js/account-tools.js?v=62"></script>
-<script src="../assets/js/scenario-simulator.js?v=62"></script>
-<script src="../assets/js/dashboard-scenario.js?v=62"></script>
-<script src="../assets/js/tax-planner.js?v=62"></script>
-<script src="../assets/js/dashboard-tax.js?v=62"></script>
-<script src="../assets/js/goal-pace.js?v=62"></script>
-<script src="../assets/js/dashboard-pace.js?v=62"></script>
-<script src="../assets/js/report-builder.js?v=62"></script>
-<script src="../assets/js/dashboard-reports.js?v=62"></script>
-<script src="../assets/js/dashboard-rules.js?v=62"></script>
-<script src="../assets/js/household-merge.js?v=62"></script>
-<script src="../assets/js/dashboard-household.js?v=62"></script>
+<script src="../assets/js/auth.js?v=63"></script>
+<script src="../assets/js/analytics.js?v=63"></script>
+<script src="../assets/js/data-provider.js?v=63"></script>
+<script src="../assets/js/finance.js?v=63"></script>
+<script src="../assets/js/allocation-check.js?v=63"></script>
+<script src="../assets/js/dashboard-allocation.js?v=63"></script>
+<script src="../assets/js/cashflow-forecast.js?v=63"></script>
+<script src="../assets/js/dashboard-cashflow.js?v=63"></script>
+<script src="../assets/js/plan.js?v=63"></script>
+<script src="../assets/js/app.js?v=63"></script>
+<script src="../assets/js/sw-register.js?v=63"></script>
+<script src="../assets/js/modal.js?v=63"></script>
+<script src="../assets/js/net-worth-trajectory.js?v=63"></script>
+<script src="../assets/js/dashboard-overview.js?v=63"></script>
+<script src="../assets/js/dashboard-nav.js?v=63"></script>
+<script src="../assets/js/dashboard-budget.js?v=63"></script>
+<script src="../assets/js/dashboard-insights.js?v=63"></script>
+<script src="../assets/js/dashboard.js?v=63"></script>
+<script src="../assets/js/dashboard-records.js?v=63"></script>
+<script src="../assets/js/alerts.js?v=63"></script>
+<script src="../assets/js/dashboard-alerts.js?v=63"></script>
+<script src="../assets/js/transaction-checkup.js?v=63"></script>
+<script src="../assets/js/dashboard-checkup.js?v=63"></script>
+<script src="../assets/js/cashflow-health.js?v=63"></script>
+<script src="../assets/js/dashboard-cashflow-health.js?v=63"></script>
+<script src="../assets/js/data-check.js?v=63"></script>
+<script src="../assets/js/dashboard-data-check.js?v=63"></script>
+<script src="../assets/js/backup-check.js?v=63"></script>
+<script src="../assets/js/dashboard-backup-check.js?v=63"></script>
+<script src="../assets/js/debt-planner.js?v=63"></script>
+<script src="../assets/js/dashboard-debt.js?v=63"></script>
+<script src="../assets/js/dashboard-holdings.js?v=63"></script>
+<script src="../assets/js/statement-parsers.js?v=63"></script>
+<script src="../assets/js/statement-pdf.js?v=63"></script>
+<script src="../assets/js/category-rules.js?v=63"></script>
+<script src="../assets/js/statement-import.js?v=63"></script>
+<script src="../assets/js/dashboard-plan.js?v=63"></script>
+<script src="../assets/js/calculator-runs.js?v=63"></script>
+<script src="../assets/js/account-tools.js?v=63"></script>
+<script src="../assets/js/scenario-simulator.js?v=63"></script>
+<script src="../assets/js/dashboard-scenario.js?v=63"></script>
+<script src="../assets/js/tax-planner.js?v=63"></script>
+<script src="../assets/js/dashboard-tax.js?v=63"></script>
+<script src="../assets/js/goal-pace.js?v=63"></script>
+<script src="../assets/js/dashboard-pace.js?v=63"></script>
+<script src="../assets/js/report-builder.js?v=63"></script>
+<script src="../assets/js/dashboard-reports.js?v=63"></script>
+<script src="../assets/js/dashboard-rules.js?v=63"></script>
+<script src="../assets/js/household-merge.js?v=63"></script>
+<script src="../assets/js/dashboard-household.js?v=63"></script>
 </body>
 </html>

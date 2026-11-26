@@ -113,6 +113,9 @@ Decision details: `PLAN-mobile-sync.md`.
       or amounts; it makes no writes, no auto-fix, no external calls, no uploads and no analytics
       events; review prompts are not advice. No backup-recency or backup-verification claim is made.
 
+## 🧭 Product direction (v63 · 2026-11-26 · shipped)
+- [x] **Backup readiness check** — decrypt-only, on-device verification of one selected encrypted backup with its passphrase **or** 24-word phrase; shows only schema version, per-store record counts and the total, plus fixed count-only review prompts. Nothing is imported, written, uploaded, logged or counted in analytics; wrong or tampered secrets, plaintext JSON and oversized files produce generic errors; inputs are cleared after each attempt. No names, notes, amounts, ids, file names, profile names, exact dates or secrets are shown, and it never claims a backup is recent (no persisted export marker).
+
 ## 🔜 Next tools (marked "Soon" on the site)
 - (none — all five tools live. Roadmap ideas welcome.)
 

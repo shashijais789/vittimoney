@@ -177,6 +177,13 @@ only to that user.
   weights; the profile selector is an unsaved local what-if; loans and gold/other holdings are context
   only. It writes nothing; no external calls, uploads or analytics events; shows no account, holding
   or loan names, notes, raw ids or other profile data.
+- ✅ **Backup readiness check (v63 · shipped)** — exact boundary: a decrypt-only, on-device verification
+  of one selected encrypted backup using its passphrase **or** 24-word phrase. Output is limited to the
+  schema version, per-store record counts and the total, plus fixed count-only review prompts; no record
+  content. It imports nothing, writes nothing, uploads nothing, logs nothing and counts nothing in
+  analytics; wrong or tampered secrets, plaintext JSON and oversized files yield only generic errors,
+  and inputs are cleared after each attempt. It shows no names, notes, amounts, ids, file names, profile
+  names, exact dates or secrets, and never claims a backup is recent because no export marker is persisted.
 - **Anomaly detection** — category spend >2× trailing 3-month median, refunds matched to spends,
   duplicate charges, forgotten subscriptions.
 - **Progress narrative** — "FiRE targetgap fell by ₹X this month because you saved ₹Y and markets added
@@ -333,7 +340,7 @@ CSP unchanged except explicit reviewed additions, INR default, no tracking SDKs.
 1. ✅ P0 recovery phrase, encrypted backup, idle timeout and cross-tab lock are implemented and gated.
 2. ✅ Recurring detection, 90-day forecast, weekly briefing, local alerts and household preview are
    implemented against encrypted on-device records.
-3. ✅ v62 ships a read-only data check (count-only review prompts, no writes or external calls) with
+3. ✅ v63 ships a decrypt-only backup readiness check (count-only output, no import or writes) with
    pure-module tests, an accessible dashboard card and E2E coverage. Next: pick another §5 insight.
 4. Keep Neon/analytics, Google signup and native mobile paused as decided.
 

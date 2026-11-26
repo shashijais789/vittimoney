@@ -1,6 +1,6 @@
 # VittiMoney
 
-**The private money workspace.** Track accounts, transactions, budgets, goals, loans and investments in one encrypted view; run India-first FIRE, SIP, tax and loan calculators against your own numbers; compare avalanche/snowball debt payoff plans from your saved loans; explore local what-if scenarios with a fan chart; compare old vs new tax regimes with deduction headroom; check goal pace and emergency-fund runway; build custom reports with encrypted saved views; apply reviewable categorisation rules to imported statement rows; preview a household view by merging two encrypted backups in memory only; follow a 6/24-month net-worth trajectory with an honest “what changed” split; review a local transaction check-up for possible duplicate charges and stale recurring payments; check an illustrative allocation mix against your saved risk profile; see a three-month cash-flow health scorecard; review a read-only on-device data check; and get a weekly on-device briefing, local spending alerts and a clear next action. Profiles auto-lock after 30 minutes of inactivity and a lock in one tab signs out the others.
+**The private money workspace.** Track accounts, transactions, budgets, goals, loans and investments in one encrypted view; run India-first FIRE, SIP, tax and loan calculators against your own numbers; compare avalanche/snowball debt payoff plans from your saved loans; explore local what-if scenarios with a fan chart; compare old vs new tax regimes with deduction headroom; check goal pace and emergency-fund runway; build custom reports with encrypted saved views; apply reviewable categorisation rules to imported statement rows; preview a household view by merging two encrypted backups in memory only; follow a 6/24-month net-worth trajectory with an honest “what changed” split; review a local transaction check-up for possible duplicate charges and stale recurring payments; check an illustrative allocation mix against your saved risk profile; see a three-month cash-flow health scorecard; review a read-only on-device data check; verify an encrypted backup locally without importing it; and get a weekly on-device briefing, local spending alerts and a clear next action. Profiles auto-lock after 30 minutes of inactivity and a lock in one tab signs out the others.
 
 ## Privacy model
 
@@ -23,6 +23,13 @@
   amounts; it makes no writes, no auto-fix, no external calls, no uploads and no analytics events.
   Review prompts are not advice. No backup-recency or backup-verification claim is made — no persisted
   export marker exists.
+- **Shipped in v63 (Nov 2026): Backup readiness check** — a decrypt-only, on-device verification of one
+  selected encrypted backup with its passphrase **or** 24-word phrase. It shows only the backup's schema
+  version, per-store record counts and the total, plus fixed count-only review prompts; nothing is
+  imported, written, uploaded, logged or counted in analytics. Wrong or tampered secrets, plaintext JSON
+  and oversized files produce generic errors, and inputs are cleared after each attempt. No names, notes,
+  amounts, ids, file names, profile names, exact dates or secrets are shown, and it never claims a backup
+  is recent — there is no persisted export marker.
 - Analytics are opt-in, device-only and contain no personal information. Nothing you type is sent anywhere. There are no third-party scripts, trackers or analytics beacons. As of Nov 2026, Google Fonts is the only third-party asset request; it receives the visitor's IP and Referer for font CSS/files, never financial input.
 
 ## Run locally
@@ -50,7 +57,7 @@ npm test
 
 1. `npm run test:static` — JS parsing, HTML/CSP/link checks, version consistency and `git diff --check`.
 2. `npm run test:contract` — Node contract tests for the remote API adapter and server (40 tests).
-3. `npm run test:e2e` — Playwright end-to-end coverage of auth, session locking, recovery, backups, decrypt-only preview, import UX, dashboards, net-worth trajectory, transaction check-up, allocation check, cash-flow health, data check, local alerts, debt payoff planning, what-if scenarios, tax planning, goal pacing, custom reports, categorisation rules, export safety, cross-profile data ownership, calculators, accessibility and public pages (247 tests).
+3. `npm run test:e2e` — Playwright end-to-end coverage of auth, session locking, recovery, backups, decrypt-only preview and verification, import UX, dashboards, net-worth trajectory, transaction check-up, allocation check, cash-flow health, data check, backup readiness check, local alerts, debt payoff planning, what-if scenarios, tax planning, goal pacing, custom reports, categorisation rules, export safety, cross-profile data ownership, calculators, accessibility and public pages (255 tests).
 
 Playwright defaults to one worker for deterministic artifact cleanup. Override with `VM_TEST_WORKERS` on larger runners.
 
@@ -67,6 +74,7 @@ Playwright defaults to one worker for deterministic artifact cleanup. Override w
 - `assets/js/allocation-check.js` / `dashboard-allocation.js` — illustrative bucket-range math from encrypted records and a read-only renderer with an unsaved profile selector; loans and unclassified holdings stay context only.
 - `assets/js/cashflow-health.js` / `dashboard-cashflow-health.js` — injected-date math for three complete months of recorded income/expense averages, savings-rate and volatility bands, plus a read-only renderer that shows no notes, account names, raw ids or categories.
 - `assets/js/data-check.js` / `dashboard-data-check.js` — count-only, on-device record-integrity review from encrypted accounts, transactions, import batches and snapshots, with a read-only renderer that never shows record content.
+- `assets/js/backup-check.js` / `dashboard-backup-check.js` — decrypt-only summary of an encrypted backup's schema and per-store counts; the renderer verifies with `decodeEncryptedBackup()` and never imports, writes or shows record content.
 - `assets/js/alerts.js` / `dashboard-alerts.js` — pure on-device alert rules and their dashboard renderer.
 - `assets/js/debt-planner.js` / `dashboard-debt.js` — pure payoff scenarios and their dashboard renderer.
 - `assets/js/scenario-simulator.js` / `dashboard-scenario.js` — pure what-if projections and their accessible fan-chart renderer.
