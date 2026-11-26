@@ -86,6 +86,51 @@
     return ok(event !== null, 'Cr band should be accepted');
   });
 
+  await check('exact money amounts are rejected as bands', async function () {
+    for (const field of ['incomeBand', 'taxBand', 'fireTargetBand', 'fireGapBand']) {
+      for (const value of ['₹123456', '123456', '₹2500000', '99999']) {
+        const event = await Analytics.capture('finance_snapshot', { [field]: value });
+        ok(event === null, field + ' accepted exact amount ' + value);
+      }
+    }
+    return 'exact amounts rejected';
+  });
+
+  await check('explicit money ranges and plus bands are accepted', async function () {
+    const event = await Analytics.capture('finance_snapshot', {
+      incomeBand: '₹50k–₹1L',
+      taxBand: '₹10k-₹25k',
+      fireTargetBand: '₹2.5Cr+',
+      fireGapBand: '₹0-₹10k',
+      savingsRateBand: '20-30%'
+    });
+    return ok(event !== null, 'explicit bands should be accepted');
+  });
+
+  await check('number-shaped values are rejected inside band maps', async function () {
+    const badMaps = [
+      ['finance_snapshot', { expenseBands: { housing: '123456' } }],
+      ['finance_snapshot', { expenseBands: { housing: '₹123456' } }],
+      ['allocation_event', { bucketMixBands: { equity: '40' } }],
+      ['calculator_run', { inputBands: { income: '₹2500000' } }],
+      ['calculator_run', { outputBands: { growth: '50000' } }]
+    ];
+    for (const [type, raw] of badMaps) {
+      const event = await Analytics.capture(type, raw);
+      ok(event === null, 'bad band map accepted: ' + JSON.stringify(raw));
+    }
+    return 'exact values inside band maps rejected';
+  });
+
+  await check('legitimate calculator band maps are still accepted', async function () {
+    const event = await Analytics.capture('calculator_run', {
+      tool: 'sip-goal',
+      inputBands: { monthlySip: '₹10k-₹25k', expectedReturn: '10-20%' },
+      outputBands: { corpus: '₹1Cr+', growth: '₹50L-₹1Cr' }
+    });
+    return ok(event !== null, 'calculator band maps should be accepted');
+  });
+
   await check('withdraw clears events and rotates id', async function () {
     const beforeId = (await Analytics.getConsent()).analyticsId;
     await Analytics.withdraw();

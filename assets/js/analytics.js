@@ -15,8 +15,12 @@
   const KEY_RE = /^[a-zA-Z][a-zA-Z0-9_-]{0,31}$/;
   const PERIOD_RE = /^\d{4}-\d{2}$/;
   const AGE_BAND_RE = /^\d{1,2}-\d{1,2}$|^\d{2}\+$/;
-  const MONEY_BAND_RE = /^₹?\d+(?:\.\d+)?(?:k|L|Cr)?(?:-₹?\d+(?:\.\d+)?(?:k|L|Cr)?|\+)?(?:\s*\/\s*month)?$/;
-  const PERCENT_BAND_RE = /^\d+(?:\.\d+)?-\d+(?:\.\d+)?%?$|^\d+(?:\.\d+)?%?\+?$/;
+  // VMFinance.bandMoney only emits ranges ("₹50k-₹1L") or open-ended bands
+  // ("₹2.5Cr+"), never a bare amount. The separator is mandatory so an exact
+  // figure such as ₹123456 or 123456 cannot slip into an insights event.
+  const MONEY_BAND_RE = /^₹?\d+(?:\.\d+)?(?:k|L|Cr)?\s*[-–—]\s*₹?\d+(?:\.\d+)?(?:k|L|Cr)?(?:\s*\/\s*month)?$|^₹?\d+(?:\.\d+)?(?:k|L|Cr)?\+(?:\s*\/\s*month)?$/;
+  // bandPercent always includes '%'; a bare number is a count, not a rate.
+  const PERCENT_BAND_RE = /^\d+(?:\.\d+)?-\d+(?:\.\d+)?%$|^\d+(?:\.\d+)?%\+?$/;
   const COUNT_BAND_RE = /^\d+(?:-\d+|\+)?$/;
   const RULESET_RE = /^[A-Za-z0-9_-]{1,32}$/;
 
@@ -81,9 +85,11 @@
       if (!KEY_RE.test(key)) return false;
       if (allowedKeys && !allowedKeys.includes(key)) return false;
       const child = value[key];
-      const valid = (typeof child === 'string' && PERCENT_BAND_RE.test(child)) ||
-        (typeof child === 'string' && MONEY_BAND_RE.test(child)) ||
-        (typeof child === 'string' && COUNT_BAND_RE.test(child));
+      // Band maps hold money/rate bands only. COUNT_BAND_RE is deliberately
+      // not accepted here: it would let any number-shaped string through as
+      // a "band", including an exact amount.
+      const valid = typeof child === 'string' &&
+        (MONEY_BAND_RE.test(child) || PERCENT_BAND_RE.test(child));
       if (!valid) return false;
     }
     return true;

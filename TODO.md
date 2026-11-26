@@ -61,6 +61,7 @@ Decision details: `PLAN-mobile-sync.md`.
 - [x] Local in-app alerts for budget pressure, low balance, category spikes and off-pace goals
 - [x] Debt payoff planner with avalanche/snowball and extra-payment scenarios from saved loans
 - [x] Local scenario simulator with return-band fan chart and honest target disclosures
+- [x] India tax planner with old/new regime comparison, 80C/80D/NPS headroom and local what-if
 - [ ] Premium tier implementation and opaque entitlement layer (design only;
       nothing is charged yet)
 

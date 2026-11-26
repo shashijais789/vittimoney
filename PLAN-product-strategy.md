@@ -114,8 +114,9 @@ That is a defensible story for press, App Store copy and word-of-mouth.
    records, with payoff order, interest saved and a month-by-month schedule. Pure on-device math; no upload.
 8. ✅ **Scenario simulator** — "if I invest ₹5k more / retire at 55 / get a 10% raise" — reuses the FIRE,
    SIP and tax engines; shows a labelled fan chart, differing targets and local-only disclosures.
-9. **Tax planner for India** — regime comparison, 80C/80D/NPS utilisation, capital gains notes,
-   downloadable summary for the CA. Reuse `income-tax` calculator logic.
+9. ✅ **Tax planner for India** — old/new regime comparison from the encrypted snapshot, 80C/80D/NPS
+   headroom, an unsaved extra-80C what-if, and explicit capital-gains verification notes. Reuses
+   `VMFinance.tax()` instead of duplicating slabs.
 10. **Goal pacing & emergency-fund runway** — months covered, required monthly SIP, risk of miss.
 11. **Custom reports** — filter by account/category/date, save as a named local view, export CSV/PDF.
 12. **Household view** — merge two encrypted exports locally into a joint view; no shared server account.

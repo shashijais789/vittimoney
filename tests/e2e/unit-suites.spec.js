@@ -6,6 +6,7 @@ const { attachDiagnostics, stubExternal } = require('./helpers');
 const SUITES = [
   'alerts', 'analytics', 'budget', 'cashflow', 'debt-planner', 'finance', 'holdings',
   'insights', 'overview', 'plan', 'records', 'scenario-simulator', 'statement-import',
+  'tax-planner',
 ];
 
 for (const suite of SUITES) {
@@ -17,6 +18,7 @@ for (const suite of SUITES) {
 
     const summary = (await page.locator('#summary').textContent()).trim();
     const [passed, total] = summary.split(' passed')[0].split('/').map(Number);
+    expect(total, `${suite}: ${summary}`).toBeGreaterThan(0);
     expect(passed, `${suite}: ${summary}`).toBe(total);
     expect(await page.locator('#results strong').filter({ hasText: 'FAIL' }).count()).toBe(0);
     expect(errors, `${suite} console errors`).toEqual([]);

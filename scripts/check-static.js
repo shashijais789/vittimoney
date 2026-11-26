@@ -10,7 +10,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const EXPECTED_VERSION = 52;
+const EXPECTED_VERSION = 53;
 const SKIP = new Set([
   '.git', 'node_modules', 'playwright-report', 'test-results',
   'vendor', 'check-static.js',
@@ -25,7 +25,36 @@ const PURE_MODULES = [
   'assets/js/statement-parsers.js',
   'assets/js/statement-pdf.js',
   'assets/js/statement-import.js',
+  'assets/js/tax-planner.js',
 ];
+const PURE_EXTRA_TOKENS = ['document', 'window', 'setTimeout', 'setInterval', 'Date', 'indexedDB'];
+// Documented, per-token exceptions only. These modules were verified to use
+// the tokens below for local parsing/UI work, not for network or storage:
+//   alerts.js             - input.today may be a Date; parses a local-midnight Date, never reads the clock.
+//   statement-parsers.js  - window.crypto.subtle digests uploaded bytes; Dates normalise statement rows.
+//   statement-pdf.js      - injects the local pdf.js vendor script via document/window.
+//   statement-import.js   - import form UI (document/window) and default report dates.
+const PURE_TOKEN_EXCEPTIONS = {
+  'assets/js/alerts.js': ['Date'],
+  'assets/js/statement-parsers.js': ['window', 'Date'],
+  'assets/js/statement-pdf.js': ['window', 'document'],
+  'assets/js/statement-import.js': ['window', 'document', 'Date'],
+};
+
+// Match executable code, not comments or literals. The `typeof window`
+// guard, window.VM* helper/API bridge and namespace fallback used by the pure
+// math modules are allowed; any other window access is a purity regression.
+function pureCode(src) {
+  return src
+    .replace(/\btypeof\s+window\s*[!=]==?\s*(['"])undefined\1/g, 'TRUE')
+    .replace(/'(?:\\.|[^'\\])*'/g, "''")
+    .replace(/"(?:\\.|[^"\\])*"/g, '""')
+    .replace(/`(?:\\.|[^`\\])*`/g, '``')
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .replace(/\/\/[^\n]*/g, ' ')
+    .replace(/\bwindow\.VM[A-Za-z0-9_$]+\b/g, 'VM_GLOBAL')
+    .replace(/\?\s*window\s*:\s*null\b/g, '? null : null');
+}
 const failures = [];
 const VERSION_QUERY = /[?&]v=(\d+)/g;
 
@@ -78,6 +107,14 @@ for (const file of PURE_MODULES) {
   const src = fs.readFileSync(path.join(ROOT, file), 'utf8');
   const forbidden = src.match(/\b(?:fetch|XMLHttpRequest|sendBeacon|WebSocket)\s*\(|\b(?:localStorage|sessionStorage)\b/g) || [];
   if (forbidden.length) failures.push(`${file}: pure modules must not use network or browser storage (${forbidden.join(', ')})`);
+  const allowed = PURE_TOKEN_EXCEPTIONS[file] || [];
+  const code = pureCode(src);
+  const extra = PURE_EXTRA_TOKENS.filter((token) => (
+    allowed.indexOf(token) === -1 && new RegExp('\\b' + token + '\\b').test(code)
+  ));
+  if (extra.length) {
+    failures.push(`${file}: pure modules must not use DOM, timers, the clock or browser databases (${extra.join(', ')})`);
+  }
 }
 
 for (const file of htmlFiles) {

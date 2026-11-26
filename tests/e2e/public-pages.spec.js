@@ -76,6 +76,32 @@ test('public tools page has no horizontal overflow at 390px', async ({ page }) =
   expect(widths.scrollWidth, `document scrollWidth ${widths.scrollWidth} at 390px`).toBeLessThanOrEqual(widths.innerWidth + 1);
 });
 
+test('landing page explains the private workspace and links into it', async ({ page }) => {
+  const errors = attachDiagnostics(page);
+  await stubExternal(page);
+  await page.goto('/index.html');
+
+  await expect(page).toHaveTitle(/private money workspace/);
+  await expect(page.locator('h1')).toContainText('on your device');
+  await expect(page.locator('.hero-sub')).toContainText('encrypted workspace');
+  await expect(page.locator('.strip-item').nth(1)).toContainText('Real planning');
+
+  const cta = page.locator('.hero-cta a');
+  await expect(cta).toHaveCount(2);
+  await expect(cta.nth(0)).toContainText('Open your workspace');
+  await expect(cta.nth(0)).toHaveAttribute('href', 'login/index.html');
+  await expect(cta.nth(1)).toContainText('Explore the tools');
+  await expect(cta.nth(1)).toHaveAttribute('href', 'tools/index.html');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const widths = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: window.innerWidth,
+  }));
+  expect(widths.scrollWidth, `landing scrollWidth ${widths.scrollWidth} at 390px`).toBeLessThanOrEqual(widths.innerWidth + 1);
+  expect(errors).toEqual([]);
+});
+
 test('protected dashboard redirects to login with a safe return path', async ({ page }) => {
   const errors = attachDiagnostics(page);
   await stubExternal(page);

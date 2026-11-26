@@ -124,12 +124,33 @@ class LocalProvider {
     return record;
   }
 
+  // IndexedDB keys are global across profiles. Every id-keyed write or delete
+  // must go through this check before touching the row: a known id from
+  // another profile must never be decrypted, overwritten or removed. The
+  // error is intentionally generic — it is API misuse, not user-facing text.
+  async _assertOwner(storeName, id) {
+    if (!id) return null;
+    const stored = await this.store.get(storeName, id);
+    if (stored && stored.profileId !== this.auth.currentProfileId) {
+      throw new Error('Record does not belong to the current profile.');
+    }
+    return stored;
+  }
+
+  // Missing ids stay no-ops so "delete something already gone" still works.
+  async _deleteOwned(storeName, id) {
+    if (!id) return;
+    await this._assertOwner(storeName, id);
+    return this.store.delete(storeName, id);
+  }
+
   async listAccounts() {
     const stored = await this.store.getAll('accounts', 'profileId', this.auth.currentProfileId);
     return Promise.all(stored.map(s => this._decrypt(s)));
   }
 
   async saveAccount(account) {
+    await this._assertOwner('accounts', account.id);
     if (!account.id) account.id = this.crypto.generateId();
     account.profileId = this.auth.currentProfileId;
     const now = new Date().toISOString();
@@ -141,7 +162,7 @@ class LocalProvider {
   }
 
   async deleteAccount(id) {
-    await this.store.delete('accounts', id);
+    await this._deleteOwned('accounts', id);
     // Transactions are stored fully encrypted (only id + profileId are indexed),
     // so they have to be decrypted and filtered in memory — querying the
     // accountId index would always come back empty and orphan them.
@@ -166,6 +187,7 @@ class LocalProvider {
   }
 
   async saveTransaction(txn) {
+    await this._assertOwner('transactions', txn.id);
     if (!txn.id) txn.id = this.crypto.generateId();
     txn.profileId = this.auth.currentProfileId;
     const now = new Date().toISOString();
@@ -177,7 +199,7 @@ class LocalProvider {
   }
 
   async deleteTransaction(id) {
-    await this.store.delete('transactions', id);
+    await this._deleteOwned('transactions', id);
   }
 
   async listLoans() {
@@ -186,6 +208,7 @@ class LocalProvider {
   }
 
   async saveLoan(loan) {
+    await this._assertOwner('loans', loan.id);
     if (!loan.id) loan.id = this.crypto.generateId();
     loan.profileId = this.auth.currentProfileId;
     const now = new Date().toISOString();
@@ -197,7 +220,7 @@ class LocalProvider {
   }
 
   async deleteLoan(id) {
-    await this.store.delete('loans', id);
+    await this._deleteOwned('loans', id);
   }
 
   async listGoals() {
@@ -206,6 +229,7 @@ class LocalProvider {
   }
 
   async saveGoal(goal) {
+    await this._assertOwner('goals', goal.id);
     if (!goal.id) goal.id = this.crypto.generateId();
     goal.profileId = this.auth.currentProfileId;
     const now = new Date().toISOString();
@@ -217,10 +241,11 @@ class LocalProvider {
   }
 
   async deleteGoal(id) {
-    await this.store.delete('goals', id);
+    await this._deleteOwned('goals', id);
   }
 
   async _saveIn(storeName, record) {
+    await this._assertOwner(storeName, record.id);
     if (!record.id) record.id = this.crypto.generateId();
     record.profileId = this.auth.currentProfileId;
     const now = new Date().toISOString();
@@ -249,12 +274,12 @@ class LocalProvider {
     return this._decrypt(stored);
   }
   saveRun(run) { return this._saveIn('calculatorRuns', run); }
-  deleteRun(id) { return this.store.delete('calculatorRuns', id); }
+  deleteRun(id) { return this._deleteOwned('calculatorRuns', id); }
 
   // Planned investments
   listSips() { return this._listFrom('sips'); }
   saveSip(sip) { return this._saveIn('sips', sip); }
-  deleteSip(id) { return this.store.delete('sips', id); }
+  deleteSip(id) { return this._deleteOwned('sips', id); }
 
   // Budgets
   async getBudget(month) {
@@ -262,18 +287,20 @@ class LocalProvider {
     return budgets[0] || null;
   }
   saveBudget(budget) { return this._saveIn('budgets', budget); }
-  deleteBudget(id) { return this.store.delete('budgets', id); }
+  deleteBudget(id) { return this._deleteOwned('budgets', id); }
 
   // Holdings
   listHoldings() { return this._listFrom('holdings'); }
   saveHolding(h) { return this._saveIn('holdings', h); }
-  deleteHolding(id) { return this.store.delete('holdings', id); }
+  deleteHolding(id) { return this._deleteOwned('holdings', id); }
 
   // Imported documents
   listDocuments(filter) { return this._listFrom('documents', filter); }
   saveDocument(doc) { return this._saveIn('documents', doc); }
   async approveDocument(id) {
-    const stored = await this.store.get('documents', id);
+    // Reuse the ownership check's get: an id from another profile must fail
+    // here, before any decrypt with the current key can re-encrypt its row.
+    const stored = await this._assertOwner('documents', id);
     if (!stored) throw new Error('Document not found.');
     const doc = await this._decrypt(stored);
     doc.status = 'approved';
@@ -281,7 +308,7 @@ class LocalProvider {
     await this.store.put('documents', await this._encrypt(doc));
     return doc;
   }
-  deleteDocument(id) { return this.store.delete('documents', id); }
+  deleteDocument(id) { return this._deleteOwned('documents', id); }
 
   // Statement import batches live in the encrypted `documents` store. Only id
   // and profileId are indexable; batch/status/type filters are exact matches
@@ -300,7 +327,7 @@ class LocalProvider {
       // Undoing an import removes only the account row it created. The public
       // deleteAccount() cascade is for an explicit user delete: using it here
       // would silently erase transactions the user added after the import.
-      accounts: (id) => this.store.delete('accounts', id),
+      accounts: (id) => this._deleteOwned('accounts', id),
       transactions: (id) => this.deleteTransaction(id),
       loans: (id) => this.deleteLoan(id),
       holdings: (id) => this.deleteHolding(id)
@@ -456,7 +483,7 @@ class LocalProvider {
     return this._saveIn('documents', batch);
   }
 
-  deleteImportBatch(id) { return this.store.delete('documents', id); }
+  deleteImportBatch(id) { return this._deleteOwned('documents', id); }
 
   // Monthly snapshots. A baseline drives the FIRE plan; net-worth records are
   // a separate history used only by the dashboard trend. Both stay encrypted
@@ -479,12 +506,12 @@ class LocalProvider {
   saveNetWorthSnapshot(s) {
     return this._saveIn('snapshots', Object.assign({}, s, { kind: 'networth' }));
   }
-  deleteSnapshot(id) { return this.store.delete('snapshots', id); }
+  deleteSnapshot(id) { return this._deleteOwned('snapshots', id); }
 
   // Categorisation rules
   listCategoryRules() { return this._listFrom('categoryRules'); }
   saveCategoryRule(r) { return this._saveIn('categoryRules', r); }
-  deleteCategoryRule(id) { return this.store.delete('categoryRules', id); }
+  deleteCategoryRule(id) { return this._deleteOwned('categoryRules', id); }
 
   async exportAll() {
     const profile = this.auth.currentProfile;
