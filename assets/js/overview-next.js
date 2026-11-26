@@ -182,10 +182,10 @@
     return card(
       'verifyBackup',
       'Verify an encrypted backup',
-      'This card appears on every Overview because VittiMoney stores no export date.',
+      'This card appears on every Overview because VittiMoney stores no export date on this device.',
       '#backupCheckSection',
       'Verify backup',
-      'The check decrypts one file locally and imports nothing. No backup recency is claimed.'
+      'The check runs locally on this device and imports nothing. No backup recency is claimed.'
     );
   }
 
@@ -203,27 +203,27 @@
       cards.push(card(
         'firstAccount',
         'Add your first account',
-        'This card appears because no accounts are saved on this device.',
+        'Add accounts on this device to see your net worth here.',
         '#accountsSection',
         'Add account',
-        'Account balances feed your net worth on this device.'
+        'Balances you enter stay on this device and feed your net worth.'
       ));
     } else if (!hasRows) {
       cards.push(card(
         'firstTransaction',
         'Record a transaction',
-        'This card appears because accounts are saved but no income or expense is recorded.',
+        'Record income or expenses on this device so local cash-flow views can build.',
         '#transactionsSection',
         'Record transaction',
-        'Recorded income and expenses are used by local cash-flow views.'
+        'Recorded entries are used only to build local cash-flow views on this device.'
       ));
     } else {
-      const why = 'This card uses counts only. It shows no advice, benchmark, names, notes or amounts.';
+      const why = 'This card uses counts only. It shows no advice, benchmark, names, notes or amounts (on this device).';
       if (complete) {
         cards.push(card(
           'cashflow',
           'Review cash-flow health',
-          'Three complete months are recorded locally.',
+          'Three complete months of recorded data are available locally.',
           '#cashflowHealthSection',
           'Review locally',
           why

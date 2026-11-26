@@ -43,7 +43,7 @@
     eq(scenarios.fresh.length, 2);
     eq(scenarios.fresh[0].id, 'firstAccount');
     eq(scenarios.fresh[0].title, 'Add your first account');
-    eq(scenarios.fresh[0].detail, 'This card appears because no accounts are saved on this device.');
+    eq(scenarios.fresh[0].detail, 'Add accounts on this device to see your net worth here.');
     eq(scenarios.fresh[0].href, '#accountsSection');
     eq(scenarios.fresh[0].cta, 'Add account');
     eq(scenarios.fresh[1].id, 'verifyBackup');
@@ -55,7 +55,7 @@
     eq(scenarios.accounts[0].id, 'firstTransaction');
     eq(scenarios.accounts[0].title, 'Record a transaction');
     eq(scenarios.accounts[0].detail,
-      'This card appears because accounts are saved but no income or expense is recorded.');
+      'Record income or expenses on this device so local cash-flow views can build.');
     eq(scenarios.accounts[0].href, '#transactionsSection');
     eq(scenarios.accounts[0].cta, 'Record transaction');
     return eq(scenarios.accounts[1].id, 'verifyBackup');
@@ -71,7 +71,7 @@
 
   check('complete history shows the review card', function () {
     eq(scenarios.complete[0].title, 'Review cash-flow health');
-    eq(scenarios.complete[0].detail, 'Three complete months are recorded locally.');
+    eq(scenarios.complete[0].detail, 'Three complete months of recorded data are available locally.');
     eq(scenarios.complete[0].cta, 'Review locally');
     return eq(scenarios.complete[1].id, 'verifyBackup');
   });
