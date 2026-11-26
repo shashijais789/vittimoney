@@ -3,7 +3,7 @@
 
 const { test, expect } = require('@playwright/test');
 const {
-  PROFILE, attachDiagnostics, stubExternal,
+  PROFILE, attachDiagnostics, stubExternal, showAllScreens,
   lockToLogin, unlockProfile, openDeleteForm, deleteProfile, openDashboard, addAccount, addTransaction,
 } = require('./helpers');
 
@@ -63,6 +63,8 @@ async function createFromLogin(page, opts = {}) {
   const phrase = await reachRecovery(page, opts);
   await confirmRecovery(page, phrase);
   await finishOnboarding(page, opts);
+  // v65 defaults to Overview; local suites expect the legacy all-sections view.
+  await showAllScreens(page);
   return phrase;
 }
 

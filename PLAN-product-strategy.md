@@ -189,6 +189,14 @@ only to that user.
   requests** (no Google Fonts, no tracking/analytics, no cloud activation) and no financial logic changed.
   The static host still sees ordinary page requests and IPs in server logs, nothing typed is sent anywhere,
   and no claim of zero network metadata is made.
+- ✅ **Dashboard views (v65 · shipped).** Exact boundary: `dashboard/index.html` gains a `#dashScreens` nav
+  with a calm default Overview (net-worth hero, monthly snapshots, local alerts) and dedicated Money,
+  Records, Planning and Vault views holding the detail work; a legacy "All sections" view remains. This is
+  presentation/IA only: no new physical pages, no new data stores, no financial logic changed, no writes,
+  no network calls, no remote analytics and no third-party assets. All existing section ids, deep links
+  (e.g. `#holdingsSection`) and the grouped `#dashRail` section index still work; view state is a URL hash
+  (`#screen=name`) plus a per-tab session preference. Every screen stays on-device and local-only, nothing
+  is sent anywhere, and the v64 static-host/IP caveat still applies — no claim of zero network metadata.
 - **Anomaly detection** — category spend >2× trailing 3-month median, refunds matched to spends,
   duplicate charges, forgotten subscriptions.
 - **Progress narrative** — "FiRE targetgap fell by ₹X this month because you saved ₹Y and markets added
@@ -345,8 +353,9 @@ CSP unchanged except explicit reviewed additions, INR default, no tracking SDKs.
 1. ✅ P0 recovery phrase, encrypted backup, idle timeout and cross-tab lock are implemented and gated.
 2. ✅ Recurring detection, 90-day forecast, weekly briefing, local alerts and household preview are
    implemented against encrypted on-device records.
-3. ✅ v64 ships local-first typography with zero third-party asset requests, verified offline font
-   coverage and E2E zero-off-origin assertions. Next: pick another §5 insight.
+3. ✅ v64 shipped local-first typography with zero third-party asset requests and verified offline font
+   coverage; v65 ships the dashboard view split — Overview/Money/Records/Planning/Vault with legacy
+   "All sections" and deep links preserved, and no financial logic changed.
 4. Keep Neon/analytics, Google signup and native mobile paused as decided.
 
 Owner input still needed only for: brand/pricing sign-off, IAP or licence provider, and authorising a

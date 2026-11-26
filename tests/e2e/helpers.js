@@ -26,6 +26,25 @@ async function stubExternal(page) {
   // Intentionally empty.
 }
 
+// v65 splits the dashboard into focused views. Existing suites were written
+// against the single long page, so opt this tab into "All sections" after any
+// flow that lands on (or reopens) the dashboard. Use the session preference
+// instead of a hash: a `#screen=` hash would leak into auth redirect URLs and
+// make legacy deep-link assertions brittle. Clear any screen hash left by a
+// previous view switch, but keep real `#sectionId` hashes intact.
+async function showAllScreens(page) {
+  await page.evaluate(() => {
+    try { sessionStorage.setItem('vm_dashboard_view', 'all'); } catch (e) { /* file:// */ }
+    if (/^#screen=/.test(location.hash)) {
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* file:// */ }
+    }
+    if (window.VMScreens && typeof window.VMScreens.activate === 'function') {
+      window.VMScreens.activate('all');
+    }
+  });
+  await expect(page.locator('#dashScreens button[data-screen="all"][aria-current="page"]')).toBeVisible();
+}
+
 // Create a profile from the login page that is already open. Used for the
 // second profile in isolation tests; the first profile keeps the approved
 // Shashi / 12345678 credentials from PROFILE.
@@ -71,6 +90,7 @@ async function createProfileFromLogin(page, opts = {}) {
   await page.click('#onboardingBtn');
   await page.waitForURL(/\/dashboard\/index\.html/);
   await expect(page.locator('#welcomeTitle')).toHaveText('Hi, ' + name);
+  await showAllScreens(page);
 }
 
 async function createProfile(page, opts = {}) {
@@ -93,6 +113,7 @@ async function unlockProfile(page, { name, passphrase = PROFILE.passphrase }) {
   await page.click('#unlockBtn');
   await page.waitForURL(/\/dashboard\/index\.html/);
   await expect(page.locator('#welcomeTitle')).toHaveText('Hi, ' + name);
+  await showAllScreens(page);
 }
 
 async function openDeleteForm(page) {
@@ -110,6 +131,7 @@ async function deleteProfile(page, passphrase) {
 async function openDashboard(page) {
   await page.goto('/dashboard/index.html');
   await expect(page.locator('#welcomeTitle')).toBeVisible();
+  await showAllScreens(page);
 }
 
 async function addAccount(page, { name = 'HDFC Savings', type = 'bank', balance = '100000' } = {}) {
@@ -138,6 +160,7 @@ module.exports = {
   PROFILE,
   attachDiagnostics,
   stubExternal,
+  showAllScreens,
   createProfile,
   createProfileFromLogin,
   lockToLogin,

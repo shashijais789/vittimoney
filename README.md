@@ -33,6 +33,17 @@
   amounts, ids, file names, profile names, exact dates or secrets are shown, and it never claims a backup
   is recent — there is no persisted export marker.
 - **Shipped in v64 (Nov 2026): local-first typography** — Inter and JetBrains Mono are served as self-hosted `.woff2` files from this site's own origin under `assets/fonts/`, with SIL Open Font License 1.1 notices there. The site makes **zero third-party asset requests**. The static host still sees ordinary page requests and IPs in server logs, and nothing you type is sent anywhere; this is not a claim of zero network metadata.
+- **Shipped in v65 (Nov 2026): dashboard views** — `dashboard/index.html` gains a `#dashScreens` nav:
+  a calm default Overview (net-worth hero, monthly snapshots, local alerts) plus Money (cash-flow detail,
+  90-day outlook, budget, spending, cash-flow health, transaction check-up), Records (accounts, transactions,
+  reports, categorisation rules, household preview), Planning (plan summary/setup, what-if, tax planner,
+  goal pace, goals, loans, debt planner, investments, allocation check), Vault (saved runs, backup/data
+  controls, data check, backup readiness check) and a legacy "All sections" view. No new physical pages or
+  data stores: existing section ids, deep links (e.g. `#holdingsSection`) and the grouped `#dashRail` index
+  still work, with view state as a URL hash (`#screen=name`) plus a per-tab session preference. Presentation
+  only — no financial logic changed, no writes, no network calls, no remote analytics and no third-party
+  assets; every screen stays on-device and local-only, and nothing typed is sent anywhere. The v64 static-
+  host/IP caveat above still applies; this is not a claim of zero network metadata.
 - Analytics are opt-in, device-only and contain no personal information. Nothing you type is sent anywhere. There are no third-party scripts, trackers, analytics beacons or third-party asset requests.
 
 ## Run locally
@@ -60,7 +71,7 @@ npm test
 
 1. `npm run test:static` — JS parsing, HTML/CSP/link checks, version consistency and `git diff --check`.
 2. `npm run test:contract` — Node contract tests for the remote API adapter and server (40 tests).
-3. `npm run test:e2e` — Playwright end-to-end coverage of auth, session locking, recovery, backups, decrypt-only preview and verification, import UX, dashboards, net-worth trajectory, transaction check-up, allocation check, cash-flow health, data check, backup readiness check, local alerts, debt payoff planning, what-if scenarios, tax planning, goal pacing, custom reports, categorisation rules, export safety, cross-profile data ownership, calculators, accessibility, public pages and local font loading (258 tests).
+3. `npm run test:e2e` — Playwright end-to-end coverage of auth, session locking, recovery, backups, decrypt-only preview and verification, import UX, dashboards, dashboard views, net-worth trajectory, transaction check-up, allocation check, cash-flow health, data check, backup readiness check, local alerts, debt payoff planning, what-if scenarios, tax planning, goal pacing, custom reports, categorisation rules, export safety, cross-profile data ownership, calculators, accessibility, public pages and local font loading (265 tests).
 
 Playwright defaults to one worker for deterministic artifact cleanup. Override with `VM_TEST_WORKERS` on larger runners.
 

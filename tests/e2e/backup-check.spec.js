@@ -6,7 +6,7 @@
 const fs = require('fs');
 const { test, expect } = require('@playwright/test');
 const {
-  PROFILE, attachDiagnostics, stubExternal, createProfile, lockToLogin,
+  PROFILE, attachDiagnostics, stubExternal, createProfile, lockToLogin, showAllScreens,
 } = require('./helpers');
 
 const AXE_SOURCE = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
@@ -79,6 +79,9 @@ async function createProfileWithPhrase(page) {
   await page.click('#onboardingBtn');
   await page.waitForURL(/\/dashboard\/index\.html/);
   await expect(page.locator('#welcomeTitle')).toHaveText('Hi, ' + PROFILE.name);
+  // Recovery tests need the phrase, so this local wrapper mirrors the shared
+  // helper's legacy all-sections opt-in without inventing a screen hash.
+  await showAllScreens(page);
   return phrase;
 }
 
@@ -358,7 +361,7 @@ test('decode and summarize work while locked without changing state', async ({ p
   const seeded = await seedData(page);
   const backup = await page.evaluate(() => DataProvider.exportEncryptedBackup());
   await lockToLogin(page);
-  await page.addScriptTag({ url: '/assets/js/backup-check.js?v=64' });
+  await page.addScriptTag({ url: '/assets/js/backup-check.js?v=65' });
 
   const locked = await state(page);
   expect(locked.profileId).toBeNull();

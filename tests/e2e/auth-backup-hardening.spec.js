@@ -6,7 +6,7 @@
 const fs = require('fs');
 const { test, expect } = require('@playwright/test');
 const {
-  PROFILE, attachDiagnostics, stubExternal, createProfile, lockToLogin,
+  PROFILE, attachDiagnostics, stubExternal, createProfile, lockToLogin, showAllScreens,
 } = require('./helpers');
 
 const AXE_SOURCE = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
@@ -65,6 +65,8 @@ async function createProfileWithPhrase(page, opts = {}) {
   await page.click('#onboardingBtn');
   await page.waitForURL(/\/dashboard\/index\.html/);
   await expect(page.locator('#welcomeTitle')).toHaveText('Hi, ' + name);
+  // This local wrapper creates the phrase; legacy suites still need all views.
+  await showAllScreens(page);
   return phrase;
 }
 

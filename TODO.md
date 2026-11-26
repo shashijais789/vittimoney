@@ -122,6 +122,16 @@ Decision details: `PLAN-mobile-sync.md`.
       asset requests**, with no tracking/analytics, no cloud activation and no financial logic changed.
       The static host still sees ordinary page requests/IPs; no claim of zero network metadata.
 
+## 🧭 Product direction (v65 · 2026-11-26 · shipped)
+- [x] **Dashboard views** — `dashboard/index.html` gains a `#dashScreens` nav: a calm default Overview
+      (net-worth hero, monthly snapshots, local alerts) plus dedicated Money, Records, Planning and Vault
+      views for detail work, with a legacy "All sections" view. No new physical pages or data stores; all
+      existing section ids, deep links (e.g. `#holdingsSection`) and the grouped `#dashRail` index still work,
+      with view state as a URL hash (`#screen=name`) plus a per-tab session preference. Presentation only:
+      no financial logic changed, no writes, no network calls, no remote analytics and no third-party assets;
+      every screen stays on-device and local-only, nothing is sent anywhere, and no claim of zero network
+      metadata (the v64 static-host/IP caveat still applies).
+
 ## 🔜 Next tools (marked "Soon" on the site)
 - (none — all five tools live. Roadmap ideas welcome.)
 

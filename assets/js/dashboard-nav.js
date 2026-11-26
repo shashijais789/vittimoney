@@ -73,6 +73,13 @@
       link.textContent = text;
       link.addEventListener('click', (event) => {
         event.preventDefault();
+        if (window.VMScreens) {
+          const screen = window.VMScreens.screenFor(id);
+          const active = window.VMScreens.current();
+          if (screen && active !== 'all' && active !== screen) {
+            window.VMScreens.activate(screen);
+          }
+        }
         setActive(link);
         target.scrollIntoView({ block: 'start' });
         try { history.replaceState(null, '', '#' + id); } catch (e) { /* file:// */ }
@@ -106,16 +113,19 @@
   }
 
   function update() {
+    const visible = sections.filter((section) => (
+      !section.target.hidden && !section.target.closest('[hidden]')));
+    if (!visible.length) return;
     const navHeight = parseFloat(getComputedStyle(document.documentElement)
       .getPropertyValue('--nav-height')) || 68;
     const line = navHeight + rail.getBoundingClientRect().height + 20;
-    let current = sections[0].link;
+    let current = visible[0].link;
     const atBottom = window.innerHeight + window.scrollY
       >= document.documentElement.scrollHeight - 4;
     if (atBottom) {
-      current = sections[sections.length - 1].link;
+      current = visible[visible.length - 1].link;
     } else {
-      sections.forEach((section) => {
+      visible.forEach((section) => {
         if (section.target.getBoundingClientRect().top <= line) current = section.link;
       });
     }
