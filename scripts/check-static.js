@@ -10,7 +10,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const EXPECTED_VERSION = 58;
+const EXPECTED_VERSION = 59;
 const SKIP = new Set([
   '.git', 'node_modules', 'playwright-report', 'test-results',
   'vendor', 'check-static.js',
@@ -31,6 +31,7 @@ const PURE_MODULES = [
   'assets/js/statement-pdf.js',
   'assets/js/statement-import.js',
   'assets/js/tax-planner.js',
+  'assets/js/transaction-checkup.js',
 ];
 const PURE_EXTRA_TOKENS = ['document', 'window', 'setTimeout', 'setInterval', 'Date', 'indexedDB'];
 // Documented, per-token exceptions only. These modules were verified to use

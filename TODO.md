@@ -91,6 +91,13 @@ Decision details: `PLAN-mobile-sync.md`.
       growth or returns; no external calls, uploads or analytics events; no advice language; no account
       names, notes, narration or raw ids shown; INR via `VittiCurrency`.
 
+## 🧭 Product direction (v59 · 2026-11-26 · shipped)
+- [x] **Transaction check-up** — on-device review generated locally from saved encrypted transactions
+      and detected recurring series. It flags only possible duplicate charges and stale recurring
+      payments needing review, as review prompts (not advice), with no writes, no uploads, no analytics
+      and no external calls. Prompts show only category, amount, date and reason — never note, account
+      name, raw id or other profile data — with safe in-page links only.
+
 ## 🔜 Next tools (marked "Soon" on the site)
 - (none — all five tools live. Roadmap ideas welcome.)
 

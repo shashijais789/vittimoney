@@ -155,6 +155,12 @@ only to that user.
   months **estimated**; call **other change** a residual, never market growth, a market return or an
   investment gain; make no external calls and send no analytics events; use no advice language. Show no
   account names, notes, narration or raw ids, and format amounts in INR via `VittiCurrency`.
+- ✅ **Transaction check-up (v59 · shipped)** — generated on-device from saved encrypted transactions
+  and detected recurring series; flags only possible duplicate charges and stale recurring payments
+  needing review. Review prompts, not advice: no writes, no uploads, no analytics events and no
+  external calls. A prompt shows only category, amount, date and reason — never note, account name,
+  raw id or other profile data — with safe in-page links only. Refund-to-spend matching remains
+  deferred and is not part of this check-up.
 - **Cash-flow health** — 3-month average income/expense, savings rate band, volatility band.
 - **Allocation check** — compare current bucket mix (emergency / tax-saving / debt / equity) against a
   chosen risk profile; output a *range* and a nudge, never a specific investment recommendation.
@@ -314,12 +320,12 @@ CSP unchanged except explicit reviewed additions, INR default, no tracking SDKs.
 1. ✅ P0 recovery phrase, encrypted backup, idle timeout and cross-tab lock are implemented and gated.
 2. ✅ Recurring detection, 90-day forecast, weekly briefing, local alerts and household preview are
    implemented against encrypted on-device records.
-3. Next: ship one explainable on-device insight from §5 (no external calls, no advice language) with
-   pure-module tests, an accessible dashboard card and E2E coverage.
+3. ✅ v59 ships an explainable transaction check-up (no external calls, no advice language) with
+   pure-module tests, an accessible dashboard card and E2E coverage. Next: pick another §5 insight.
 4. Keep Neon/analytics, Google signup and native mobile paused as decided.
 
 Owner input still needed only for: brand/pricing sign-off, IAP or licence provider, and authorising a
-remote-analytics phase (Neon project + consent wording). None of these block action 3.
+remote-analytics phase (Neon project + consent wording). None of these block the next §5 insight.
 
 ---
 
