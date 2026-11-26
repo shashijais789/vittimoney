@@ -169,6 +169,15 @@ Decision details: `PLAN-mobile-sync.md`.
       This is not a claim of universal browser bfcache behavior or zero data in memory, and the v64
       static-host/IP caveat still applies.
 
+## 🧭 Product direction (v70 · 2026-11-26 · shipped)
+- [x] **Calculator rate validation** — blank or non-numeric rate fields now show an explicit inline
+      error instead of a silent `₹0.00`/`NaN%` result. Zero is still a valid rate and valid
+      calculations are unchanged; the SIP goal planner applies the same guard to its optional
+      inflation rate. This is a pure, local `VMFinance.validRate()` check shared by the public
+      calculators and their signed-in twins, with no new storage writes beyond normal calculator
+      use, no network calls, no uploads and no analytics. The v64 static-host/IP caveat still
+      applies.
+
 ## 🔜 Next tools (marked "Soon" on the site)
 - (none — all five tools live. Roadmap ideas welcome.)
 

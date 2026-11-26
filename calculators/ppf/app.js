@@ -90,7 +90,7 @@ const freqMonthly = document.getElementById('freqMonthly');
       errorDiv.textContent = 'PPF tenure is capped at 50 years.';
       return;
     }
-    if (rate == null || rate < 0) {
+    if (!window.VMFinance.validRate(rateInput.value)) {
       errorDiv.textContent = 'Please enter a valid interest rate.';
       return;
     }

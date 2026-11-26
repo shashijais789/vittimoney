@@ -297,11 +297,11 @@ const dirGoal = document.getElementById('dirGoal');
       errorDiv.textContent = 'Time horizon is capped at 60 years.';
       return;
     }
-    if (rate == null || rate < 0) {
+    if (!window.VMFinance.validRate(rateInput.value)) {
       errorDiv.textContent = 'Please enter a valid expected return.';
       return;
     }
-    if (inflEnabled && (infl == null || infl < 0)) {
+    if (inflEnabled && !window.VMFinance.validRate(inflInput.value)) {
       errorDiv.textContent = 'Please enter a valid inflation rate.';
       return;
     }

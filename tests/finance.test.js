@@ -223,6 +223,24 @@
     return inputs.length + ' edge inputs finite';
   });
 
+  check('validRate: blanks and non-numeric values are rejected', function () {
+    const invalid = [undefined, null, '', '   ', NaN, Infinity, -Infinity, -1,
+      'abc', '8.3abc', 'NaN', 'Infinity', {}, [], true, false];
+    if (typeof Symbol === 'function') invalid.push(Symbol('rate'));
+    invalid.forEach(function (value) {
+      eq(VMFinance.validRate(value), false);
+    });
+    return invalid.length + ' invalid values rejected';
+  });
+
+  check('validRate: zero and numeric strings are accepted', function () {
+    const valid = [0, '0', 8.3, '8.3', ' 8.3 ', 100, '1e2'];
+    valid.forEach(function (value) {
+      eq(VMFinance.validRate(value), true);
+    });
+    return valid.length + ' valid rates accepted';
+  });
+
   const passed = results.filter((r) => r.ok).length;
   document.getElementById('summary').textContent = passed + '/' + results.length + ' passed';
   document.getElementById('results').innerHTML = results.map((r) => (

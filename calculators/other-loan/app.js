@@ -119,7 +119,7 @@ function runCalculation() {
     errorDiv.textContent = 'Please enter a valid loan amount.';
     return;
   }
-  if (annualRate == null || annualRate < 0) {
+  if (!window.VMFinance.validRate(rateInput.value)) {
     errorDiv.textContent = 'Please enter a valid interest rate.';
     return;
   }

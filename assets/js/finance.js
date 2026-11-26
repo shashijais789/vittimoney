@@ -74,6 +74,17 @@
     return Number.isFinite(n) ? n : 0;
   }
 
+  // Input guard for interest/return/inflation fields. Blank, partial and
+  // non-numeric values are invalid; zero is a legitimate rate.
+  function validRate(value) {
+    if (typeof value === 'number') return Number.isFinite(value) && value >= 0;
+    if (typeof value !== 'string') return false;
+    const trimmed = value.trim();
+    if (trimmed === '') return false;
+    const n = Number(trimmed);
+    return Number.isFinite(n) && n >= 0;
+  }
+
   function clamp(v, min, max) {
     return Math.min(max, Math.max(min, num(v)));
   }
@@ -633,6 +644,7 @@
     get activeRuleset() { return activeRulesetId; },
     setRuleset(id) { getRuleset(id); activeRulesetId = id; },
     getRuleset,
+    validRate,
     tax,
     emi,
     sipFV,

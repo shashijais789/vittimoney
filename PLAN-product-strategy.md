@@ -229,6 +229,13 @@ only to that user.
   30-minute idle policy or the encrypted on-device storage model; no new plaintext secrets, network
   calls, uploads or analytics. This does not claim universal browser bfcache behavior or zero data in
   memory, and the v64 static-host/IP caveat still applies.
+- ✅ **Calculator rate validation (v70 · shipped).** Exact boundary: a pure `VMFinance.validRate()`
+  guard checks the raw interest-rate / expected-return input (and the SIP goal planner's inflation
+  rate when enabled) on the public calculators and their signed-in twins. Blank or non-numeric
+  values show an explicit inline error with no false `₹0.00`/`NaN%` result; zero remains a valid
+  rate and valid calculations are unchanged. The guard reads no DOM, clock, storage, network or
+  console; there are no new writes, external calls, uploads or analytics events, and the v64
+  static-host/IP caveat still applies.
 - **Anomaly detection** — category spend >2× trailing 3-month median, refunds matched to spends,
   duplicate charges, forgotten subscriptions.
 - **Progress narrative** — "FiRE targetgap fell by ₹X this month because you saved ₹Y and markets added
@@ -402,7 +409,11 @@ CSP unchanged except explicit reviewed additions, INR default, no tracking SDKs.
    stays blank and redirects to login. No KDF, idle-policy or storage-model change; no network,
    analytics or new plaintext secrets. No claim of universal bfcache behavior or zero data in memory,
    and the v64 static-host/IP caveat still applies.
-8. Keep Neon/analytics, Google signup and native mobile paused as decided.
+8. ✅ v70 ships calculator rate validation: blank or non-numeric rate (and optional SIP inflation)
+   inputs show an explicit error instead of `₹0.00`/`NaN%`, zero remains valid and valid calculations
+   are unchanged. The pure guard makes no DOM/clock/storage/network calls; there are no new writes,
+   uploads or analytics. The v64 static-host/IP caveat still applies.
+9. Keep Neon/analytics, Google signup and native mobile paused as decided.
 
 Owner input still needed only for: brand/pricing sign-off, IAP or licence provider, and authorising a
 remote-analytics phase (Neon project + consent wording). None of these block the next §5 insight.
