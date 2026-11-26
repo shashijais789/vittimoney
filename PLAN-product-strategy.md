@@ -213,6 +213,14 @@ only to that user.
   calls, no remote analytics and no third-party assets. Disclosure is complete (trigger state, close,
   Escape, outside click and focus return), accessible and fits 390px; the v64 static-host/IP caveat
   still applies.
+- ✅ **Spend-based budget starting point (v68 · shipped).** Exact boundary: the Monthly budget card
+  derives a descriptive starting point only from the user's own last three complete calendar months of
+  recorded, allowlisted expenses, using an injected local day. It is not advice, a target or a benchmark;
+  partial history reports honest coverage and never offers an apply action. `Use these amounts` only
+  dispatches a local prefill event into the existing budget form — no record is saved and no
+  `vm:budget-changed` event fires until the existing Save button is used. The summary has fixed keys and
+  shows no dates, notes, account names, ids or other profile data. There are no writes on view, no
+  external calls, no uploads and no analytics; the v64 static-host/IP caveat still applies.
 - **Anomaly detection** — category spend >2× trailing 3-month median, refunds matched to spends,
   duplicate charges, forgotten subscriptions.
 - **Progress narrative** — "FiRE targetgap fell by ₹X this month because you saved ₹Y and markets added
@@ -378,7 +386,10 @@ CSP unchanged except explicit reviewed additions, INR default, no tracking SDKs.
    only in global top navigation on the signed-in dashboard, ids/hashes/deep links are preserved,
    no data or network behaviour changed, and keyboard disclosure, accessibility and 390px fit are
    covered by E2E.
-6. Keep Neon/analytics, Google signup and native mobile paused as decided.
+6. ✅ v68 ships a spend-based budget starting point from the user's own last three complete months:
+   descriptive only — not advice, a target or a benchmark — with no save until the existing Save button,
+   no record content shown and no view-time writes, network calls or analytics.
+7. Keep Neon/analytics, Google signup and native mobile paused as decided.
 
 Owner input still needed only for: brand/pricing sign-off, IAP or licence provider, and authorising a
 remote-analytics phase (Neon project + consent wording). None of these block the next §5 insight.

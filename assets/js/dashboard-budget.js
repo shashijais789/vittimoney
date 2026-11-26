@@ -188,11 +188,35 @@
       }).join('');
     }
 
-    function showForm() {
+    // Prefills are advisory only: accept the seven known keys and values that
+    // are already finite, non-negative and rounded to two decimals. Nothing
+    // here writes to DataProvider; only the form's submit handler can save.
+    function validatedLimits(value) {
+      try {
+        if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+        const validated = {};
+        CATEGORIES.forEach((category) => {
+          const raw = value[category.key];
+          if (typeof raw !== 'number' && typeof raw !== 'string') return;
+          if (typeof raw === 'string' && raw.trim() === '') return;
+          const parsed = Number(raw);
+          if (!Number.isFinite(parsed) || parsed < 0) return;
+          const rounded = Math.round((parsed + Number.EPSILON) * 100) / 100;
+          if (rounded !== parsed) return;
+          validated[category.key] = parsed;
+        });
+        return validated;
+      } catch (error) {
+        return null;
+      }
+    }
+
+    function showForm(prefill) {
+      const values = validatedLimits(prefill);
       $('budgetFormTitle').textContent = budget ? 'Edit monthly budget' : 'Set monthly budget';
       $('saveBudgetBtn').textContent = budget ? 'Save changes' : 'Save';
       $('deleteBudgetBtn').style.display = budget ? '' : 'none';
-      const limits = (budget && budget.limits) || {};
+      const limits = values || ((budget && budget.limits) || {});
       CATEGORIES.forEach((category) => {
         const input = $('budget_' + category.key);
         if (input) input.value = Number(limits[category.key]) > 0 ? Number(limits[category.key]) : '';
@@ -213,8 +237,14 @@
     $('budgetPrev').addEventListener('click', () => { month = shiftMonth(month, -1); hideForm(); refresh(); });
     $('budgetNext').addEventListener('click', () => { month = shiftMonth(month, 1); hideForm(); refresh(); });
     $('budgetToday').addEventListener('click', () => { month = monthKey(); hideForm(); refresh(); });
-    $('editBudgetBtn').addEventListener('click', showForm);
-    $('editBudgetPencil').addEventListener('click', showForm);
+    $('editBudgetBtn').addEventListener('click', () => showForm());
+    $('editBudgetPencil').addEventListener('click', () => showForm());
+    document.addEventListener('vm:budget-prefill', (event) => {
+      const detail = event && event.detail;
+      const validated = validatedLimits(detail && detail.limits);
+      if (validated === null) return;
+      showForm(validated);
+    });
     $('cancelBudgetBtn').addEventListener('click', hideForm);
 
     $('budgetForm').addEventListener('submit', async (event) => {

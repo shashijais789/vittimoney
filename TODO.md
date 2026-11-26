@@ -150,6 +150,15 @@ Decision details: `PLAN-mobile-sync.md`.
       disclosure, accessibility and 390px fit are covered by E2E. The v64 static-host/IP caveat
       still applies.
 
+## 🧭 Product direction (v68 · 2026-11-26 · shipped)
+- [x] **Spend-based budget starting point** — the Monthly budget card derives a descriptive starting
+      point only from the user's own last three complete calendar months of recorded, allowlisted expenses.
+      It is not advice, a target or a benchmark; incomplete history stays honest with no apply affordance.
+      `Use these amounts` only opens the existing budget form with prefilled values — no save, no modal write,
+      no `vm:budget-changed` event until the existing Save button is used. No notes, account names, ids or
+      other profile data are shown, and there are no writes on view, no external calls, no uploads and no
+      analytics. The v64 static-host/IP caveat still applies.
+
 ## 🔜 Next tools (marked "Soon" on the site)
 - (none — all five tools live. Roadmap ideas welcome.)
 
