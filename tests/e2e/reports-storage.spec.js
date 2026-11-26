@@ -11,8 +11,8 @@ const A = { name: 'Reports A', passphrase: 'reports-pass-aaa' };
 const B = { name: 'Reports B', passphrase: 'reports-pass-bbb' };
 const OWNERSHIP_ERROR = 'Record does not belong to the current profile.';
 
-// Font CDNs are stubbed by the shared helper; any other off-origin request is
-// a test failure rather than something to silently allow.
+// Both fonts are bundled same-origin in v64; any off-origin request is a test
+// failure rather than something to silently allow.
 async function watchExternal(page) {
   const external = [];
   await page.route('**/*', async (route) => {

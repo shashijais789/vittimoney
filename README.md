@@ -2,6 +2,8 @@
 
 **The private money workspace.** Track accounts, transactions, budgets, goals, loans and investments in one encrypted view; run India-first FIRE, SIP, tax and loan calculators against your own numbers; compare avalanche/snowball debt payoff plans from your saved loans; explore local what-if scenarios with a fan chart; compare old vs new tax regimes with deduction headroom; check goal pace and emergency-fund runway; build custom reports with encrypted saved views; apply reviewable categorisation rules to imported statement rows; preview a household view by merging two encrypted backups in memory only; follow a 6/24-month net-worth trajectory with an honest “what changed” split; review a local transaction check-up for possible duplicate charges and stale recurring payments; check an illustrative allocation mix against your saved risk profile; see a three-month cash-flow health scorecard; review a read-only on-device data check; verify an encrypted backup locally without importing it; and get a weekly on-device briefing, local spending alerts and a clear next action. Profiles auto-lock after 30 minutes of inactivity and a lock in one tab signs out the others.
 
+**Local-first typography:** Inter and JetBrains Mono are self-hosted from this site's own origin, so the site makes no third-party asset requests. See the Privacy model below.
+
 ## Privacy model
 
 - As of Nov 2026, financial records stay on your device in encrypted IndexedDB. There is no cloud copy and no server-side financial database; any future cloud feature requires a separate announcement and fresh consent.
@@ -30,7 +32,8 @@
   and oversized files produce generic errors, and inputs are cleared after each attempt. No names, notes,
   amounts, ids, file names, profile names, exact dates or secrets are shown, and it never claims a backup
   is recent — there is no persisted export marker.
-- Analytics are opt-in, device-only and contain no personal information. Nothing you type is sent anywhere. There are no third-party scripts, trackers or analytics beacons. As of Nov 2026, Google Fonts is the only third-party asset request; it receives the visitor's IP and Referer for font CSS/files, never financial input.
+- **Shipped in v64 (Nov 2026): local-first typography** — Inter and JetBrains Mono are served as self-hosted `.woff2` files from this site's own origin under `assets/fonts/`, with SIL Open Font License 1.1 notices there. The site makes **zero third-party asset requests**. The static host still sees ordinary page requests and IPs in server logs, and nothing you type is sent anywhere; this is not a claim of zero network metadata.
+- Analytics are opt-in, device-only and contain no personal information. Nothing you type is sent anywhere. There are no third-party scripts, trackers, analytics beacons or third-party asset requests.
 
 ## Run locally
 
@@ -57,7 +60,7 @@ npm test
 
 1. `npm run test:static` — JS parsing, HTML/CSP/link checks, version consistency and `git diff --check`.
 2. `npm run test:contract` — Node contract tests for the remote API adapter and server (40 tests).
-3. `npm run test:e2e` — Playwright end-to-end coverage of auth, session locking, recovery, backups, decrypt-only preview and verification, import UX, dashboards, net-worth trajectory, transaction check-up, allocation check, cash-flow health, data check, backup readiness check, local alerts, debt payoff planning, what-if scenarios, tax planning, goal pacing, custom reports, categorisation rules, export safety, cross-profile data ownership, calculators, accessibility and public pages (255 tests).
+3. `npm run test:e2e` — Playwright end-to-end coverage of auth, session locking, recovery, backups, decrypt-only preview and verification, import UX, dashboards, net-worth trajectory, transaction check-up, allocation check, cash-flow health, data check, backup readiness check, local alerts, debt payoff planning, what-if scenarios, tax planning, goal pacing, custom reports, categorisation rules, export safety, cross-profile data ownership, calculators, accessibility, public pages and local font loading (258 tests).
 
 Playwright defaults to one worker for deterministic artifact cleanup. Override with `VM_TEST_WORKERS` on larger runners.
 
@@ -65,6 +68,7 @@ Playwright defaults to one worker for deterministic artifact cleanup. Override w
 
 - `index.html`, `about/`, `tools/`, `calculators/`, `dashboard/`, `login/` — public and app pages.
 - `assets/css/base.css` — shared tokens, reset, nav, footer and form primitives.
+- `assets/fonts/` — self-hosted Inter and JetBrains Mono WOFF2 files with SIL OFL 1.1 notices; no font CDN is contacted.
 - `assets/js/store.js` — IndexedDB wrapper; records are `{ id, profileId, iv, ct }` and only `id`/`profileId` are queryable.
 - `assets/js/crypto.js` — versioned key derivation, AES-GCM encryption and recovery-phrase helpers.
 - `assets/js/auth.js` / `data-provider.js` — profile/session lifecycle (idle timeout and cross-tab lock) and the only API UI code should call; `decodeEncryptedBackup()` is read-only.

@@ -184,6 +184,11 @@ only to that user.
   analytics; wrong or tampered secrets, plaintext JSON and oversized files yield only generic errors,
   and inputs are cleared after each attempt. It shows no names, notes, amounts, ids, file names, profile
   names, exact dates or secrets, and never claims a backup is recent because no export marker is persisted.
+- ✅ **Local-first typography (v64 · shipped).** Exact boundary: Inter and JetBrains Mono are self-hosted
+  as `.woff2` under `assets/fonts/` with SIL OFL 1.1 notices, so the site makes **zero third-party asset
+  requests** (no Google Fonts, no tracking/analytics, no cloud activation) and no financial logic changed.
+  The static host still sees ordinary page requests and IPs in server logs, nothing typed is sent anywhere,
+  and no claim of zero network metadata is made.
 - **Anomaly detection** — category spend >2× trailing 3-month median, refunds matched to spends,
   duplicate charges, forgotten subscriptions.
 - **Progress narrative** — "FiRE targetgap fell by ₹X this month because you saved ₹Y and markets added
@@ -340,8 +345,8 @@ CSP unchanged except explicit reviewed additions, INR default, no tracking SDKs.
 1. ✅ P0 recovery phrase, encrypted backup, idle timeout and cross-tab lock are implemented and gated.
 2. ✅ Recurring detection, 90-day forecast, weekly briefing, local alerts and household preview are
    implemented against encrypted on-device records.
-3. ✅ v63 ships a decrypt-only backup readiness check (count-only output, no import or writes) with
-   pure-module tests, an accessible dashboard card and E2E coverage. Next: pick another §5 insight.
+3. ✅ v64 ships local-first typography with zero third-party asset requests, verified offline font
+   coverage and E2E zero-off-origin assertions. Next: pick another §5 insight.
 4. Keep Neon/analytics, Google signup and native mobile paused as decided.
 
 Owner input still needed only for: brand/pricing sign-off, IAP or licence provider, and authorising a

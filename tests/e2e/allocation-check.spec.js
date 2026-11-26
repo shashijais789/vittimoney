@@ -33,13 +33,12 @@ test.beforeEach(async ({ page }) => {
   page.on('request', (request) => {
     const url = new URL(request.url(), page.url());
     if (url.protocol === 'data:' || url.protocol === 'blob:') return;
-    if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') return;
     if (url.origin !== APP_ORIGIN) offOriginRequests.push(url.href);
   });
 });
 
 function expectNoOffOrigin() {
-  expect(offOriginRequests, 'no off-origin requests except font CDN stubs').toEqual([]);
+  expect(offOriginRequests, 'no off-origin requests').toEqual([]);
 }
 
 async function expectOutOfRangeStyles(page, status) {

@@ -17,8 +17,8 @@ const OWNERSHIP_ERROR = 'Record does not belong to the current profile.';
 // axe-core is injected as a local script, so only this test file relaxes CSP.
 test.use({ bypassCSP: true });
 
-// Font CDNs are stubbed by the shared helper; any other off-origin request is
-// a test failure rather than something to silently allow.
+// Both fonts are bundled same-origin in v64; any off-origin request is a test
+// failure rather than something to silently allow.
 // dashboard/index.html currently references a rules UI module that is outside
 // this storage-only task. Keep these storage tests deterministic by serving an
 // empty module instead of letting a missing script produce a console error.

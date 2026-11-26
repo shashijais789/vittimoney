@@ -416,8 +416,8 @@ test('dashboard still works offline after one online load', async ({ context, pa
   } finally {
     await context.setOffline(false);
   }
-  // Font failures while offline are expected; only app errors matter here.
-  expect(errors.filter((e) => !/Failed to load resource/.test(e))).toEqual([]);
+  // Fonts are bundled and precached in v64, so the offline reload is clean too.
+  expect(errors, 'no console errors while offline').toEqual([]);
 });
 
 test('calculator run is saved to the unlocked dashboard', async ({ page }) => {

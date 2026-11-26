@@ -2,7 +2,7 @@
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Privacy Policy — VittiMoney</title>
 <meta name="description" content="VittiMoney privacy policy — as of Nov 2026, no tracking, no server-side accounts, and your inputs stay in your browser.">
@@ -16,12 +16,9 @@
 <meta property="og:image:alt" content="VittiMoney — your private money workspace">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
-<link rel="apple-touch-icon" href="assets/icon-180.png?v=63">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/base.css?v=63">
-<link rel="stylesheet" href="assets/css/legal.css?v=63">
+<link rel="apple-touch-icon" href="assets/icon-180.png?v=64">
+<link rel="stylesheet" href="assets/css/base.css?v=64">
+<link rel="stylesheet" href="assets/css/legal.css?v=64">
 <script src="assets/js/theme.js"></script>
 </head>
 <body>
@@ -90,7 +87,7 @@
     <p>Because we never receive your passphrase or your data, we cannot reset or recover either one. If you forget your passphrase, the only way back in is an export file you saved yourself. Keep one somewhere safe.</p>
 
     <h2>Third parties</h2>
-    <p>Google Fonts is the only third-party asset request on this site: to load Inter and JetBrains Mono, your browser requests the font CSS from fonts.googleapis.com and the font files from fonts.gstatic.com, so Google receives the IP address and Referer (the page that requested the font) for those requests. No calculator inputs or profile data are included in those requests.</p>
+    <p>As of November 2026, VittiMoney loads Inter and JetBrains Mono from its own origin, so there are no third-party asset requests. The static host still sees ordinary page requests and IP addresses in its server logs, but no calculator inputs or financial data are sent anywhere.</p>
     <p>This site is served by a static file host (GitHub Pages) which, like any web host, records routine technical logs (e.g. IP addresses and requested pages) for security and reliability. We do not use advertising trackers, analytics cookies or third-party tracking scripts.</p>
 
     <h2>Contact</h2>
@@ -104,13 +101,13 @@
 </main>
 
 <script src="assets/js/currency.js"></script>
-<script src="assets/js/store.js?v=63"></script>
+<script src="assets/js/store.js?v=64"></script>
 <script src="assets/js/crypto.js"></script>
-<script src="assets/js/auth.js?v=63"></script>
-<script src="assets/js/data-provider.js?v=63"></script>
-<script src="assets/js/analytics.js?v=63"></script>
-<script src="assets/js/app.js?v=63"></script>
-<script src="assets/js/sw-register.js?v=63"></script>
-<script src="assets/js/privacy.js?v=63"></script>
+<script src="assets/js/auth.js?v=64"></script>
+<script src="assets/js/data-provider.js?v=64"></script>
+<script src="assets/js/analytics.js?v=64"></script>
+<script src="assets/js/app.js?v=64"></script>
+<script src="assets/js/sw-register.js?v=64"></script>
+<script src="assets/js/privacy.js?v=64"></script>
 </body>
 </html>

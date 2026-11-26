@@ -175,9 +175,8 @@ function watchRequests(page) {
 
 function expectNoExternalRequests(requests) {
   const local = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//;
-  const fonts = /^https:\/\/(fonts\.googleapis|fonts\.gstatic)\.com\//;
-  const external = requests.filter((url) => !local.test(url) && !fonts.test(url));
-  expect(external, 'unexpected non-font network requests').toEqual([]);
+  const external = requests.filter((url) => !local.test(url));
+  expect(external, 'no off-origin requests').toEqual([]);
 }
 
 async function instrument(page) {
@@ -202,15 +201,14 @@ async function instrument(page) {
         return original.apply(this, args);
       };
     });
-    const font = /fonts\.(googleapis|gstatic)\.com/;
     const originalFetch = window.fetch;
     window.fetch = function (...args) {
-      if (!font.test(String(args[0]))) window.__bcNetwork.push(String(args[0]));
+      window.__bcNetwork.push(String(args[0]));
       return originalFetch.apply(this, args);
     };
     const originalOpen = XMLHttpRequest.prototype.open;
     XMLHttpRequest.prototype.open = function (...args) {
-      if (!font.test(String(args[1]))) window.__bcNetwork.push(String(args[1]));
+      window.__bcNetwork.push(String(args[1]));
       return originalOpen.apply(this, args);
     };
   });
@@ -360,7 +358,7 @@ test('decode and summarize work while locked without changing state', async ({ p
   const seeded = await seedData(page);
   const backup = await page.evaluate(() => DataProvider.exportEncryptedBackup());
   await lockToLogin(page);
-  await page.addScriptTag({ url: '/assets/js/backup-check.js?v=63' });
+  await page.addScriptTag({ url: '/assets/js/backup-check.js?v=64' });
 
   const locked = await state(page);
   expect(locked.profileId).toBeNull();

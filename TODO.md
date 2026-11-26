@@ -116,6 +116,12 @@ Decision details: `PLAN-mobile-sync.md`.
 ## 🧭 Product direction (v63 · 2026-11-26 · shipped)
 - [x] **Backup readiness check** — decrypt-only, on-device verification of one selected encrypted backup with its passphrase **or** 24-word phrase; shows only schema version, per-store record counts and the total, plus fixed count-only review prompts. Nothing is imported, written, uploaded, logged or counted in analytics; wrong or tampered secrets, plaintext JSON and oversized files produce generic errors; inputs are cleared after each attempt. No names, notes, amounts, ids, file names, profile names, exact dates or secrets are shown, and it never claims a backup is recent (no persisted export marker).
 
+## 🧭 Product direction (v64 · 2026-11-26 · shipped)
+- [x] **Local-first typography** — self-host Inter and JetBrains Mono `.woff2` from this site's own
+      origin under `assets/fonts/` with SIL OFL 1.1 notices/attribution; verified **zero third-party
+      asset requests**, with no tracking/analytics, no cloud activation and no financial logic changed.
+      The static host still sees ordinary page requests/IPs; no claim of zero network metadata.
+
 ## 🔜 Next tools (marked "Soon" on the site)
 - (none — all five tools live. Roadmap ideas welcome.)
 

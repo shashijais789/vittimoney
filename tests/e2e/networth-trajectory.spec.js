@@ -60,14 +60,13 @@ function trajectoryFixture() {
   return { snapshots, transactions };
 }
 
-// Font CDN requests are stubbed by the shared helper. Any other off-origin
-// request would mean the dashboard leaked data or loaded an external tracker.
+// All fonts are bundled same-origin in v64. Any off-origin request would mean
+// the dashboard leaked data or loaded an external tracker.
 function trackExternalRequests(page) {
   const external = [];
   page.on('request', (request) => {
     const url = new URL(request.url());
     if (url.hostname === '127.0.0.1' || url.hostname === 'localhost') return;
-    if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') return;
     external.push(url.href);
   });
   return external;
@@ -215,7 +214,7 @@ test('six months are the default and 24M stays local and accessible', async ({ p
   expect(await page.evaluate(() => window.__trajectoryAccess),
     'returning to 6M must also stay local').toEqual({ reads: [], writes: [] });
 
-  expect(external, 'no non-font network requests').toEqual([]);
+  expect(external, 'no off-origin requests').toEqual([]);
   expect(errors, 'no console errors').toEqual([]);
   await auditOverview(page, 'seeded net-worth trajectory');
 });
@@ -240,7 +239,7 @@ test('one snapshot draws one point and never invents intervening months', async 
   expect(note).toMatch(/snapshot|history|partial|one|single/i);
   await expect(page.locator('#overviewSpark')).toHaveAttribute('aria-label', /^Net worth.*6M/);
 
-  expect(external, 'no non-font network requests').toEqual([]);
+  expect(external, 'no off-origin requests').toEqual([]);
   expect(errors, 'no console errors').toEqual([]);
   await auditOverview(page, 'one-snapshot net-worth trajectory');
 });
@@ -273,7 +272,7 @@ test('period controls and change figures fit a 390px viewport', async ({ page })
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
     'page-level horizontal overflow at 390px').toBeLessThanOrEqual(0);
 
-  expect(external, 'no non-font network requests').toEqual([]);
+  expect(external, 'no off-origin requests').toEqual([]);
   expect(errors, 'no console errors').toEqual([]);
   await auditOverview(page, 'net-worth trajectory at 390px');
 });
@@ -297,7 +296,7 @@ test('without the pure module the six-month trend stays and controls are disable
     await expect(page.locator('#' + id)).toHaveText('—');
   }
 
-  expect(external, 'no non-font network requests').toEqual([]);
+  expect(external, 'no off-origin requests').toEqual([]);
   expect(errors, 'no console errors').toEqual([]);
   await auditOverview(page, 'fallback net-worth trajectory');
 });

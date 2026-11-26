@@ -54,9 +54,8 @@ function watchRequests(page) {
 
 function expectNoExternalRequests(requests) {
   const local = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//;
-  const fonts = /^https:\/\/(fonts\.googleapis|fonts\.gstatic)\.com\//;
-  const external = requests.filter((url) => !local.test(url) && !fonts.test(url));
-  expect(external, 'unexpected non-font network requests').toEqual([]);
+  const external = requests.filter((url) => !local.test(url));
+  expect(external, 'no off-origin requests').toEqual([]);
 }
 
 async function seedRecords(page) {

@@ -10,10 +10,7 @@ function attachDiagnostics(page) {
   const errors = [];
   page.on('console', (msg) => {
     if (msg.type() !== 'error') return;
-    const text = msg.text();
-    // Font CDN requests are stubbed to keep runs deterministic offline.
-    if (/fonts\.(googleapis|gstatic)\.com/.test(text)) return;
-    errors.push(text);
+    errors.push(msg.text());
   });
   page.on('pageerror', (err) => errors.push('Uncaught error: ' + err.message));
   // Confirmation dialogs are part of delete flows; accept them in tests.
@@ -21,11 +18,12 @@ function attachDiagnostics(page) {
   return errors;
 }
 
+// v64 ships both fonts from same-origin assets/fonts/*.woff2, so there are no
+// third-party hosts left to stub or block. Kept as an async no-op accepting
+// `page` so existing suites can keep the call without churn; zero off-origin
+// requests are now asserted directly in the specs instead.
 async function stubExternal(page) {
-  await page.route('https://fonts.googleapis.com/**', (route) =>
-    route.fulfill({ status: 200, contentType: 'text/css', body: '' }));
-  await page.route('https://fonts.gstatic.com/**', (route) =>
-    route.fulfill({ status: 200, body: '' }));
+  // Intentionally empty.
 }
 
 // Create a profile from the login page that is already open. Used for the
