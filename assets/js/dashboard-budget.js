@@ -244,6 +244,9 @@
         await DataProvider.saveBudget(record);
         hideForm();
         await refresh();
+        // Alerts depend on the current limits; keep them in sync without
+        // coupling this module to the alerts renderer.
+        document.dispatchEvent(new Event('vm:budget-changed'));
       } catch (e) {
         $('budgetError').textContent = e.message || 'Could not save budget.';
       } finally {
@@ -257,6 +260,7 @@
       await DataProvider.deleteBudget(budget.id);
       hideForm();
       await refresh();
+      document.dispatchEvent(new Event('vm:budget-changed'));
     });
 
     document.addEventListener('vm:transactions-changed', refresh);

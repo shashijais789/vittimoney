@@ -17,6 +17,7 @@
     {
       label: 'Money',
       items: [
+        ['alertsSection', 'Alerts'],
         ['cashflowSection', 'Net worth detail'],
         ['outlookSection', '90-day outlook'],
         ['budgetSection', 'Budget'],

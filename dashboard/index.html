@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/css/base.css?v=49">
-<link rel="stylesheet" href="../assets/css/app.css?v=49">
+<link rel="stylesheet" href="../assets/css/base.css?v=50">
+<link rel="stylesheet" href="../assets/css/app.css?v=50">
 </head>
 <body>
 
@@ -233,6 +233,23 @@
         <span class="dash-mini-val" id="monthNet">₹0</span>
       </div>
     </div>
+  </div>
+
+  <!-- Local-only alerts derived from the records already saved on this device -->
+  <div class="section-label-row" id="alertsSection" style="margin-top:24px">
+    <span class="section-label">Alerts</span>
+    <span class="dash-card-sub" id="alertsUpdated">Based on your records</span>
+  </div>
+  <div class="dash-card" aria-labelledby="alertsTitle">
+    <div class="dash-card-head">
+      <span class="dash-card-title" id="alertsTitle">Needs attention</span>
+      <span class="alert-count dash-card-sub" id="alertsCount" role="status" aria-live="polite">Local only</span>
+    </div>
+    <div id="alertsList"><p class="dash-card-sub">Checking your records on this device…</p></div>
+    <details>
+      <summary>Why am I seeing this?</summary>
+      <p class="dash-card-sub">These alerts are generated on this device from your own saved records. Nothing is uploaded. They are planning signals to help you review your money, not financial advice.</p>
+    </details>
   </div>
 
   <!-- On-device cash-flow planning -->
@@ -839,30 +856,32 @@
 
 <script src="../assets/js/theme.js"></script>
 <script src="../assets/js/currency.js"></script>
-<script src="../assets/js/store.js?v=49"></script>
+<script src="../assets/js/store.js?v=50"></script>
 <script src="../assets/js/crypto.js"></script>
-<script src="../assets/js/auth.js?v=49"></script>
-<script src="../assets/js/analytics.js?v=49"></script>
-<script src="../assets/js/data-provider.js?v=49"></script>
-<script src="../assets/js/finance.js?v=49"></script>
-<script src="../assets/js/cashflow-forecast.js?v=49"></script>
-<script src="../assets/js/dashboard-cashflow.js?v=49"></script>
-<script src="../assets/js/plan.js?v=49"></script>
-<script src="../assets/js/app.js?v=49"></script>
-<script src="../assets/js/sw-register.js?v=49"></script>
-<script src="../assets/js/modal.js?v=49"></script>
-<script src="../assets/js/dashboard-overview.js?v=49"></script>
-<script src="../assets/js/dashboard-nav.js?v=49"></script>
-<script src="../assets/js/dashboard-budget.js?v=49"></script>
-<script src="../assets/js/dashboard-insights.js?v=49"></script>
-<script src="../assets/js/dashboard.js?v=49"></script>
-<script src="../assets/js/dashboard-records.js?v=49"></script>
-<script src="../assets/js/dashboard-holdings.js?v=49"></script>
-<script src="../assets/js/statement-parsers.js?v=49"></script>
-<script src="../assets/js/statement-pdf.js?v=49"></script>
-<script src="../assets/js/statement-import.js?v=49"></script>
-<script src="../assets/js/dashboard-plan.js?v=49"></script>
-<script src="../assets/js/calculator-runs.js?v=49"></script>
-<script src="../assets/js/account-tools.js?v=49"></script>
+<script src="../assets/js/auth.js?v=50"></script>
+<script src="../assets/js/analytics.js?v=50"></script>
+<script src="../assets/js/data-provider.js?v=50"></script>
+<script src="../assets/js/finance.js?v=50"></script>
+<script src="../assets/js/cashflow-forecast.js?v=50"></script>
+<script src="../assets/js/dashboard-cashflow.js?v=50"></script>
+<script src="../assets/js/plan.js?v=50"></script>
+<script src="../assets/js/app.js?v=50"></script>
+<script src="../assets/js/sw-register.js?v=50"></script>
+<script src="../assets/js/modal.js?v=50"></script>
+<script src="../assets/js/dashboard-overview.js?v=50"></script>
+<script src="../assets/js/dashboard-nav.js?v=50"></script>
+<script src="../assets/js/dashboard-budget.js?v=50"></script>
+<script src="../assets/js/dashboard-insights.js?v=50"></script>
+<script src="../assets/js/dashboard.js?v=50"></script>
+<script src="../assets/js/dashboard-records.js?v=50"></script>
+<script src="../assets/js/alerts.js?v=50"></script>
+<script src="../assets/js/dashboard-alerts.js?v=50"></script>
+<script src="../assets/js/dashboard-holdings.js?v=50"></script>
+<script src="../assets/js/statement-parsers.js?v=50"></script>
+<script src="../assets/js/statement-pdf.js?v=50"></script>
+<script src="../assets/js/statement-import.js?v=50"></script>
+<script src="../assets/js/dashboard-plan.js?v=50"></script>
+<script src="../assets/js/calculator-runs.js?v=50"></script>
+<script src="../assets/js/account-tools.js?v=50"></script>
 </body>
 </html>

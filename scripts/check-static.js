@@ -10,12 +10,15 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const EXPECTED_VERSION = 49;
+const EXPECTED_VERSION = 50;
 const SKIP = new Set([
   '.git', 'node_modules', 'playwright-report', 'test-results',
   'vendor', 'check-static.js',
 ]);
-const STATEMENT_MODULES = [
+// Modules that must stay pure: they derive results from injected data only.
+// Alerts are local planning math, so they may never read storage or the network.
+const PURE_MODULES = [
+  'assets/js/alerts.js',
   'assets/js/statement-parsers.js',
   'assets/js/statement-pdf.js',
   'assets/js/statement-import.js',
@@ -68,10 +71,10 @@ for (const file of jsFiles) {
   if (/document\.write\s*\(/.test(src)) failures.push(`${path.relative(ROOT, file)}: document.write() is not allowed`);
 }
 
-for (const file of STATEMENT_MODULES) {
+for (const file of PURE_MODULES) {
   const src = fs.readFileSync(path.join(ROOT, file), 'utf8');
   const forbidden = src.match(/\b(?:fetch|XMLHttpRequest|sendBeacon|WebSocket)\s*\(|\b(?:localStorage|sessionStorage)\b/g) || [];
-  if (forbidden.length) failures.push(`${file}: statement modules must not use network or browser storage (${forbidden.join(', ')})`);
+  if (forbidden.length) failures.push(`${file}: pure modules must not use network or browser storage (${forbidden.join(', ')})`);
 }
 
 for (const file of htmlFiles) {

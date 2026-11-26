@@ -40,11 +40,11 @@ Evidence in this repo:
 | Installable PWA shell (manifest + service worker) | `manifest.webmanifest`, `sw-register.js` |
 | Inert Postgres/remote foundation (parked by owner decision) | `db/`, `server/`, `assets/js/remote-provider.js` |
 
-Gaps that matter immediately: there is still no automated bank capture, no local alert/notification
-layer, no native mobile app, no premium entitlement layer, and no remote analytics (the last is
-deliberate). `DataProvider.exportAll()` still writes **plaintext JSON** for backward compatibility, but
-the recommended path is the encrypted, recovery-compatible backup. Recovery phrase, recurring detection,
-90-day cash-flow outlook and the weekly briefing are shipped.
+Gaps that matter immediately: there is still no automated bank capture, no native mobile app, no
+premium entitlement layer, and no remote analytics (the last is deliberate). `DataProvider.exportAll()`
+still writes **plaintext JSON** for backward compatibility, but the recommended path is the encrypted,
+recovery-compatible backup. Recovery phrase, recurring detection, 90-day cash-flow outlook, the weekly
+briefing and local in-app alerts are shipped.
 
 ---
 
@@ -105,8 +105,9 @@ That is a defensible story for press, App Store copy and word-of-mouth.
    variable spend project safe-to-spend and the first low-balance date.
 5. ✅ **Weekly briefing card** on the dashboard: factual observations + a suggested action, generated
    **on-device** from the user's own records with a plain-language disclosure (no LLM calls, no upload).
-6. **Alerts** (local notifications on mobile / in-app badges on web): budget >80%, low balance, unusual
-   category spike, goal off-pace. No push tokens sent to us.
+6. ✅ **Alerts** — in-app alerts on web, with local notifications available to a future mobile shell:
+   budget ≥80%, projected low balance, unusual category spike, goal off-pace. Generated on-device from
+   encrypted records; no push tokens or data are sent anywhere.
 
 ### P1 — planning depth (premium candidates)
 7. **Debt payoff planner** (avalanche/snowball, extra-payment scenarios) using existing loan records.
