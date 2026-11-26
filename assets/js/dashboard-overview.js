@@ -7,6 +7,10 @@
 
   const LIABILITY_TYPES = new Set(['credit', 'loan']);
   const MONTHS = 6;
+  // Period toggles reuse the records from the last refresh: they never trigger
+  // a new DataProvider read or a new monthly snapshot write.
+  let trajectoryHorizon = 6;
+  let trajectoryCache = null;
 
   function monthKey(date) {
     const d = date instanceof Date ? date : new Date();
@@ -285,6 +289,100 @@
       el.className = 'kpi-delta ' + (value > 0 ? 'up' : (value < 0 ? 'down' : ''));
     }
 
+    const rangeButtons = [$('overviewRange6M'), $('overviewRange24M')].filter(Boolean);
+    const changeIds = ['overviewChangeNetWorth', 'overviewChangeCashFlow', 'overviewChangeOther'];
+    const otherDisclosure = 'Other is not an investment return; it is a residual.';
+
+    function syncRangeControls(enabled) {
+      for (const button of rangeButtons) {
+        button.disabled = !enabled;
+        const months = Number(button.dataset.months) === 24 ? 24 : 6;
+        button.setAttribute('aria-pressed', String(trajectoryHorizon === months));
+      }
+    }
+
+    function setTrajectoryFallback() {
+      syncRangeControls(false);
+      const note = $('overviewTrajectoryNote');
+      if (note) note.textContent = 'Showing the six-month trend. ' + otherDisclosure;
+      for (const id of changeIds) {
+        const el = $(id);
+        if (el) el.textContent = '—';
+      }
+    }
+
+    function trajectoryAriaLabel(result) {
+      const points = Array.isArray(result.points) ? result.points : [];
+      const estimated = points.filter((point) => point && point.estimated).length;
+      const live = points.filter((point) => point && point.live).length;
+      const recorded = points.filter((point) => point && point.recorded).length;
+      const period = trajectoryHorizon === 24 ? '24M (last 24 months)' : '6M (last 6 months)';
+      const detail = points.map((point) => (
+        point.month + ' ' + money(point.value) +
+        (point.estimated ? ' estimated' : point.live ? ' live' : '')
+      )).join(', ');
+      return 'Net worth over ' + period + ': ' + recorded + ' recorded, ' +
+        estimated + ' estimated, ' + live + ' live.' + (detail ? ' ' + detail : '');
+    }
+
+    function renderTrajectory() {
+      const builder = window.VMNetWorthTrajectory && window.VMNetWorthTrajectory.build;
+      if (typeof builder !== 'function' || !trajectoryCache) {
+        setTrajectoryFallback();
+        return;
+      }
+      const now = trajectoryCache.now;
+      let result;
+      try {
+        result = builder({
+          history: trajectoryCache.history,
+          accounts: trajectoryCache.accounts,
+          transactions: trajectoryCache.transactions,
+          horizon: trajectoryHorizon
+        }, window.VMOverviewMath.monthKey(now));
+      } catch (e) {
+        setTrajectoryFallback();
+        return;
+      }
+      if (!result || !Array.isArray(result.points) || !result.change) {
+        setTrajectoryFallback();
+        return;
+      }
+      const paths = sparkPath(result.points);
+      $('overviewSparkLine').setAttribute('d', paths.line);
+      $('overviewSparkArea').setAttribute('d', paths.area);
+      $('overviewSpark').setAttribute('aria-label', trajectoryAriaLabel(result));
+      const change = result.change;
+      const values = {
+        overviewChangeNetWorth: change.netWorth,
+        overviewChangeCashFlow: change.recordedCashFlow,
+        overviewChangeOther: change.other
+      };
+      for (const id of changeIds) {
+        const el = $(id);
+        if (el) el.textContent = money(values[id]);
+      }
+      const note = $('overviewTrajectoryNote');
+      if (note) {
+        const message = typeof result.message === 'string' ? result.message.trim() : '';
+        const partialNote = !message && result.partial
+          ? 'Only one saved snapshot is available; no other months are drawn.'
+          : '';
+        const prefix = message || partialNote;
+        note.textContent = (prefix ? prefix + ' ' : '') + otherDisclosure;
+      }
+      syncRangeControls(true);
+    }
+
+    for (const button of rangeButtons) {
+      button.addEventListener('click', () => {
+        if (!trajectoryCache || !(window.VMNetWorthTrajectory && window.VMNetWorthTrajectory.build)) return;
+        trajectoryHorizon = Number(button.dataset.months) === 24 ? 24 : 6;
+        syncRangeControls(true);
+        renderTrajectory();
+      });
+    }
+
     async function refresh() {
       const now = new Date();
       const [accounts, transactions, holdings, loans, history, baseline] = await Promise.all([
@@ -295,6 +393,7 @@
         DataProvider.listNetWorthHistory(),
         DataProvider.getLatestSnapshot()
       ]);
+      trajectoryCache = { accounts, transactions, history, now };
       const info = summarize({
         accounts, transactions, holdings, loans, netWorthHistory: history, baseline
       }, now);
@@ -359,6 +458,7 @@
         ? 'Net worth across recorded months and the current live value: ' + info.trend
           .map((point) => point.month + ' ' + money(point.value)).join(', ')
         : 'Net worth tracking starts this month; monthly history is saved going forward.');
+      renderTrajectory();
     }
 
     document.addEventListener('vm:transactions-changed', refresh);

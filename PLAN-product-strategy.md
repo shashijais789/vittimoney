@@ -149,8 +149,12 @@ That is a defensible story for press, App Store copy and word-of-mouth.
 All of this runs against the user's decrypted records, in the browser/WebView, and produces output
 only to that user.
 
-- **Net-worth trajectory** — already have a 6-month sparkline; extend to a 24-month trend with
-  contribution-vs-growth split (money added vs market move).
+- ✅ **Net-worth trajectory (v58 · shipped)** — keep the existing 6-month view as the default with an
+  optional 24-month trend, built only from encrypted on-device snapshots and transactions decrypted in
+  memory at view time; use an injected clock for deterministic month boundaries; label carried-forward
+  months **estimated**; call **other change** a residual, never market growth, a market return or an
+  investment gain; make no external calls and send no analytics events; use no advice language. Show no
+  account names, notes, narration or raw ids, and format amounts in INR via `VittiCurrency`.
 - **Cash-flow health** — 3-month average income/expense, savings rate band, volatility band.
 - **Allocation check** — compare current bucket mix (emergency / tax-saving / debt / equity) against a
   chosen risk profile; output a *range* and a nudge, never a specific investment recommendation.

@@ -84,6 +84,13 @@ Decision details: `PLAN-mobile-sync.md`.
 - [x] Session hardening: 30-minute idle timeout and cross-tab lock (locking one tab signs out the
       others), with safe return paths and no new plaintext secrets in storage.
 
+## 🧭 Product direction (v58 · 2026-11-26 · shipped)
+- [x] Honest 24-month net-worth trajectory (6M default, 24M optional) — decrypt-only from encrypted
+      on-device snapshots and transactions; injected clock for deterministic month boundaries;
+      carried-forward months labelled estimated; "other change" shown as a residual, never as market
+      growth or returns; no external calls, uploads or analytics events; no advice language; no account
+      names, notes, narration or raw ids shown; INR via `VittiCurrency`.
+
 ## 🔜 Next tools (marked "Soon" on the site)
 - (none — all five tools live. Roadmap ideas welcome.)
 

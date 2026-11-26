@@ -1,6 +1,6 @@
 # VittiMoney
 
-**The private money workspace.** Track accounts, transactions, budgets, goals, loans and investments in one encrypted view; run India-first FIRE, SIP, tax and loan calculators against your own numbers; compare avalanche/snowball debt payoff plans from your saved loans; explore local what-if scenarios with a fan chart; compare old vs new tax regimes with deduction headroom; check goal pace and emergency-fund runway; build custom reports with encrypted saved views; apply reviewable categorisation rules to imported statement rows; preview a household view by merging two encrypted backups in memory only; and get a weekly on-device briefing, local spending alerts and a clear next action. Profiles auto-lock after 30 minutes of inactivity and a lock in one tab signs out the others.
+**The private money workspace.** Track accounts, transactions, budgets, goals, loans and investments in one encrypted view; run India-first FIRE, SIP, tax and loan calculators against your own numbers; compare avalanche/snowball debt payoff plans from your saved loans; explore local what-if scenarios with a fan chart; compare old vs new tax regimes with deduction headroom; check goal pace and emergency-fund runway; build custom reports with encrypted saved views; apply reviewable categorisation rules to imported statement rows; preview a household view by merging two encrypted backups in memory only; follow a 6/24-month net-worth trajectory with an honest “what changed” split; and get a weekly on-device briefing, local spending alerts and a clear next action. Profiles auto-lock after 30 minutes of inactivity and a lock in one tab signs out the others.
 
 ## Privacy model
 
@@ -11,7 +11,8 @@
 - Saved report views are encrypted on-device; CSV export is plaintext, requires confirmation, and is generated locally without an upload.
 - Categorisation rules are literal, case-insensitive text matches saved encrypted on-device. Import suggestions are reviewable and undoable before saving; rules never sync remotely and no statement text is sent to analytics.
 - **Shipped in v57 (Nov 2026):** the household preview decrypts two encrypted backups locally and merges them **in memory only**. Nothing from that merge is saved, exported, uploaded or sent to analytics; file names, profile names, narration, notes and raw ids are never shown or used in dedupe keys. `DataProvider.decodeEncryptedBackup()` is a decrypt-only API: it verifies the secrets and writes nothing, and works even when no profile is unlocked. Sessions expire after 30 minutes idle and locking one tab invalidates the others.
-- Analytics are opt-in, device-only and contain no personal information. Nothing you type is sent anywhere. There are no third-party scripts, trackers or analytics beacons. Google Fonts is the only third-party asset request; it receives the visitor's IP and Referer for font CSS/files, never financial input.
+- **Shipped in v58 (Nov 2026):** the 6-month default / optional 24-month net-worth trajectory is built **only from encrypted on-device snapshots and transactions**, decrypted in memory at view time, using an injected month (never the module's own clock). Months carried forward without a snapshot are labelled **estimated**, and **other change** is a residual — not a market return, market growth or investment gain. Nothing is uploaded or sent to analytics; account names, notes, narration and raw ids are never shown. Amounts follow the INR default via `VittiCurrency`.
+- Analytics are opt-in, device-only and contain no personal information. Nothing you type is sent anywhere. There are no third-party scripts, trackers or analytics beacons. As of Nov 2026, Google Fonts is the only third-party asset request; it receives the visitor's IP and Referer for font CSS/files, never financial input.
 
 ## Run locally
 
@@ -38,7 +39,7 @@ npm test
 
 1. `npm run test:static` — JS parsing, HTML/CSP/link checks, version consistency and `git diff --check`.
 2. `npm run test:contract` — Node contract tests for the remote API adapter and server (40 tests).
-3. `npm run test:e2e` — Playwright end-to-end coverage of auth, session locking, recovery, backups, decrypt-only preview, import UX, dashboards, local alerts, debt payoff planning, what-if scenarios, tax planning, goal pacing, custom reports, categorisation rules, export safety, cross-profile data ownership, calculators, accessibility and public pages (217 tests).
+3. `npm run test:e2e` — Playwright end-to-end coverage of auth, session locking, recovery, backups, decrypt-only preview, import UX, dashboards, net-worth trajectory, local alerts, debt payoff planning, what-if scenarios, tax planning, goal pacing, custom reports, categorisation rules, export safety, cross-profile data ownership, calculators, accessibility and public pages (222 tests).
 
 Playwright defaults to one worker for deterministic artifact cleanup. Override with `VM_TEST_WORKERS` on larger runners.
 
@@ -50,6 +51,7 @@ Playwright defaults to one worker for deterministic artifact cleanup. Override w
 - `assets/js/crypto.js` — versioned key derivation, AES-GCM encryption and recovery-phrase helpers.
 - `assets/js/auth.js` / `data-provider.js` — profile/session lifecycle (idle timeout and cross-tab lock) and the only API UI code should call; `decodeEncryptedBackup()` is read-only.
 - `assets/js/household-merge.js` / `dashboard-household.js` — pure in-memory merge of two decrypted backups and a decrypt-only dashboard preview that renders aggregates only, never records or identifiers.
+- `assets/js/net-worth-trajectory.js` — clock-free 6/24-month history math from encrypted snapshots and transactions, with estimated carried months and an explicitly labelled residual; the dashboard keeps a 6M default and INR formatting.
 - `assets/js/alerts.js` / `dashboard-alerts.js` — pure on-device alert rules and their dashboard renderer.
 - `assets/js/debt-planner.js` / `dashboard-debt.js` — pure payoff scenarios and their dashboard renderer.
 - `assets/js/scenario-simulator.js` / `dashboard-scenario.js` — pure what-if projections and their accessible fan-chart renderer.
