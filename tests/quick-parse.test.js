@@ -4,7 +4,7 @@
   'use strict';
 
   const results = [];
-  const EXPECTED_CHECKS = 30;
+  const EXPECTED_CHECKS = 36;
 
   function check(name, fn) {
     try {
@@ -202,6 +202,42 @@
     const r = sms('INR 300.00 debited\nA/c no. XX1234\n12-12-26, 10:20:30\nUPI/P2M/634512345678/NETFLIX\nNot you? SMS BLOCK 1234 to 919951860002');
     eq(r.drafts[0].note, 'NETFLIX'); eq(r.drafts[0].category, 'entertainment'); eq(r.drafts[0].amount, 300);
     return 'axis';
+  });
+
+  check('card "thank you for using" format with ending digits', function () {
+    const d = sms('Thank you for using your SBI Credit Card ending 5678 for Rs 1,999.00 at AMAZON on 12/12/26.').drafts[0];
+    ok(d, 'parsed'); eq(d.type, 'expense'); eq(d.amount, 1999); eq(d.accountId, 'a2'); eq(d.note, 'AMAZON'); eq(d.date, '2026-12-12');
+    return 'sbi card';
+  });
+
+  check('card spend with the merchant after "on"', function () {
+    const d = sms('INR 499.00 spent using ICICI Bank Card XX5678 on 12-Dec-26 on NETFLIX. Avl Limit: INR 50,000.00').drafts[0];
+    eq(d.amount, 499); eq(d.note, 'NETFLIX'); eq(d.category, 'entertainment'); eq(d.date, '2026-12-12');
+    return 'icici on merchant';
+  });
+
+  check('ATM withdrawal reads the Info field', function () {
+    const d = sms('Your A/c XX1234 is debited with INR 5,000.00 on 12Dec26. Info: ATM WDL MG ROAD. Avl Bal INR 10,000.00').drafts[0];
+    eq(d.type, 'expense'); eq(d.amount, 5000); eq(d.note, 'ATM WDL MG ROAD'); eq(d.accountId, 'a1');
+    return 'atm';
+  });
+
+  check('wallet payment "Paid Rs to X from"', function () {
+    const d = sms('Paid Rs.120 to Chai Point from Paytm Balance. Updated Balance: Rs 500.').drafts[0];
+    eq(d.amount, 120); eq(d.type, 'expense'); eq(d.note, 'Chai Point'); eq(d.category, 'food');
+    return 'wallet';
+  });
+
+  check('refund credited to a card is income', function () {
+    const d = sms('Refund of Rs 499.00 credited to your card XX5678 from FLIPKART on 10-12-26.').drafts[0];
+    eq(d.type, 'income'); eq(d.amount, 499); eq(d.note, 'FLIPKART'); eq(d.accountId, 'a2');
+    return 'refund';
+  });
+
+  check('credit from a VPA names the sender', function () {
+    const d = sms('Your a/c no. XXXXX1234 is credited by Rs.2,500.00 on 01-12-26 by a/c linked to VPA rohan.k@okaxis (UPI Ref no 634512345670).').drafts[0];
+    eq(d.type, 'income'); eq(d.amount, 2500); eq(d.note, 'rohan k'); eq(d.accountId, 'a1');
+    return 'vpa credit';
   });
 
   check('OTP, promo, pending and balance-only messages are skipped', function () {

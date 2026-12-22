@@ -360,7 +360,8 @@ const Auth = {
       window.clearInterval(this._activityTimer);
       this._activityTimer = null;
     }
-    const target = window.location.pathname + window.location.search + window.location.hash;
+    let target = window.location.pathname + window.location.search + window.location.hash;
+    if (typeof window.VMStripShareToken === 'function') target = window.VMStripShareToken(target);
     window.location.replace(window.VMRedirect(
       window.VM_BASE + 'login/index.html?redirect=' + encodeURIComponent(target)
     ));

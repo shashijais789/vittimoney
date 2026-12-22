@@ -215,7 +215,7 @@ window.DASHBOARD_SECTION_HTML = `
   </div>
 
   <!-- Planning dependency: the tools below all read the same snapshot -->
-  <div class="dash-card" id="planDependency" hidden style="margin-top:16px" aria-labelledby="planDependencyTitle">
+  <div class="dash-card" id="planDependency" hidden style="margin-top:16px;display:none" aria-labelledby="planDependencyTitle">
     <div class="dash-card-head">
       <span class="dash-card-title" id="planDependencyTitle">Start with your money snapshot</span>
       <span class="dash-card-sub">Unlocks the tools below</span>

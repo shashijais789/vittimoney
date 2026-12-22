@@ -122,7 +122,10 @@
     current = SCREENS.includes(screen) ? screen : 'overview';
     const showAll = current === 'all';
     blocks.forEach((element) => {
-      element.hidden = !showAll && element.getAttribute('data-screen') !== current;
+      // A separate attribute, not `hidden`: blocks also hide themselves when
+      // they have nothing to show, and switching screens must not undo that
+      // (an un-hidden empty block shifted the layout under the reader).
+      element.toggleAttribute('data-screen-off', !showAll && element.getAttribute('data-screen') !== current);
     });
     buttons.forEach((button) => {
       if (button.getAttribute('data-screen') === current) {
@@ -152,7 +155,7 @@
     Promise.resolve(ready).then(() => {
       requestAnimationFrame(() => {
         const target = document.getElementById(id);
-        if (target && !target.closest('[hidden]')) target.scrollIntoView({ block: 'start' });
+        if (target && !target.closest('[hidden],[data-screen-off]')) target.scrollIntoView({ block: 'start' });
       });
     });
   }

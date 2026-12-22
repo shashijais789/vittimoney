@@ -30,6 +30,8 @@
   let smsDrafts = [];
   let touched = new Set();
   let opener = null;
+  let lastTyped = [];
+  let lastSms = [];
 
   function $(id) { return document.getElementById(id); }
 
@@ -150,6 +152,7 @@
         <div class="qa-actions">
           <button type="submit" class="calc-btn" id="qaSave">Save</button>
           <p class="qa-status" id="qaStatus" role="status" aria-live="polite"></p>
+          <button type="button" class="qa-undo" id="qaUndo" hidden>Undo</button>
         </div>
       </form>
       <div id="qaPanelSms" role="tabpanel" aria-labelledby="qaTabSms" class="qa-panel" hidden>
@@ -165,6 +168,7 @@
         <div class="qa-actions" id="qaSmsActions" hidden>
           <button type="button" class="calc-btn" id="qaSmsSave">Add transactions</button>
         </div>
+        <button type="button" class="qa-undo" id="qaSmsUndo" hidden>Undo</button>
       </div>
     `;
     document.body.appendChild(root);
@@ -179,6 +183,7 @@
       $(next === 'sms' ? 'qaTabSms' : 'qaTabType').focus();
     });
     $('qaLine').addEventListener('input', () => { touched = new Set(); applyParse(); });
+    $('qaSmsRead').addEventListener('click', () => { lastSms = []; $('qaSmsUndo').hidden = true; });
     ['qaType', 'qaAmount', 'qaCategory', 'qaAccount', 'qaDate', 'qaNote'].forEach((id) => {
       $(id).addEventListener('input', () => touched.add(id));
       $(id).addEventListener('change', () => touched.add(id));
@@ -186,12 +191,37 @@
     $('qaPanelType').addEventListener('submit', (e) => { e.preventDefault(); saveTyped(); });
     $('qaSmsRead').addEventListener('click', readSms);
     $('qaSmsSave').addEventListener('click', saveSms);
+    $('qaUndo').addEventListener('click', () => undoLast('type'));
+    $('qaSmsUndo').addEventListener('click', () => undoLast('sms'));
     $('qaAddAccount').addEventListener('click', (e) => {
       e.preventDefault();
       window.VMModal.close();
       const base = window.VM_BASE || '';
       window.location.href = base + 'dashboard/add/index.html?type=bank';
     });
+  }
+
+  async function undoLast(which) {
+    const sms = which === 'sms';
+    const records = sms ? lastSms : lastTyped;
+    const btn = $(sms ? 'qaSmsUndo' : 'qaUndo');
+    if (!records.length) return;
+    btn.disabled = true;
+    try {
+      const r = await window.VMTxWriter.undo(records);
+      if (sms) lastSms = []; else lastTyped = [];
+      btn.hidden = true;
+      await loadContext();
+      renderRepeats();
+      const msg = r.failed
+        ? 'Undid ' + r.removed + '; ' + r.failed + ' could not be removed — check Transactions.'
+        : (r.removed === 1 ? 'Removed that transaction and restored the balance.' : 'Removed ' + r.removed + ' transactions and restored balances.');
+      if (sms) $('qaSmsResult').innerHTML = '<p class="qa-sms-summary">' + esc(msg) + '</p>';
+      else $('qaStatus').textContent = msg;
+      $(sms ? 'qaSms' : 'qaLine').focus();
+    } finally {
+      btn.disabled = false;
+    }
   }
 
   function selectTab(which) {
@@ -290,6 +320,9 @@
       if (!result.saved) throw new Error((result.failed[0] && result.failed[0].error) || 'Could not save.');
       $('qaStatus').textContent = 'Saved ' + (draft.type === 'income' ? '+' : '') + money(draft.amount)
         + ' · ' + (CATEGORY_LABEL.get(draft.category) || 'Other') + '. Add another, or press Esc to close.';
+      lastTyped = result.records;
+      $('qaUndo').hidden = false;
+      $('qaUndo').setAttribute('aria-label', 'Undo saving ' + money(draft.amount));
       await loadContext();
       ctx.lastAccountId = draft.accountId;
       renderRepeats();
@@ -385,6 +418,8 @@
         : '';
       $('qaSmsResult').innerHTML = `<p class="qa-sms-summary">Added ${result.saved} transaction${result.saved === 1 ? '' : 's'}.${failed}</p>`;
       $('qaSmsActions').hidden = true;
+      lastSms = result.records;
+      $('qaSmsUndo').hidden = !lastSms.length;
       $('qaSms').focus();
     } catch (e) {
       $('qaSmsError').textContent = e.message || 'Could not save.';
@@ -410,6 +445,9 @@
     resetTyped();
     renderRepeats();
     $('qaStatus').textContent = '';
+    lastTyped = []; lastSms = [];
+    $('qaUndo').hidden = true;
+    $('qaSmsUndo').hidden = true;
     $('qaSmsResult').innerHTML = '';
     $('qaSmsActions').hidden = true;
     smsDrafts = [];
@@ -427,6 +465,22 @@
           history.replaceState(null, '', window.location.pathname + window.location.search);
         }
       }
+    });
+  }
+
+  // Ask the service worker for text shared into the installed app. It is
+  // handed over once, in memory, and never written anywhere.
+  function claimShare(token) {
+    const sw = navigator.serviceWorker && navigator.serviceWorker.controller;
+    if (!token || !sw || typeof MessageChannel === 'undefined') return Promise.resolve('');
+    return new Promise((resolve) => {
+      const channel = new MessageChannel();
+      const timer = setTimeout(() => resolve(''), 3000);
+      channel.port1.onmessage = (event) => {
+        clearTimeout(timer);
+        resolve(event.data && typeof event.data.text === 'string' ? event.data.text : '');
+      };
+      sw.postMessage({ type: 'vm-claim-share', token }, [channel.port2]);
     });
   }
 
@@ -485,6 +539,28 @@
       open({ returnFocus: trigger, tab: trigger.getAttribute('data-quick-add') });
     });
     const fromHash = () => {
+      const share = /^#quick-add-share(?:=([0-9a-f]{32}))?$/.exec(window.location.hash);
+      if (share) {
+        // Drop the token from the address bar and history right away. After
+        // a login detour the token waits in this tab's sessionStorage.
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+        let token = share[1] || '';
+        try {
+          if (!token) token = sessionStorage.getItem('vm_share_token') || '';
+          sessionStorage.removeItem('vm_share_token');
+        } catch (e) { /* file:// */ }
+        claimShare(token).then((text) => {
+          open({ tab: 'sms' }).then(() => {
+            if (!text) {
+              $('qaSmsError').textContent = 'The shared text expired or could not be read. Share it again, or paste it here.';
+              return;
+            }
+            $('qaSms').value = text;
+            readSms();
+          });
+        });
+        return;
+      }
       if (window.location.hash === '#quick-add' && !window.VMModal.isOpen()) open({});
     };
     window.addEventListener('hashchange', fromHash);

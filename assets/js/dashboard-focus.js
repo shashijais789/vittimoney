@@ -87,7 +87,7 @@
   let lastScreen = null;
   function syncScreen(screen) {
     built.forEach(({ group, details }) => {
-      details.hidden = !(screen === 'all' || screen === group.screen);
+      details.toggleAttribute('data-screen-off', !(screen === 'all' || screen === group.screen));
       if (screen === 'all') details.open = true;
       // Leaving "All sections" returns each group to the person's own choice.
       else if (lastScreen === 'all') details.open = remembered(group.id);

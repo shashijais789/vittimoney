@@ -125,7 +125,12 @@
       marker: document.createComment('vm-modal-slot'),
       onClose: typeof opts.onClose === 'function' ? opts.onClose : null,
       scrollY: window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0,
-      returnFocus: returnFocusOpt
+      returnFocus: returnFocusOpt,
+      // Where the trigger sat on screen. Content can change above it while the
+      // dialog is open (a save can add an alert); closing returns the person to
+      // the same visual spot rather than a stale pixel offset.
+      anchor: lastFocus && lastFocus !== document.body && document.contains(lastFocus) ? lastFocus : null,
+      anchorTop: lastFocus && lastFocus.getBoundingClientRect ? lastFocus.getBoundingClientRect().top : null
     };
 
     if (current.parent) current.parent.insertBefore(current.marker, element);
@@ -190,6 +195,11 @@
     }
     lastFocus = null;
     window.scrollTo(0, scrollY);
+    const anchor = active.anchor;
+    if (anchor && document.contains(anchor) && typeof active.anchorTop === 'number' && anchor.getClientRects().length) {
+      const drift = anchor.getBoundingClientRect().top - active.anchorTop;
+      if (Math.abs(drift) > 1) window.scrollBy(0, drift);
+    }
   }
 
   function isOpen() { return !!(current && !overlay.hidden); }

@@ -281,7 +281,9 @@ Decision details: `PLAN-mobile-sync.md`.
 - [x] **Quick add** — one line (`250 swiggy`, `+85000 salary`, `1.2k petrol yesterday hdfc`) fills type, amount, category, account and date; edited fields win; Enter saves and stays open for the next one; repeat chips for frequent entries. Category order: the user's rules → their own history → built-in merchant hints.
 - [x] **Paste bank / card / UPI SMS** — on-device parsing of common Indian formats; OTPs, reminders, failed payments and balance-only messages are skipped with a reason; likely duplicates start unticked; message text is cleared after reading and never stored (only amount, date, merchant, category, account).
 - [x] One write path (`VMTxWriter`) for the dashboard form and Quick add. Entry points: nav `+`, floating `+` on phones, `n`, Ctrl/Cmd+K, `#quick-add`, Add page, Transactions header, PWA shortcut. Gate: `quick-parse` unit suite + `tests/e2e/quick-add.spec.js`.
-- [ ] Later: Android share-target for SMS (needs a design that keeps shared text out of request URLs).
+- [x] v103: Android/installed-app **share target** — shared SMS text is POSTed to a path only the service worker answers, held in its memory under a random one-time token (10 min) and claimed by Quick add over a message channel; it never reaches the network, a URL or storage. Through a login detour the token waits in this tab's sessionStorage, never in `?redirect=`.
+- [x] v103: **Undo** after a typed save or an SMS batch (reverses balances, then deletes).
+- [x] v103: more SMS formats — card "thank you for using … ending", merchant after "on", ATM `Info:`, wallet "Paid … to X from", card refunds, VPA senders.
 
 ## 🧭 Product direction (v101 · month in review)
 - [x] **Month in review** on Overview — the last complete month as a story from the user's own records: recorded income/spending and savings rate, net-worth change between two saved months with the unexplained residual labelled "other change" (never returns), spending vs the previous 1–3 months, top two categories, over-budget categories, and one next step (budget, spending, rules or goal pace). "Mark reviewed" collapses it until the next month and stores only the month, encrypted. Gate: `progress-narrative` unit suite + `tests/e2e/month-in-review.spec.js`.
@@ -289,8 +291,10 @@ Decision details: `PLAN-mobile-sync.md`.
 ## 🧭 Product direction (v102 · focus)
 - [x] **Progressive disclosure** — Planning shows snapshot, goal pace, goals, loans and investments; the five occasional tools sit in one closed "Planning tools (5)" group. Money's 90-day outlook moves into "More on Money". Every section id and deep link still works (a link into a closed group opens it), "All sections" opens all groups, and only a person's own toggle is remembered per tab. Gate: `tests/e2e/focus-groups.spec.js`.
 
-## 🧪 Known flake (22 Dec 2026)
-- [ ] `section-add-overlays.spec.js` "home loan + … preserves … scroll" failed 2 of 7 full 4-worker runs after v100–v102 (scroll drift ~250px after the modal closes); it passes in isolation (0/48) and was clean in 2 baseline full runs. Investigate which async render shifts layout above `#loansSection` in the All-sections view.
+## 🧪 Flake fixed (v103)
+- [x] `section-add-overlays.spec.js` scroll-drift flake (also present at baseline, ~1 in 10 under load): `dashboard-screens.js` toggled `element.hidden`, which un-hid self-hiding empty blocks (e.g. `#reviewBudgetEcho`) until their module re-hid them, shifting the page. Screens now use their own `[data-screen-off]` attribute; 60/60 under 8 workers.
+- [x] Dialogs now close back to the trigger's on-screen position (content added above while a dialog is open, such as a new alert, no longer leaves the person 250px off). The overlay specs assert that visual invariant on the screen that owns each section: 70/70 under 8 workers.
+- [ ] Legacy "All sections" view only: an alert rendered above Loans *after* a save re-renders the loan list, so scroll anchoring cannot hold the place. Low priority (the screens are the real path).
 
 ## 🔐 Sign-in (deferred by owner decision, 22 Dec 2026)
 - [ ] Owner plans to replace the passphrase with Google login. Recovery-phrase display, change-passphrase and delete-profile UI (B1/B2) wait for that design. Open question: how a Google identity unlocks the on-device key (strategy §7 says Google must never be the data key).

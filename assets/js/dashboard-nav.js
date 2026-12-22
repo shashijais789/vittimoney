@@ -116,7 +116,7 @@
 
   function update() {
     const visible = sections.filter((section) => (
-      !section.target.hidden && !section.target.closest('[hidden]')));
+      !section.target.hidden && !section.target.closest('[hidden],[data-screen-off]')));
     if (!visible.length) return;
     const navHeight = parseFloat(getComputedStyle(document.documentElement)
       .getPropertyValue('--nav-height')) || 68;

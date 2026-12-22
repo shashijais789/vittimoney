@@ -63,7 +63,17 @@ window.VMRedirect = function (raw) {
 
 // Login redirects carry a fixed reason so the login card can explain why the
 // user was sent there. Only allowlisted values are ever put in the URL.
+// A share-target token must never reach a URL that goes to the server: keep
+// it in this tab's sessionStorage through the login detour instead.
+window.VMStripShareToken = function (target) {
+  const m = /#quick-add-share=([0-9a-f]{32})$/.exec(String(target || ''));
+  if (!m) return target;
+  try { sessionStorage.setItem('vm_share_token', m[1]); } catch (e) { /* file:// */ }
+  return String(target).slice(0, m.index) + '#quick-add-share';
+};
+
 window.VMLoginUrl = function (target, reason) {
+  target = window.VMStripShareToken(target);
   const reasons = ['idle', 'apply'];
   const query = 'redirect=' + encodeURIComponent(target)
     + (reasons.indexOf(reason) !== -1 ? '&reason=' + reason : '');

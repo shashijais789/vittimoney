@@ -223,10 +223,13 @@
   function render() {
     updateSuffixes();
     $('planSummary').style.display = '';
-    // Planning dependency card: only useful until a snapshot exists. Use an
-    // inline display so the screen filter's `hidden` toggle cannot re-show it.
+    // Planning dependency card: only useful until a snapshot exists. This
+    // module owns its visibility; the screen filter uses its own attribute.
     const dependency = $('planDependency');
-    if (dependency) dependency.style.display = state.snapshot ? 'none' : '';
+    if (dependency) {
+      dependency.hidden = !!state.snapshot;
+      dependency.style.display = state.snapshot ? 'none' : '';
+    }
     if (!state.snapshot) {
       $('planRuleset').textContent = 'No snapshot yet';
       ['planNetMonthly', 'planTax', 'planSavings', 'planFireTarget', 'planFireGap', 'planFireSip'].forEach((id) => {

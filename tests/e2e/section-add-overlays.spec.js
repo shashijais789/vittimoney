@@ -5,24 +5,37 @@ const { attachDiagnostics, createProfile } = require('./helpers');
 
 async function prepareSection(page, sectionId) {
   await page.setViewportSize({ width: 1280, height: 600 });
+  // Work where people do: on the screen that owns the section, not the
+  // legacy "All sections" stream.
+  await page.evaluate((id) => window.VMScreens.activate(window.VMScreens.screenFor(id)), sectionId);
   await page.evaluate((id) => {
     const section = document.getElementById(id);
     if (section) section.scrollIntoView({ block: 'start', behavior: 'instant' });
   }, sectionId);
   const scrollY = await page.evaluate(() => window.scrollY);
   expect(scrollY).toBeGreaterThan(0);
+  const anchorTop = await page.evaluate((id) => document.getElementById(id).getBoundingClientRect().top, sectionId);
   return {
+    anchorTop,
     scrollY,
     url: page.url(),
-    hash: await page.evaluate(() => location.hash)
+    hash: await page.evaluate(() => location.hash),
+    anchor: sectionId
   };
 }
 
+// The person stays where they were: the section they were working in keeps
+// its place on screen. (Absolute scrollY is not the invariant: a save can
+// legitimately add content above, such as a new alert.)
 async function assertStable(page, state) {
   expect(page.url()).toBe(state.url);
   expect(await page.evaluate(() => location.hash)).toBe(state.hash);
+  if (state.anchorTop === undefined) {
+    state.anchorTop = await page.evaluate((id) => document.getElementById(id).getBoundingClientRect().top, state.anchor);
+  }
   await expect.poll(
-    () => page.evaluate((expected) => Math.abs(window.scrollY - expected), state.scrollY),
+    () => page.evaluate(({ id, top }) => Math.abs(document.getElementById(id).getBoundingClientRect().top - top),
+      { id: state.anchor, top: state.anchorTop }),
     { timeout: 2000 }
   ).toBeLessThanOrEqual(1);
 }

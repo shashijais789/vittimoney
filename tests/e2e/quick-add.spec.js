@@ -193,3 +193,75 @@ test('the Add page offers quick add first', async ({ page }) => {
   await expect(page.getByRole('dialog', { name: 'Quick add' })).toBeVisible();
   await expect(page.locator('#qaSms')).toBeFocused();
 });
+
+test.describe('share target', () => {
+  test.use({ serviceWorkers: 'allow' });
+
+  test('text shared into the app is handed to Quick add by the service worker, never the network', async ({ context, page }) => {
+    const errors = attachDiagnostics(page);
+    await createProfile(page);
+    await addAccount(page, { name: 'HDFC Savings 1234', type: 'bank', balance: '10000' });
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.register('/sw.js');
+      await navigator.serviceWorker.ready;
+    });
+    await page.reload();
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 15_000 });
+
+    // Nothing about the share may reach the server: watch every network request.
+    const leaked = [];
+    await context.route('**/*', async (route) => {
+      const req = route.request();
+      if (req.method() === 'POST' || /share/.test(req.url())) leaked.push(req.method() + ' ' + req.url());
+      await route.continue();
+    });
+
+    // What Android does for a share: a multipart POST navigation.
+    await page.evaluate(() => {
+      const form = document.createElement('form');
+      form.method = 'POST';
+      form.enctype = 'multipart/form-data';
+      form.action = '/dashboard/share-target';
+      const field = document.createElement('textarea');
+      field.name = 'text';
+      field.value = 'Rs.250.00 debited from a/c **1234 on 12-12-26 to VPA swiggy@icici (UPI Ref No 634512345678).';
+      form.appendChild(field);
+      document.body.appendChild(form);
+      form.submit();
+    });
+    await expect(page.getByRole('dialog', { name: 'Quick add' })).toBeVisible();
+    await expect(page.locator('#qaPanelSms')).toBeVisible();
+    await expect(page.locator('.qa-sms-row')).toHaveCount(1);
+    await expect(page.locator('.qa-sms-row')).toContainText('swiggy');
+    // The token never stays in the address bar.
+    expect(new URL(page.url()).hash).toBe('');
+    expect(leaked).toEqual([]);
+    await page.keyboard.press('Escape');
+    expect(errors).toEqual([]);
+  });
+});
+
+test('Quick add undo removes the record and restores the balance', async ({ page }) => {
+  await createProfile(page);
+  await addAccount(page, { name: 'Wallet', type: 'cash', balance: '1000' });
+  await page.click('#vmQuickAddBtn');
+  await page.fill('#qaLine', '250 swiggy');
+  await page.press('#qaLine', 'Enter');
+  await expect(page.locator('#qaUndo')).toBeVisible();
+  expect(await storedBalance(page, 'Wallet')).toBe(750);
+  await page.click('#qaUndo');
+  await expect(page.locator('#qaStatus')).toHaveText('Removed that transaction and restored the balance.');
+  await expect(page.locator('#qaUndo')).toBeHidden();
+  expect(await storedBalance(page, 'Wallet')).toBe(1000);
+  expect(await page.evaluate(async () => (await DataProvider.listTransactions()).length)).toBe(0);
+
+  await page.click('#qaTabSms');
+  await page.fill('#qaSms', 'Rs 100 debited from a/c XX9999 on 01-12-26 to VPA chai@ybl.\n\nRs 200 debited from a/c XX9999 on 02-12-26 to VPA dominos@ybl.');
+  await page.click('#qaSmsRead');
+  await page.click('#qaSmsSave');
+  await expect(page.locator('.qa-sms-summary')).toHaveText('Added 2 transactions.');
+  expect(await storedBalance(page, 'Wallet')).toBe(700);
+  await page.click('#qaSmsUndo');
+  await expect(page.locator('.qa-sms-summary')).toHaveText('Removed 2 transactions and restored balances.');
+  expect(await storedBalance(page, 'Wallet')).toBe(1000);
+});

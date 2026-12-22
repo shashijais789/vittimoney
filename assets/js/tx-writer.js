@@ -91,7 +91,7 @@
   // the result says exactly which were saved.
   async function recordMany(drafts) {
     const list = Array.isArray(drafts) ? drafts : [];
-    const result = { saved: 0, failed: [] };
+    const result = { saved: 0, failed: [], records: [] };
     if (!list.length) return result;
     const map = await accountMap();
     for (let i = 0; i < list.length; i += 1) {
@@ -102,8 +102,9 @@
       try {
         await adjust(map, rec.accountId, delta);
         try {
-          await DataProvider.saveTransaction(rec);
+          const stored = await DataProvider.saveTransaction(rec);
           result.saved += 1;
+          result.records.push(stored || rec);
         } catch (saveErr) {
           await adjust(map, rec.accountId, -delta);
           throw saveErr;
@@ -116,5 +117,32 @@
     return result;
   }
 
-  window.VMTxWriter = Object.freeze({ save, recordMany, normalize, balanceDelta });
+  // Undo of just-recorded transactions: reverse each balance effect, then
+  // delete the record; a failed delete puts the balance back.
+  async function undo(records) {
+    const list = (Array.isArray(records) ? records : []).filter((r) => r && r.id);
+    const result = { removed: 0, failed: 0 };
+    if (!list.length) return result;
+    const map = await accountMap();
+    for (let i = list.length - 1; i >= 0; i -= 1) {
+      const rec = list[i];
+      const delta = balanceDelta(rec.type, Number(rec.amount) || 0);
+      try {
+        await adjust(map, rec.accountId, -delta);
+        try {
+          await DataProvider.deleteTransaction(rec.id);
+          result.removed += 1;
+        } catch (delErr) {
+          await adjust(map, rec.accountId, delta);
+          throw delErr;
+        }
+      } catch (e) {
+        result.failed += 1;
+      }
+    }
+    if (result.removed) announce();
+    return result;
+  }
+
+  window.VMTxWriter = Object.freeze({ save, recordMany, undo, normalize, balanceDelta });
 })();

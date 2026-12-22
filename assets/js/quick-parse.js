@@ -374,8 +374,10 @@
     return NaN;
   }
 
-  function smsDirection(lower) {
-    const debit = /\b(debited|spent|sent|paid|withdrawn|debit|purchase)\b/.exec(lower);
+  function smsDirection(lowerRaw) {
+    // "Credit Card" / "Debit Card" name the instrument, not the direction.
+    const lower = lowerRaw.replace(/\b(credit|debit)\s+card\b/g, 'card');
+    const debit = /\b(debited|spent|sent|paid|withdrawn|debit|purchase|using|used|txn)\b/.exec(lower);
     const credit = /\b(credited|received|deposited|credit|refund)\b/.exec(lower);
     if (debit && credit) return debit.index <= credit.index ? 'expense' : 'income';
     if (debit) return 'expense';
@@ -407,30 +409,35 @@
     return ending ? ending[1] : '';
   }
 
-  const STOP = '(?=\\s+(?:on|ref|refno|upi|avl|avbl|info|via|using|dated|at)\\b|[.,;:(\\n]|\\s+-|$)';
+  const STOP = '(?=\\s+(?:on|ref|refno|upi|avl|avbl|info|via|using|dated|at|from)\\b|[.,;:(\\n]|\\s+-|$)';
   const NAME = '([A-Za-z][A-Za-z0-9 &\'_-]{1,40}?)';
 
   function smsMerchant(msg, type) {
     const tries = [
+      /\binfo[:-]\s*([A-Za-z][A-Za-z0-9 &._/-]{1,40}?)(?=[.,;]|\s+avl|\s+bal|$)/i,
       new RegExp('\\bat\\s+' + NAME + STOP, 'i'),
       /\bvpa\s+([a-z0-9._-]+)@/i,
       /\bto\s+([a-z0-9._-]+)@[a-z]+/i,
       /\bupi\/[a-z0-9]+\/\d+\/([A-Za-z0-9 &._-]{2,40})/i,
       /^to\s+(.+)$/im,
       /;\s*([A-Za-z][A-Za-z0-9 &._'-]{1,40}?)\s+credited\b/i,
-      new RegExp('\\b(?:trf to|transfer to|to)\\s+' + NAME + STOP, 'i')
+      new RegExp('\\b(?:trf to|transfer to|to)\\s+' + NAME + STOP, 'i'),
+      // Upper-case merchant after the date, e.g. "on 12-Dec-26 on NETFLIX".
+      /\bon\s+([A-Z][A-Z0-9&._' -]{2,40}?)(?=[.,;]|\s+Avl|$)/
     ];
     if (type === 'income') {
       tries.unshift(new RegExp('\\b(?:by|from)\\s+(?:(?:neft|imps|rtgs|upi)\\s*(?:from\\s+)?)?' + NAME + STOP, 'i'));
     }
     for (let i = 0; i < tries.length; i += 1) {
-      const m = tries[i].exec(msg);
-      if (!m) continue;
-      const name = tidyNote(m[1].replace(/[._-]+/g, ' '));
-      if (!name || /^(your|you|a\/?c|ac|acct|account|card|beneficiary|the)\b/i.test(name)) continue;
-      if (/^(hdfc|icici|sbi|axis|kotak|yes|idfc|indusind|pnb|bob|canara)\s*(bank)?\s*(a\/?c|ac|acct|card)?$/i.test(name)) continue;
-      if (!/[a-z]/i.test(name)) continue;
-      return name;
+      const re = tries[i].flags.indexOf('g') >= 0 ? tries[i] : new RegExp(tries[i].source, tries[i].flags + 'g');
+      const all = Array.from(msg.matchAll(re));
+      for (let j = 0; j < all.length; j += 1) {
+        const name = tidyNote(all[j][1].replace(/[._-]+/g, ' '));
+        if (!name || /^(your|you|a\/?c|ac|acct|account|card|beneficiary|the|rs|inr|date)\b/i.test(name)) continue;
+        if (/^(hdfc|icici|sbi|axis|kotak|yes|idfc|indusind|pnb|bob|canara|paytm)\s*(bank)?\s*(a\/?c|ac|acct|card|balance|wallet)?$/i.test(name)) continue;
+        if (!/[a-z]/i.test(name)) continue;
+        return name;
+      }
     }
     return '';
   }
