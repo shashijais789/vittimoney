@@ -9,11 +9,11 @@
 
   const HEADERS = {
     bank: {
-      date: ['date', 'txn date', 'transaction date', 'value date', 'posting date'],
-      desc: ['description', 'narration', 'particulars', 'transaction details', 'details', 'remarks', 'merchant'],
-      money: ['debit', 'withdrawal', 'withdrawal amount', 'dr', 'credit', 'deposit', 'deposit amount', 'cr', 'amount', 'txn amount', 'transaction amount', 'inr amount'],
-      balance: ['balance', 'closing balance', 'running balance', 'available balance'],
-      reference: ['reference', 'ref', 'txn id', 'transaction id']
+      date: ['date', 'txn date', 'transaction date', 'tran date', 'trans date', 'txn dt', 'posting date', 'value date', 'value dt'],
+      desc: ['description', 'narration', 'particulars', 'transaction details', 'details', 'remarks', 'transaction remarks', 'transaction description', 'merchant'],
+      money: ['debit', 'withdrawal', 'withdrawals', 'withdrawal amount', 'withdrawal amt', 'withdrawal amount inr', 'debit amount', 'debit amt', 'dr', 'credit', 'deposit', 'deposits', 'deposit amount', 'deposit amt', 'deposit amount inr', 'credit amount', 'credit amt', 'cr', 'amount', 'txn amount', 'transaction amount', 'inr amount', 'amount inr', 'amount rs'],
+      balance: ['balance', 'closing balance', 'running balance', 'available balance', 'balance inr', 'balance amt', 'closing bal'],
+      reference: ['reference', 'ref', 'ref no', 'chq ref no', 'ref no cheque no', 'cheque number', 'chq no', 'utr', 'txn id', 'transaction id']
     },
     creditCard: {
       date: ['date', 'transaction date', 'posting date'],
@@ -72,8 +72,16 @@
       type: 'epf-csv',
       label: 'Financial Year + Employee Share + Employer Share + Interest + Closing Balance',
       groups: ['fy', 'emp', 'empr', 'interest', 'close']
+    },
+    {
+      // Last resort: many exports have no balance column. Scored lower (no
+      // continuity check), so the preview always asks for a review.
+      type: 'bank-csv',
+      label: 'Date + Description + Debit/Credit/Amount',
+      groups: ['date', 'desc', 'money']
     }
   ];
+  const BANK_LOOSE = SIGNATURES[SIGNATURES.length - 1];
 
   const SOURCE_KIND = {
     'bank-csv': 'bank-csv',
@@ -162,37 +170,92 @@
     return Math.round(n * sign * 100) / 100;
   }
 
-  function toIsoDate(raw, opts) {
-    const s = String(raw || '').trim();
-    if (!s) return null;
-    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
-      const [y, m, d] = s.split('-').map(Number);
-      const check = new Date(Date.UTC(y, m - 1, d));
-      return check.getUTCFullYear() === y && check.getUTCMonth() + 1 === m && check.getUTCDate() === d ? s : null;
-    }
-    const match = s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);
-    if (!match) return null;
-    const a = parseInt(match[1], 10), b = parseInt(match[2], 10), y = parseInt(match[3], 10);
-    let day, month;
-    if (opts && (opts.locale === 'US' || opts.locale === 'MDY')) { month = a; day = b; }
-    else if (opts && (opts.locale === 'DMY' || opts.locale === 'UK')) { day = a; month = b; }
-    else if (a > 12 && b <= 12) { day = a; month = b; }
-    else if (b > 12 && a <= 12) { day = b; month = a; }
-    else return null; // ambiguous without an explicit locale declaration
+  function isoFrom(y, month, day) {
     const check = new Date(Date.UTC(y, month - 1, day));
     if (check.getUTCFullYear() !== y || check.getUTCMonth() + 1 !== month || check.getUTCDate() !== day) return null;
     return `${y}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
   }
 
+  const MONTH_NAMES = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+  // "Nov", "Sept", "November" — a prefix of a real month name, 3+ letters.
+  function monthNumber(name) {
+    const n = String(name || '').toLowerCase();
+    if (n.length < 3) return 0;
+    const i = MONTH_NAMES.findIndex((full) => full.startsWith(n));
+    return i >= 0 ? i + 1 : 0;
+  }
+
+  function fullYear(text) {
+    const y = parseInt(text, 10);
+    return text.length === 2 ? 2000 + y : y;
+  }
+
+  // Day/month order of a whole file: only when its numeric dates agree
+  // (some day above 12, none contradicting). Otherwise null = ask.
+  const NUMERIC_DATE = /\b(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4}|\d{2})\b/g;
+  function inferDateOrder(text) {
+    let dmy = 0, mdy = 0;
+    for (const m of String(text || '').matchAll(NUMERIC_DATE)) {
+      const a = Number(m[1]), b = Number(m[2]);
+      if (a > 12 && b <= 12) dmy++;
+      else if (b > 12 && a <= 12) mdy++;
+    }
+    if (dmy && !mdy) return 'DMY';
+    if (mdy && !dmy) return 'MDY';
+    return null;
+  }
+
+  function withDateOrder(text, opts) {
+    const o = Object.assign({}, opts || {});
+    if (!o.locale || o.locale === 'auto') {
+      const inferred = inferDateOrder(text);
+      if (inferred) o.locale = inferred;
+    }
+    return o;
+  }
+
+  function toIsoDate(raw, opts) {
+    // A trailing time ("15/11/2026 10:22:01") is not part of the day.
+    const s = String(raw || '').trim().replace(/[ T]\d{1,2}:\d{2}(:\d{2})?(\s*[AP]M)?$/i, '');
+    if (!s) return null;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+      const [y, m, d] = s.split('-').map(Number);
+      return isoFrom(y, m, d);
+    }
+    // "02-Nov-2026", "2 Nov 26", "02/Nov/2026"
+    const named = s.match(/^(\d{1,2})[\s\/-]+([A-Za-z]{3,9})[\s\/,-]+(\d{4}|\d{2})$/);
+    if (named) {
+      const month = monthNumber(named[2]);
+      return month ? isoFrom(fullYear(named[3]), month, Number(named[1])) : null;
+    }
+    // "Nov 2, 2026"
+    const us = s.match(/^([A-Za-z]{3,9})\s+(\d{1,2}),?\s+(\d{4})$/);
+    if (us) {
+      const month = monthNumber(us[1]);
+      return month ? isoFrom(Number(us[3]), month, Number(us[2])) : null;
+    }
+    const match = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4}|\d{2})$/);
+    if (!match) return null;
+    const a = parseInt(match[1], 10), b = parseInt(match[2], 10), y = fullYear(match[3]);
+    let day, month;
+    if (opts && (opts.locale === 'US' || opts.locale === 'MDY')) { month = a; day = b; }
+    else if (opts && (opts.locale === 'DMY' || opts.locale === 'UK')) { day = a; month = b; }
+    else if (a > 12 && b <= 12) { day = a; month = b; }
+    else if (b > 12 && a <= 12) { day = b; month = a; }
+    else if (a === b) { day = a; month = b; }
+    else return null; // ambiguous without an explicit locale declaration
+    return isoFrom(y, month, day);
+  }
+
   function findAmbiguousDates(text, opts) {
     // A declared locale makes both components deterministic, so there is
     // nothing ambiguous left to reject.
-    if (opts && (opts.locale === 'US' || opts.locale === 'MDY' ||
-      opts.locale === 'DMY' || opts.locale === 'UK')) return [];
-    const matches = String(text || '').match(/\b\d{1,2}[\/-]\d{1,2}[\/-]\d{4}\b/g) || [];
+    const o = withDateOrder(text, opts);
+    if (o.locale === 'US' || o.locale === 'MDY' || o.locale === 'DMY' || o.locale === 'UK') return [];
+    const matches = String(text || '').match(NUMERIC_DATE) || [];
     return matches.filter((value) => {
-      const [a, b] = value.split(/[\/-]/).map(Number);
-      return a <= 12 && b <= 12;
+      const [a, b] = value.split(/[\/.-]/).map(Number);
+      return a <= 12 && b <= 12 && a !== b;
     });
   }
 
@@ -325,24 +388,32 @@
     return ok / (withBalance.length - 1);
   }
 
+  function isSeparatorRow(row) {
+    return row.every((cell) => /^[\s*=_~-]*$/.test(String(cell || '')));
+  }
+
   function parseBankCsv(text, opts) {
-    opts = opts || {};
+    opts = withDateOrder(text, opts);
     const rows = parseCsv(text);
-    const headerIndex = opts.headerIndex != null ? opts.headerIndex : locateHeader(rows, SIGNATURES[0]);
-    if (headerIndex < 0) return { ok: false, error: 'Missing required bank columns (date, description, money, balance).' };
+    let headerIndex = opts.headerIndex != null ? opts.headerIndex : locateHeader(rows, SIGNATURES[0]);
+    if (headerIndex < 0 && opts.headerIndex == null) headerIndex = locateHeader(rows, BANK_LOOSE);
+    if (headerIndex < 0) return { ok: false, error: 'Missing required bank columns (date, description, debit/credit or amount).' };
     const headers = rows[headerIndex];
     const di = findCol(headers, HEADERS.bank.date);
     const dei = findCol(headers, HEADERS.bank.desc);
-    const dbi = findCol(headers, ['debit', 'withdrawal', 'withdrawal amount', 'dr']);
-    const cri = findCol(headers, ['credit', 'deposit', 'deposit amount', 'cr']);
-    const ami = findCol(headers, ['amount', 'txn amount', 'transaction amount', 'inr amount']);
+    const dbi = findCol(headers, ['debit', 'withdrawal', 'withdrawals', 'withdrawal amount', 'withdrawal amt', 'withdrawal amount inr', 'debit amount', 'debit amt', 'dr']);
+    const cri = findCol(headers, ['credit', 'deposit', 'deposits', 'deposit amount', 'deposit amt', 'deposit amount inr', 'credit amount', 'credit amt', 'cr']);
+    const ami = findCol(headers, ['amount', 'txn amount', 'transaction amount', 'inr amount', 'amount inr', 'amount rs']);
     const bi = findCol(headers, HEADERS.bank.balance);
     const refi = findCol(headers, HEADERS.bank.reference);
+    // A separate Dr/Cr column gives the direction of an unsigned amount.
+    const dci = findCol(headers, ['dr cr', 'cr dr', 'debit credit', 'transaction type', 'txn type', 'type']);
 
     const out = [];
     let parseErrors = 0, considered = 0;
     for (let r = headerIndex + 1; r < rows.length; r++) {
       const row = rows[r];
+      if (isSeparatorRow(row)) continue;
       const moneyCells = [dbi, cri, ami].filter((i) => i >= 0 && String(row[i] || '').trim() !== '');
       if (!moneyCells.length) continue; // balance carry-forward row, not a transaction
       considered++;
@@ -355,7 +426,11 @@
       if (amountText !== '' && parsed == null) { parseErrors++; continue; }
       const credit = cri >= 0 ? parseMoney(row[cri]) : null;
       const debit = dbi >= 0 ? parseMoney(row[dbi]) : null;
-      if (parsed != null && Math.abs(parsed) > 0) {
+      const direction = dci >= 0 ? String(row[dci] || '').trim().toLowerCase() : '';
+      if (parsed != null && Math.abs(parsed) > 0 && /^(dr|debit|d|cr|credit|c)$/.test(direction)) {
+        amount = Math.abs(parsed);
+        type = /^(cr|credit|c)$/.test(direction) ? 'income' : 'expense';
+      } else if (parsed != null && Math.abs(parsed) > 0) {
         amount = Math.abs(parsed);
         type = parsed >= 0 ? 'income' : 'expense';
       } else if (credit != null && Math.abs(credit) > 0) {
@@ -392,7 +467,7 @@
   }
 
   function parseCreditCardCsv(text, opts) {
-    opts = opts || {};
+    opts = withDateOrder(text, opts);
     const rows = parseCsv(text);
     const signature = SIGNATURES[1];
     const headerIndex = opts.headerIndex != null ? opts.headerIndex : locateHeader(rows, signature);
@@ -672,6 +747,7 @@
     findAmbiguousDates,
     extractMaskedId,
     toIsoDate,
+    inferDateOrder,
     parseMoney,
     sha256,
     buildRollbackPlan,

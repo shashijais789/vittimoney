@@ -1248,11 +1248,11 @@ window.DASHBOARD_SECTION_HTML = `
       <div class="form-group">
         <label for="statementLocale">Date format</label>
         <select id="statementLocale" aria-describedby="importLocaleHelp">
-          <option value="auto">Automatic (ISO / unambiguous dates)</option>
-          <option value="DMY">DD/MM/YYYY or DD-MM-YYYY</option>
-          <option value="US">MM/DD/YYYY or MM-DD-YYYY</option>
+          <option value="auto">Automatic (worked out from the file)</option>
+          <option value="DMY">Day first: DD/MM/YYYY or DD/MM/YY</option>
+          <option value="US">Month first: MM/DD/YYYY or MM/DD/YY</option>
         </select>
-        <p class="import-summary" id="importLocaleHelp">Only choose a format when the statement uses it. Ambiguous dates such as 03/04/2026 are rejected in Automatic mode.</p>
+        <p class="import-summary" id="importLocaleHelp">Automatic reads dates like 2 Nov 2026 or 2026-11-02, and works out the day/month order when any date in the file settles it (such as 15/11/26). If every date could be read either way, such as 03/04/26, choose the order here.</p>
       </div>
     </fieldset>
     <fieldset class="import-fieldset">

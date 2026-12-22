@@ -128,6 +128,28 @@ test.describe('statement import', () => {
     expect(errors).toEqual([]);
   });
 
+  test('an HDFC-style export with dd/mm/yy dates imports without choosing a date format', async ({ page }) => {
+    const errors = attachDiagnostics(page);
+    await addAccount(page, { name: 'HDFC Savings', balance: '100000' });
+    const csv = [
+      'HDFC BANK Ltd.,,,,,,',
+      'Statement of account,,,,,,',
+      'Date,Narration,Chq./Ref.No.,Value Dt,Withdrawal Amt.,Deposit Amt.,Closing Balance',
+      '********,********,********,********,********,********,********',
+      '02/11/26,UPI-SWIGGY-SWIGGY@ICICI-6345,0000634512345678,02/11/26,250.00,,"99,750.00"',
+      '15/11/26,NEFT CR-ACME CORP SALARY NOV,N319262345678,15/11/26,,"50,000.00","1,49,750.00"'
+    ].join('\n');
+    await openImport(page);
+    await upload(page, 'Acct_Statement_XX1234.csv', csv);
+    await expect(page.locator('#importStatusMsg')).toContainText('Parsed bank-csv');
+    await expect(page.locator('.import-row-type[data-row="1"]')).toHaveValue('income');
+    await page.click('#saveImportBtn');
+    await expect(page.locator('#importStatusMsg')).toContainText('Imported 2 transaction(s)');
+    const dates = await page.evaluate(async () => (await DataProvider.listTransactions()).map((t) => t.date).sort());
+    expect(dates).toEqual(['2026-11-02', '2026-11-15']);
+    expect(errors).toEqual([]);
+  });
+
   test('bank CSV applies CR/DR suffixes after amount separators', async ({ page }) => {
     const errors = attachDiagnostics(page);
     await addAccount(page, { name: 'Suffix Account', balance: '100000' });

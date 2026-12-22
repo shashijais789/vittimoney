@@ -254,6 +254,103 @@
     return a.slice(0, 16) + '…';
   });
 
+  // ---- Real-world Indian layouts (v107) ----------------------------------
+  const HDFC_STYLE = [
+    'HDFC BANK Ltd.,,,,,,',
+    'Statement of account,,,,,,',
+    'Account No :XXXXXXXX1234,,,,,,',
+    'Date,Narration,Chq./Ref.No.,Value Dt,Withdrawal Amt.,Deposit Amt.,Closing Balance',
+    '********,********,********,********,********,********,********',
+    '02/11/26,UPI-SWIGGY-SWIGGY@ICICI-ICIC0DC0099-6345,0000634512345678,02/11/26,250.00,,"99,750.00"',
+    '15/11/26,NEFT CR-ACME CORP SALARY NOV,N319262345678,15/11/26,,"50,000.00","1,49,750.00"',
+    '20/11/26,ATM WDL-MG ROAD,000000123456,20/11/26,"5,000.00",,"1,44,750.00"'
+  ].join('\n');
+
+  await check('HDFC-style export: dd/mm/yy dates, Amt. headers, separator row', function () {
+    const d = P.detectType('Acct_Statement.csv', HDFC_STYLE);
+    ok(d.ok, 'not detected: ' + d.reason); eq(d.type, 'bank-csv');
+    eq(P.findAmbiguousDates(HDFC_STYLE, { locale: 'auto' }).length, 0);
+    const r = P.parseBankCsv(HDFC_STYLE, { headerIndex: d.headerIndex, locale: 'auto' });
+    ok(r.ok, r.error); eq(r.rows.length, 3); eq(r.parseErrors, 0);
+    eq(r.rows[0].date, '2026-11-02'); eq(r.rows[0].type, 'expense'); eq(r.rows[0].amount, 250);
+    eq(r.rows[1].type, 'income'); eq(r.rows[1].amount, 50000); eq(r.rows[1].category, 'salary');
+    eq(r.rows[2].balance, 144750);
+    eq(r.continuity, 1);
+    ok(r.rows.every((row) => P.isRedacted(row.note) && P.isRedacted(row.reference)), 'unredacted');
+    return r.confidence + '';
+  });
+
+  await check('a file whose dates are all ambiguous still asks for the order', function () {
+    const text = 'Date,Narration,Withdrawal Amt.,Deposit Amt.,Closing Balance\n02/11/26,A,10,,90\n03/11/26,B,10,,80';
+    ok(P.findAmbiguousDates(text, { locale: 'auto' }).length > 0, 'should be ambiguous');
+    const mixed = 'Date,Narration,Withdrawal Amt.,Deposit Amt.,Closing Balance\n13/11/26,A,10,,90\n11/14/26,B,10,,80\n03/04/26,C,10,,70';
+    ok(P.findAmbiguousDates(mixed, { locale: 'auto' }).length > 0, 'contradictory file must stay ambiguous');
+    return 'asks';
+  });
+
+  await check('SBI-style tab export with "2 Nov 2026" dates', function () {
+    const text = [
+      'Account Name\t:\tMr X',
+      'Txn Date\tValue Date\tDescription\tRef No./Cheque No.\tDebit\tCredit\tBalance',
+      '2 Nov 2026\t2 Nov 2026\tTO TRANSFER-UPI/DR/634512345678/ZOMATO\tTRANSFER TO 4897\t300.00\t\t9,700.00',
+      '5 Nov 2026\t5 Nov 2026\tBY TRANSFER-NEFT*REFUND\tTRANSFER FROM 1234\t\t100.00\t9,800.00'
+    ].join('\n');
+    const d = P.detectType('sbi.xls.csv', text);
+    ok(d.ok, d.reason); eq(d.type, 'bank-csv');
+    const r = P.parseBankCsv(text, { headerIndex: d.headerIndex });
+    ok(r.ok, r.error); eq(r.rows.length, 2);
+    eq(r.rows[0].date, '2026-11-02'); eq(r.rows[0].category, 'food');
+    eq(r.rows[1].date, '2026-11-05'); eq(r.rows[1].type, 'income');
+    return 'tab';
+  });
+
+  await check('dates: month names, dots, two-digit years and trailing times', function () {
+    eq(P.toIsoDate('02-Nov-2026'), '2026-11-02');
+    eq(P.toIsoDate('2 Nov 26'), '2026-11-02');
+    eq(P.toIsoDate('Nov 2, 2026'), '2026-11-02');
+    eq(P.toIsoDate('02.11.2026', { locale: 'DMY' }), '2026-11-02');
+    eq(P.toIsoDate('15/11/26'), '2026-11-15');
+    eq(P.toIsoDate('15/11/2026 10:22:01'), '2026-11-15');
+    eq(P.toIsoDate('2026-11-15 10:22'), '2026-11-15');
+    eq(P.toIsoDate('31-Feb-2026'), null);
+    eq(P.toIsoDate('02/11/26'), null);
+    eq(P.toIsoDate('02/11/26', { locale: 'DMY' }), '2026-11-02');
+    return 'formats';
+  });
+
+  await check('no balance column: accepted for review, with a Dr/Cr column', function () {
+    const text = [
+      'Transaction Date,Transaction Remarks,Amount (INR),Dr/Cr',
+      '13-11-2026,UPI/AMAZON PAY/634512345678,"1,299.00",DR',
+      '14-11-2026,IMPS/RAHUL/634512345679,"2,000.00",CR'
+    ].join('\n');
+    const d = P.detectType('export.csv', text);
+    ok(d.ok, d.reason); eq(d.type, 'bank-csv');
+    const r = P.parseBankCsv(text, { headerIndex: d.headerIndex });
+    ok(r.ok, r.error); eq(r.rows.length, 2);
+    eq(r.rows[0].type, 'expense'); eq(r.rows[0].amount, 1299); eq(r.rows[0].category, 'shopping');
+    eq(r.rows[1].type, 'income'); eq(r.rows[1].amount, 2000);
+    const n = P.validateBatch(text, P.normalise('bank-csv', r, text, {}), {});
+    ok(n.ok, n.error);
+    ok(n.warnings.some((w) => /Review required/.test(w)), 'should ask for review');
+    return 'confidence ' + r.confidence;
+  });
+
+  await check('ICICI-style "(INR )" headers with serial and cheque columns', function () {
+    const text = [
+      'S No.,Value Date,Transaction Date,Cheque Number,Transaction Remarks,Withdrawal Amount (INR ),Deposit Amount (INR ),Balance (INR )',
+      '1,13/11/2026,13/11/2026,-,UPI/NETFLIX/634512345678,649.00,0.00,"9,351.00"',
+      '2,14/11/2026,14/11/2026,-,BIL/ELECTRICITY BESCOM,"1,200.00",0.00,"8,151.00"'
+    ].join('\n');
+    const d = P.detectType('icici.csv', text);
+    ok(d.ok, d.reason);
+    const r = P.parseBankCsv(text, { headerIndex: d.headerIndex });
+    ok(r.ok, r.error); eq(r.rows.length, 2);
+    eq(r.rows[0].amount, 649); eq(r.rows[0].type, 'expense'); eq(r.rows[0].category, 'entertainment');
+    eq(r.rows[1].category, 'bills'); eq(r.continuity, 1);
+    return 'icici';
+  });
+
   const passed = results.filter((r) => r.ok).length;
   document.getElementById('summary').textContent = passed + '/' + results.length + ' passed';
   document.getElementById('results').innerHTML = results.map((r) => (
