@@ -47,6 +47,8 @@ test('money follows the finance-priority order with no net-worth duplicate', asy
   await page.reload();
   await showMoney(page);
 
+  // The outlook sits in the closed "More on Money" group.
+  await page.locator('#moneyMoreGroup > summary').click();
   // Safe-to-spend is the first Money block and reuses the outlook figure.
   await expect(page.locator('#thisWeekSection')).toBeVisible();
   await expect(page.locator('#thisWeekSafe')).not.toHaveText('—');
@@ -65,7 +67,10 @@ test('money follows the finance-priority order with no net-worth duplicate', asy
       budget: all.indexOf(document.getElementById('budgetSection')),
       review: all.indexOf(document.getElementById('monthlyReviewSection')),
       attention: all.indexOf(document.getElementById('attentionSection')),
-      outlook: all.indexOf(document.getElementById('outlookSection'))
+      // The outlook is an occasional tool: it sits in the closed
+      // "More on Money" group that follows Attention.
+      outlook: all.indexOf(document.getElementById('moneyMoreGroup')),
+      outlookInGroup: !!document.querySelector('#moneyMoreGroup #outlookSection')
     };
   });
   expect(order.week).toBeGreaterThanOrEqual(0);
@@ -73,6 +78,7 @@ test('money follows the finance-priority order with no net-worth duplicate', asy
   expect(order.budget).toBeLessThan(order.review);
   expect(order.review).toBeLessThan(order.attention);
   expect(order.attention).toBeLessThan(order.outlook);
+  expect(order.outlookInGroup).toBe(true);
 
   expect(errors).toEqual([]);
 });

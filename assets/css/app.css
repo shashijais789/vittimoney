@@ -2946,3 +2946,22 @@ button.danger.sm:hover { color: var(--negative); border-color: var(--negative); 
 #monthReviewBody[hidden]{ display:none; }
 .quick-add textarea{ width:100%; box-sizing:border-box; min-height:120px; resize:vertical; font:inherit; font-size:14px; }
 .quick-add .opt-label{ font-size:13px; line-height:1.45; margin-top:6px; }
+
+/* ---- Progressive disclosure groups (Planning tools, More on Money) ------ */
+.more-tools{ margin-top:28px; border:1px solid var(--border); border-radius:var(--radius); background:var(--panel); }
+.more-tools[hidden]{ display:none; }
+.more-tools-summary{ list-style:none; cursor:pointer; padding:16px 48px 16px 20px; position:relative; display:grid; gap:4px; border-radius:var(--radius); }
+.more-tools-summary::-webkit-details-marker{ display:none; }
+.more-tools-summary::after{ content:""; position:absolute; right:22px; top:50%; width:8px; height:8px; border-right:2px solid var(--text-muted); border-bottom:2px solid var(--text-muted); transform:translateY(-70%) rotate(45deg); transition:transform .15s ease; }
+.more-tools[open] > .more-tools-summary::after{ transform:translateY(-30%) rotate(-135deg); }
+.more-tools-summary:hover{ background:var(--panel-hover); }
+.more-tools-summary:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+.more-tools-title{ font-weight:600; font-size:16px; color:var(--text); }
+.more-tools-count{ color:var(--text-muted); font-weight:500; }
+.more-tools-sub{ font-size:13px; color:var(--text-muted); }
+.more-tools-body{ padding:0 20px 20px; }
+.more-tools-body > .section-label-row:first-child{ margin-top:4px !important; }
+@media (max-width:560px){
+  .more-tools-summary{ padding:14px 44px 14px 14px; }
+  .more-tools-body{ padding:0 12px 14px; }
+}

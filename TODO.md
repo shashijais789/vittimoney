@@ -286,6 +286,12 @@ Decision details: `PLAN-mobile-sync.md`.
 ## 🧭 Product direction (v101 · month in review)
 - [x] **Month in review** on Overview — the last complete month as a story from the user's own records: recorded income/spending and savings rate, net-worth change between two saved months with the unexplained residual labelled "other change" (never returns), spending vs the previous 1–3 months, top two categories, over-budget categories, and one next step (budget, spending, rules or goal pace). "Mark reviewed" collapses it until the next month and stores only the month, encrypted. Gate: `progress-narrative` unit suite + `tests/e2e/month-in-review.spec.js`.
 
+## 🧭 Product direction (v102 · focus)
+- [x] **Progressive disclosure** — Planning shows snapshot, goal pace, goals, loans and investments; the five occasional tools sit in one closed "Planning tools (5)" group. Money's 90-day outlook moves into "More on Money". Every section id and deep link still works (a link into a closed group opens it), "All sections" opens all groups, and only a person's own toggle is remembered per tab. Gate: `tests/e2e/focus-groups.spec.js`.
+
+## 🧪 Known flake (22 Dec 2026)
+- [ ] `section-add-overlays.spec.js` "home loan + … preserves … scroll" failed 2 of 7 full 4-worker runs after v100–v102 (scroll drift ~250px after the modal closes); it passes in isolation (0/48) and was clean in 2 baseline full runs. Investigate which async render shifts layout above `#loansSection` in the All-sections view.
+
 ## 🔐 Sign-in (deferred by owner decision, 22 Dec 2026)
 - [ ] Owner plans to replace the passphrase with Google login. Recovery-phrase display, change-passphrase and delete-profile UI (B1/B2) wait for that design. Open question: how a Google identity unlocks the on-device key (strategy §7 says Google must never be the data key).
 

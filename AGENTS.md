@@ -25,6 +25,7 @@ Static, multi-page site on GitHub Pages. Custom domain `vittimoney.com` (see `CN
 - `assets/js/quick-add.js` — global Quick add dialog (nav `+`, floating `+` on phones, `n` / Ctrl-Cmd+K, `#quick-add`, `[data-quick-add]`) on signed-in pages
 - `assets/js/progress-narrative.js` — `VMProgressNarrative` (pure): the last complete month as a story (recorded flow, net-worth change between saved months, unexplained "other change", spending vs average, top categories, over-budget, one next step). Never calls the residual a return
 - `assets/js/dashboard-review.js` — renders the Overview "Month in review" card; "Mark reviewed" stores only the month as an encrypted `review` snapshot
+- `assets/js/dashboard-focus.js` — Dashboard progressive disclosure: closed "Planning tools" (scenario, tax, debt, allocation, household) and "More on Money" (outlook) groups; deep links open their group, "All sections" opens all, only a user's own toggle is remembered (sessionStorage)
 - `sw.js` — network-first for HTML, webmanifest and unversioned CSS/JS; cache-first for versioned `?v=` CSS/JS, images and fonts; bump `CACHE_NAME` and every `?v=` together whenever those files change
 
 

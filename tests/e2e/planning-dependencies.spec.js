@@ -46,6 +46,8 @@ test('dependent planning tools point back to one snapshot editor', async ({ page
   await page.click('#cancelSnapshotBtn');
 
   // The tool empty states carry the same action instead of a dead end.
+  // The simulator and tax planner live in the closed "Planning tools" group.
+  await page.locator('#planningToolsGroup > summary').click();
   await expect(page.locator('#simResults [data-open-plan-setup]')).toHaveCount(1);
   await expect(page.locator('#taxPlanResults [data-open-plan-setup]')).toHaveCount(1);
   await expect(page.locator('#paceResults [data-open-plan-setup]')).toHaveCount(1);
@@ -116,6 +118,9 @@ test('Planning owns plan detail and household preview; the Planner owns saved ru
 
   await goScreen(page, 'planning');
   await expect(page.locator('#planSetup')).toBeVisible();
+  // Household preview is an occasional tool inside "Planning tools".
+  await expect(page.locator('#planningToolsGroup #householdSection')).toHaveCount(1);
+  await page.locator('#planningToolsGroup > summary').click();
   await expect(page.locator('#householdSection')).toBeVisible();
   await expect(page.locator('#myToolsSection')).toBeHidden();
   await expect(page.locator('#documentVaultSection')).toBeHidden();

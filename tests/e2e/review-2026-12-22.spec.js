@@ -55,7 +55,8 @@ test('B2 — FIRE progress counts recorded investments', async ({ page }) => {
 test('B3 — tax difference names the regime with the lower tax', async ({ page }) => {
   const errors = attachDiagnostics(page);
   await createProfile(page, { income: '150000', expenses: '60000' });
-  await page.goto('/dashboard/index.html#screen=planning');
+  // A deep link opens the closed "Planning tools" group.
+  await page.goto('/dashboard/index.html#taxPlannerSection');
   const diff = page.locator('.tax-diff');
   await expect(diff).toBeVisible();
   const badgeCard = page.locator('article', { has: page.locator('.tax-badge') }).first();
@@ -203,7 +204,7 @@ test('F1 — whole rupees drop .00; paise keep two digits', async ({ page }) => 
 test('F2 — retire-sooner target matches the baseline in today’s money', async ({ page }) => {
   const errors = attachDiagnostics(page);
   await createProfile(page, { income: '150000', expenses: '60000', dob: '1990-05-01' });
-  await page.goto('/dashboard/index.html#screen=planning');
+  await page.goto('/dashboard/index.html#scenarioSection');
   await page.reload();
   const today = (id) => page.locator('[data-scenario="' + id + '"] [data-metric="targetToday"] .sim-metric-value');
   await expect(today('baseline')).toBeVisible();
