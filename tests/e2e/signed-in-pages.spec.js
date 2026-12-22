@@ -23,17 +23,18 @@ async function audit(page, label) {
   expect(summary, label + ' accessibility').toEqual([]);
 }
 
-test('signed-in nav has exactly three destinations in the right order', async ({ page }) => {
+test('signed-in nav has exactly four destinations in the right order', async ({ page }) => {
   const errors = attachDiagnostics(page);
   await createProfile(page);
 
   const links = page.locator('.nav-primary a[data-vm-nav="top"]');
-  await expect(links).toHaveCount(3);
+  await expect(links).toHaveCount(4);
   expect(await links.evaluateAll((els) => els.map((el) => el.textContent.trim())))
-    .toEqual(['Dashboard', 'Accounts', 'Planner']);
-  await expect(links.nth(0)).toHaveAttribute('href', /dashboard\/index\.html$/);
-  await expect(links.nth(1)).toHaveAttribute('href', /dashboard\/accounts\/index\.html$/);
-  await expect(links.nth(2)).toHaveAttribute('href', /dashboard\/planner\/index\.html$/);
+    .toEqual(['Home', 'Money', 'Accounts', 'Plan']);
+  const screens = ['overview', 'money', 'records', 'planning'];
+  for (let i = 0; i < 4; i += 1) {
+    await expect(links.nth(i)).toHaveAttribute('href', new RegExp('dashboard/index\\.html#screen=' + screens[i] + '$'));
+  }
   expect(errors).toEqual([]);
 });
 
@@ -54,7 +55,7 @@ test('dashboard landing leads with financial health', async ({ page }) => {
 
   // Health is the landing view itself, not merely the first block of a long
   // single-stream page.
-  await expect(page.locator('#dashScreens button[data-screen="overview"]')).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('.nav-primary a[data-screen="overview"]')).toHaveAttribute('aria-current', 'page');
   for (const id of ['#overviewSection', '#overviewNetWorth', '#monthlySnapshots',
     '#overviewSaved', '#overviewEmi', '#kpiSavingsRate', '#kpiEmiCount', '#overviewNext']) {
     await expect(page.locator(id), id).toBeVisible();
@@ -75,25 +76,32 @@ test('dashboard landing leads with financial health', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('accounts page keeps every financial record on one page', async ({ page }) => {
+test('Accounts holds money records and Plan holds the plan, without repeats', async ({ page }) => {
   const errors = attachDiagnostics(page);
   await createProfile(page);
-  await page.click('.nav-primary a[data-vm-nav="top"]:has-text("Accounts")');
-
-  await expect(page).toHaveURL(/\/dashboard\/accounts\/index\.html/);
-  for (const id of ['#planSetup', '#editSnapshotBtn', '#accountsSection',
-    '#transactionsSection', '#holdingsSection', '#loansSection', '#goalsSection', '#exportBtn']) {
+  await page.goto('/dashboard/index.html#screen=overview');
+  await page.click('.nav-primary a[data-screen="records"]');
+  for (const id of ['#accountsSection', '#transactionsSection', '#importsSection', '#rulesSection']) {
     await expect(page.locator(id), id).toBeVisible();
   }
-  await expect(page.locator('#overviewSection')).toBeHidden();
-  await audit(page, 'accounts');
+  for (const id of ['#overviewSection', '#planSetup', '#holdingsSection', '#loansSection', '#goalsSection', '#documentVaultSection']) {
+    await expect(page.locator(id), id).toBeHidden();
+  }
+  await audit(page, 'accounts screen');
+  await page.click('.nav-primary a[data-screen="planning"]');
+  for (const id of ['#planSetup', '#editSnapshotBtn', '#holdingsSection', '#loansSection', '#goalsSection']) {
+    await expect(page.locator(id), id).toBeVisible();
+  }
+  await expect(page.locator('#accountsSection')).toBeHidden();
+  await audit(page, 'plan screen');
   expect(errors).toEqual([]);
 });
 
 test('planner switches calculators in place with save available', async ({ page }) => {
   const errors = attachDiagnostics(page);
   await createProfile(page);
-  await page.click('.nav-primary a[data-vm-nav="top"]:has-text("Planner")');
+  await page.goto('/dashboard/index.html#screen=planning');
+  await page.click('#screenActionCalculators');
 
   await expect(page).toHaveURL(/\/dashboard\/planner\/index\.html/);
   // The Planner owns the calculator workspace and its saved runs; the plan
@@ -123,7 +131,8 @@ test('planner switches calculators in place with save available', async ({ page 
 test('saving inside the embedded calculator refreshes planner runs in place', async ({ page }) => {
   const errors = attachDiagnostics(page);
   await createProfile(page);
-  await page.click('.nav-primary a[data-vm-nav="top"]:has-text("Planner")');
+  await page.goto('/dashboard/index.html#screen=planning');
+  await page.click('#screenActionCalculators');
   await expect(page).toHaveURL(/\/dashboard\/planner\/index\.html$/);
 
   const before = await page.locator('#planRuns [data-run-id]').count();
@@ -152,8 +161,8 @@ test('primary destinations stay reachable at 390px', async ({ page }) => {
 
   await createProfile(page);
   const signedPrimary = page.locator('.nav-primary a[data-vm-nav="top"]');
-  await expect(signedPrimary).toHaveCount(3);
-  for (let i = 0; i < 3; i += 1) {
+  await expect(signedPrimary).toHaveCount(4);
+  for (let i = 0; i < 4; i += 1) {
     await expect(signedPrimary.nth(i), 'nav destination ' + i).toBeVisible();
   }
   const fits = await page.evaluate(() => (
@@ -167,10 +176,13 @@ test('new workspace pages gate anonymous deep links', async ({ page }) => {
   const errors = attachDiagnostics(page);
   await stubExternal(page);
 
-  for (const path of ['/dashboard/accounts/index.html', '/dashboard/planner/index.html']) {
+  for (const [path, target] of [
+    ['/dashboard/accounts/index.html', '/dashboard/index.html#screen=records'],
+    ['/dashboard/planner/index.html', '/dashboard/planner/index.html']
+  ]) {
     await page.goto(path);
     await expect(page).toHaveURL(/\/login\/index\.html\?redirect=/);
-    expect(new URL(page.url()).searchParams.get('redirect')).toContain(path);
+    expect(new URL(page.url()).searchParams.get('redirect')).toContain(target);
   }
   expect(errors).toEqual([]);
 });
@@ -179,13 +191,9 @@ test('shared section links are rebased on nested workspace pages', async ({ page
   const errors = attachDiagnostics(page);
   await createProfile(page);
 
-  await page.goto('/dashboard/accounts/index.html');
-  // The Vault's Calculators link is rebased for the nested page and points at
-  // the real Tools page, not the legacy calculators redirect.
-  await expect(page.locator('main a[href="../../tools/index.html"]').first()).toHaveCount(1);
-  await expect(page.locator('#planRuns')).toHaveAttribute('data-open-base', '../tools/');
-
   await page.goto('/dashboard/planner/index.html');
+  // Shared section markup is rebased for the nested page.
+  await expect(page.locator('#screenActionCalculators')).toHaveAttribute('href', '../planner/index.html');
   await expect(page.locator('#planRuns')).toHaveAttribute('data-open-base', '../tools/');
   expect(errors).toEqual([]);
 });
@@ -202,10 +210,8 @@ test('signed-in pages show the same four trust footer links', async ({ page }) =
   ];
   const paths = [
     '/dashboard/index.html',
-    '/dashboard/accounts/index.html',
     '/dashboard/planner/index.html',
     '/dashboard/add/index.html',
-    '/dashboard/tools/index.html',
     '/dashboard/tools/fire-number/index.html',
     '/dashboard/tools/home-loan/index.html',
     '/dashboard/tools/income-tax/index.html',

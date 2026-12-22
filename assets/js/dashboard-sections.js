@@ -2,9 +2,9 @@
 // Kept in one place so the Dashboard, Accounts and Planner pages share identical markup.
 window.DASHBOARD_SECTION_HTML = `
   <header class="page-head">
-    <p class="page-eyebrow">Dashboard</p>
     <h1 id="welcomeTitle">Your finances</h1>
     <p class="page-sub" id="welcomeSub">Loading…</p>
+    <p class="page-head-actions" id="screenActions" hidden><a class="outline" id="screenActionCalculators" href="planner/index.html">Calculators</a></p>
   </header>
 
   <!-- Net worth overall is the topmost chart; monthly snapshots follow -->
@@ -410,9 +410,9 @@ window.DASHBOARD_SECTION_HTML = `
     </div>
   </form>
 
-  <!-- Monthly review: one heading for the 3-month trend and this month's spending -->
+  <!-- Cash flow & spending: one heading for the 3-month trend and this month's spending -->
   <div class="section-label-row" id="monthlyReviewSection" style="margin-top:24px">
-    <h2 class="section-label">Monthly review</h2>
+    <h2 class="section-label">Cash flow &amp; spending</h2>
     <span class="dash-card-sub" id="moneyFreshness">Based on your records</span>
   </div>
   <p class="dash-card-sub" id="reviewBudgetEcho" hidden style="margin:-4px 0 12px" aria-live="polite"></p>
@@ -1371,7 +1371,6 @@ window.DASHBOARD_SECTION_HTML = `
     <button class="outline" id="exportBtn">Download encrypted backup</button>
     <button class="outline" id="importBtn">Import unencrypted backup</button>
     <input type="file" id="importFile" accept=".json" style="display:none">
-    <a href="../tools/index.html" class="outline">Calculators</a>
   </div>
 
   <div class="error" id="importStatus" role="status" aria-live="polite"></div>

@@ -73,7 +73,8 @@ test('loans, goals and investments link to the document vault', async ({ page })
   }
 
   await page.click('#loansSection a[href="#documentVaultSection"]');
-  await expect(page.locator('#dashScreens button[data-screen="vault"]')).toHaveAttribute('aria-current', 'page');
+  await expect.poll(() => page.evaluate(() => window.VMScreens.current())).toBe('vault');
+  await expect(page.locator('.nav-primary a[aria-current="page"]')).toHaveCount(0);
   await expect(page.locator('#documentVaultSection')).toBeVisible();
   expect(errors).toEqual([]);
 });

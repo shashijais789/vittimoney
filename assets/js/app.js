@@ -167,33 +167,64 @@ window.AppReady = (async function () {
       navLinks.insertBefore(primary, navLinks.firstChild);
     }
 
-    const plannerLink = Array.from(navLinks.querySelectorAll('a')).find((a) => (
+    // Anonymous visitors get the public Tools link. Signed-in users get four
+    // destinations — Home, Money, Accounts, Plan — and nothing else in the
+    // primary row; calculators live in Plan, documents and backup in the
+    // profile menu. On phones the same links become the bottom tab bar.
+    const toolsLink = Array.from(navLinks.querySelectorAll('a')).find((a) => (
       a.textContent.trim() === 'Planner' || a.textContent.trim() === 'Tools' ||
       /tools\/index\.html$/.test(a.getAttribute('href') || '')
     ));
-    if (plannerLink) {
-      // Anonymous visitors get a plain Tools link; signed-in users see the
-      // one-page Planner with Save and saved runs.
-      const signedIn = Auth.isLoggedIn();
-      plannerLink.textContent = signedIn ? 'Planner' : 'Tools';
-      plannerLink.href = signedIn
-        ? base + 'dashboard/planner/index.html'
-        : base + 'tools/index.html';
-      plannerLink.setAttribute('data-vm-nav', 'top');
-      if (plannerLink.parentElement !== primary) primary.appendChild(plannerLink);
-    }
-
     if (Auth.isLoggedIn()) {
-      const dashLink = document.createElement('a');
-      dashLink.href = base + 'dashboard/index.html';
-      dashLink.textContent = 'Dashboard';
-      dashLink.setAttribute('data-vm-nav', 'top');
-      const accountsLink = document.createElement('a');
-      accountsLink.href = base + 'dashboard/accounts/index.html';
-      accountsLink.textContent = 'Accounts';
-      accountsLink.setAttribute('data-vm-nav', 'top');
-      primary.insertBefore(dashLink, primary.firstChild);
-      primary.insertBefore(accountsLink, dashLink.nextSibling);
+      if (toolsLink) toolsLink.remove();
+      primary.classList.add('nav-primary--app');
+      primary.setAttribute('aria-label', 'Main');
+      const ICONS = {
+        overview: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>',
+        money: '<rect x="2.5" y="6" width="19" height="13" rx="2"/><circle cx="12" cy="12.5" r="2.6"/><path d="M6 9.5h.01M18 15.5h.01"/>',
+        records: '<path d="M4 6h16M4 12h16M4 18h10"/>',
+        planning: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="0.8"/>'
+      };
+      [
+        { screen: 'overview', label: 'Home' },
+        { screen: 'money', label: 'Money' },
+        { screen: 'records', label: 'Accounts' },
+        { screen: 'planning', label: 'Plan' }
+      ].forEach((item) => {
+        const a = document.createElement('a');
+        a.href = base + 'dashboard/index.html#screen=' + item.screen;
+        a.setAttribute('data-vm-nav', 'top');
+        a.setAttribute('data-screen', item.screen);
+        a.className = 'nav-dest';
+        a.innerHTML = '<svg class="nav-dest-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+          + ICONS[item.screen] + '</svg><span class="nav-dest-label"></span>';
+        a.querySelector('.nav-dest-label').textContent = item.label;
+        primary.appendChild(a);
+      });
+      // Alerts are worked through on Money, so the count sits on that link.
+      const moneyLink = primary.querySelector('a[data-screen="money"]');
+      if (moneyLink) {
+        const alertBadge = document.createElement('span');
+        alertBadge.id = 'navAlertBadge';
+        alertBadge.className = 'nav-alert-badge';
+        alertBadge.setAttribute('aria-hidden', 'true');
+        alertBadge.hidden = true;
+        moneyLink.appendChild(alertBadge);
+      }
+      window.VMNavSync = function (screen) {
+        primary.querySelectorAll('a[data-screen]').forEach((a) => {
+          if (a.getAttribute('data-screen') === screen) a.setAttribute('aria-current', 'page');
+          else a.removeAttribute('aria-current');
+        });
+      };
+      const page = document.body && document.body.dataset.page;
+      if (page === 'planner') window.VMNavSync('planning');
+      else if (window.VMScreens && typeof window.VMScreens.current === 'function') window.VMNavSync(window.VMScreens.current());
+    } else if (toolsLink) {
+      toolsLink.textContent = 'Tools';
+      toolsLink.href = base + 'tools/index.html';
+      toolsLink.setAttribute('data-vm-nav', 'top');
+      if (toolsLink.parentElement !== primary) primary.appendChild(toolsLink);
     }
 
     const controls = navLinks.querySelector('.nav-controls') || navLinks;
@@ -235,16 +266,6 @@ window.AppReady = (async function () {
       }
     });
 
-    function makeChevronBtn(label, controlsId) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'nav-dropdown-toggle';
-      btn.setAttribute('aria-label', 'Open ' + label + ' menu');
-      btn.setAttribute('aria-expanded', 'false');
-      if (controlsId) btn.setAttribute('aria-controls', controlsId);
-      btn.innerHTML = '<svg class="nav-chevron" viewBox="0 0 10 6" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m1 1 4 4 4-4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-      return btn;
-    }
     function toggleSubmenu(sm, btn) {
       const isOpen = !sm.hidden;
       if (isOpen) {
@@ -281,178 +302,9 @@ window.AppReady = (async function () {
       link.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg><span class="auth-nav-label">Login</span>';
       controls.appendChild(link);
     } else {
-      // Signed in: build 3 dropdown menus for primary items + profile menu
+      // Signed in: one profile menu; the destinations are plain links.
       const authLabel = (Auth.currentProfile && Auth.currentProfile.name) || 'Dashboard';
       const authIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>';
-
-      // Helper to create a nav dropdown wrapper around an existing link
-      function attachDropdown(linkEl, name, menuId, buildMenuFn) {
-        const wrap = document.createElement('span');
-        wrap.className = 'nav-dropdown-wrap';
-        linkEl.parentNode.insertBefore(wrap, linkEl);
-        wrap.appendChild(linkEl);
-        const btn = makeChevronBtn(name, menuId);
-        wrap.appendChild(btn);
-        const sm = document.createElement('div');
-        sm.className = 'nav-submenu';
-        sm.id = menuId;
-        sm.hidden = true;
-        if ('inert' in sm) sm.inert = true;
-        sm.__toggleBtn = btn;
-        buildMenuFn(sm);
-        sm.addEventListener('click', (ev) => {
-          const t = ev.target.closest('a, button');
-          if (t) {
-            sm.hidden = true;
-            if ('inert' in sm) sm.inert = true;
-            btn.setAttribute('aria-expanded', 'false');
-          }
-        });
-        btn.addEventListener('click', (ev) => {
-          ev.stopPropagation();
-          toggleSubmenu(sm, btn);
-        });
-        wrap.appendChild(sm);
-        // Hover-to-open on precise pointer devices (desktop mouse)
-        if (typeof window.matchMedia === 'function' &&
-            window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
-          let leaveTimer = null;
-          wrap.addEventListener('mouseenter', () => {
-            clearTimeout(leaveTimer);
-            if (sm.hidden) {
-              closeAllSubmenus(sm);
-              sm.hidden = false;
-              if ('inert' in sm) sm.inert = false;
-              btn.setAttribute('aria-expanded', 'true');
-              openSubmenu = sm;
-            }
-          });
-          wrap.addEventListener('mouseleave', () => {
-            leaveTimer = setTimeout(() => {
-              sm.hidden = true;
-              if ('inert' in sm) sm.inert = true;
-              btn.setAttribute('aria-expanded', 'false');
-              if (openSubmenu === sm) openSubmenu = null;
-            }, 100);
-          });
-        }
-        return { wrap, btn, sm };
-      }
-
-      const dashLinkEl = Array.from(primary.querySelectorAll('a[data-vm-nav="top"]')).find(a => /dashboard\/index\.html$/.test(a.getAttribute('href')||''));
-      if (dashLinkEl) {
-        const dashMenu = attachDropdown(dashLinkEl, 'Dashboard', 'navMenuDashboard', (sm) => {
-          const body = document.createElement('div');
-          body.className = 'nav-submenu-body';
-          const lbl = document.createElement('div');
-          lbl.className = 'nav-submenu-group-label';
-          lbl.textContent = 'Views';
-          body.appendChild(lbl);
-          const screens = [
-            { label: 'Overview', screen: 'overview' },
-            { label: 'Money', screen: 'money' },
-            { label: 'Planning', screen: 'planning' },
-            { label: 'Records', screen: 'records' },
-            { label: 'Vault', screen: 'vault' },
-          ];
-          screens.forEach((s) => {
-            const a = document.createElement('a');
-            a.href = base + 'dashboard/index.html#screen=' + s.screen;
-            a.textContent = s.label;
-            body.appendChild(a);
-          });
-          sm.appendChild(body);
-        });
-        // Alert count lives beside the link, never inside it: the nav label
-        // stays exactly "Dashboard". dashboard-alerts.js fills and reveals it;
-        // the link's aria-label carries the same information as text.
-        const alertBadge = document.createElement('span');
-        alertBadge.id = 'navAlertBadge';
-        alertBadge.className = 'nav-alert-badge';
-        alertBadge.setAttribute('aria-hidden', 'true');
-        alertBadge.hidden = true;
-        dashMenu.wrap.appendChild(alertBadge);
-        dashLinkEl.setAttribute('aria-label', 'Dashboard');
-      }
-      // Accounts submenu
-      const accountsLinkEl = Array.from(primary.querySelectorAll('a[data-vm-nav="top"]')).find(a => /dashboard\/accounts\/index\.html$/.test(a.getAttribute('href')||''));
-      if (accountsLinkEl) {
-        attachDropdown(accountsLinkEl, 'Accounts', 'navMenuAccounts', (sm) => {
-          sm.classList.add('nav-submenu--list');
-          const body = document.createElement('div');
-          body.className = 'nav-submenu-body';
-          const items = [
-            { label: 'Transactions', href: base + 'dashboard/accounts/index.html#transactionsSection' },
-            { label: 'Custom reports', href: base + 'dashboard/accounts/index.html#reportsSection' },
-            { label: 'Categorisation rules', href: base + 'dashboard/accounts/index.html#rulesSection' },
-            { label: 'Household preview', href: base + 'dashboard/accounts/index.html#householdSection' },
-            { label: 'Investments', href: base + 'dashboard/accounts/index.html#holdingsSection' },
-            { label: 'Loans', href: base + 'dashboard/accounts/index.html#loansSection' },
-            { label: 'Goals', href: base + 'dashboard/accounts/index.html#goalsSection' },
-            { label: 'Money snapshot', href: base + 'dashboard/accounts/index.html#planSetup' },
-            { label: 'Document vault', href: base + 'dashboard/accounts/index.html#documentVaultSection' },
-            { label: 'Backup & data', href: base + 'dashboard/accounts/index.html#dataSection' },
-          ];
-          items.forEach((it) => {
-            const a = document.createElement('a');
-            a.href = it.href;
-            a.textContent = it.label;
-            body.appendChild(a);
-          });
-          sm.appendChild(body);
-        });
-      }
-      // Planner submenu
-      const plannerLinkEl = Array.from(primary.querySelectorAll('a[data-vm-nav="top"]')).find(a => /dashboard\/planner\/index\.html$/.test(a.getAttribute('href')||'') || a.textContent.trim() === 'Planner');
-      if (plannerLinkEl) {
-        attachDropdown(plannerLinkEl, 'Planner', 'navMenuPlanner', (sm) => {
-          sm.classList.add('nav-submenu--list', 'nav-submenu--planner');
-          const body = document.createElement('div');
-          body.className = 'nav-submenu-body nav-submenu-columns';
-          const col1 = document.createElement('div');
-          col1.className = 'nav-submenu-col';
-          const calcLabel = document.createElement('div');
-          calcLabel.className = 'nav-submenu-group-label';
-          calcLabel.textContent = 'Calculators';
-          col1.appendChild(calcLabel);
-          const items = [
-            { label: 'Home Loan Calculator', href: base + 'dashboard/planner/index.html#tool=home-loan' },
-            { label: 'Other Loan Calculator', href: base + 'dashboard/planner/index.html#tool=other-loan' },
-            { label: 'Income Tax Calculator', href: base + 'dashboard/planner/index.html#tool=income-tax' },
-            { label: 'SIP Goal Planner', href: base + 'dashboard/planner/index.html#tool=sip-goal' },
-            { label: 'PPF Calculator', href: base + 'dashboard/planner/index.html#tool=ppf' },
-            { label: 'FIRE Number Calculator', href: base + 'dashboard/planner/index.html#tool=fire-number' },
-          ];
-          items.forEach((it) => {
-            const a = document.createElement('a');
-            a.href = it.href; a.textContent = it.label; col1.appendChild(a);
-          });
-          const col2 = document.createElement('div');
-          col2.className = 'nav-submenu-col';
-          const planLabel = document.createElement('div');
-          planLabel.className = 'nav-submenu-group-label';
-          planLabel.textContent = 'Planning';
-          col2.appendChild(planLabel);
-          const items2 = [
-            { label: 'Goal planner', href: base + 'dashboard/index.html#goalsSection' },
-            { label: 'Loan planner', href: base + 'dashboard/index.html#loansSection' },
-            { label: 'Debt planner', href: base + 'dashboard/index.html#debtPlannerSection' },
-            { label: 'What-if', href: base + 'dashboard/index.html#scenarioSection' },
-            { label: 'Tax planner', href: base + 'dashboard/index.html#taxPlannerSection' },
-            { label: 'Goal pace', href: base + 'dashboard/index.html#paceSection' },
-            { label: 'Investments', href: base + 'dashboard/index.html#holdingsSection' },
-            { label: 'Allocation check', href: base + 'dashboard/index.html#allocationSection' },
-            { label: 'Saved runs', href: base + 'dashboard/planner/index.html#myToolsSection' },
-          ];
-          items2.forEach((it) => {
-            const a = document.createElement('a');
-            a.href = it.href; a.textContent = it.label; col2.appendChild(a);
-          });
-          body.appendChild(col1);
-          body.appendChild(col2);
-          sm.appendChild(body);
-        });
-      }
 
       // Profile (account) menu
       const profileBtn = document.createElement('button');
@@ -472,6 +324,9 @@ window.AppReady = (async function () {
       if ('inert' in profileMenu) profileMenu.inert = true;
       profileMenu.innerHTML = `
         <div class="nav-submenu-body">
+          <a href="${base}dashboard/index.html#screen=vault" id="vmAcctVault">Documents &amp; backup</a>
+          <a href="${base}dashboard/planner/index.html" id="vmAcctCalculators">Calculators</a>
+          <div class="nav-submenu-sep" role="separator"></div>
           <button type="button" id="vmAcctSettings">Settings</button>
           <button type="button" id="vmAcctLogout">Log out</button>
         </div>
@@ -482,7 +337,7 @@ window.AppReady = (async function () {
         toggleSubmenu(profileMenu, profileBtn);
       });
       profileMenu.addEventListener('click', (ev) => {
-        const t = ev.target.closest('button');
+        const t = ev.target.closest('button, a');
         if (!t) return;
         profileMenu.hidden = true;
         if ('inert' in profileMenu) profileMenu.inert = true;

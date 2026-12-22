@@ -38,10 +38,10 @@ test('each dashboard view has its own heading and description', async ({ page })
   await expect(page.locator('#welcomeTitle')).toHaveText('Hi, ' + PROFILE.name);
 
   const titles = [
-    ['money', 'Money', 'Cash flow, budget and spending on this device.'],
-    ['records', 'Records', 'Accounts, transactions, reports and rules.'],
-    ['planning', 'Planning', 'Goals, loans, investments and tax.'],
-    ['vault', 'Document vault', 'Documents, backups and local data checks.']
+    ['money', 'Money', 'What you can spend, your budget and what needs attention.'],
+    ['records', 'Accounts', 'Balances, transactions, imports and rules.'],
+    ['planning', 'Plan', 'Your plan, goals, loans and investments.'],
+    ['vault', 'Documents & backup', 'Documents, backups and local data checks.']
   ];
   for (const [screen, title, sub] of titles) {
     await page.goto('/dashboard/index.html#screen=' + screen);
@@ -71,7 +71,7 @@ test('Record transaction opens the transaction modal on Records', async ({ page 
   await expect(page.locator('.vm-modal[hidden]')).toHaveCount(0);
   await expect(page.locator('.vm-modal [role="dialog"]')).toBeVisible();
   await expect(page.locator('#txAmount')).toBeVisible();
-  await expect(page.locator('#dashScreens button[data-screen="records"]'))
+  await expect(page.locator('.nav-primary a[data-screen="records"]'))
     .toHaveAttribute('aria-current', 'page');
   expect(errors).toEqual([]);
 });
@@ -94,18 +94,17 @@ test('Settings snapshot link closes the dialog and opens the editor', async ({ p
   expect(errors).toEqual([]);
 });
 
-test('Accounts header is inside the container and the Vault links to Tools', async ({ page }) => {
+test('Accounts heading is inside the container; Calculators lives on Plan, not the Vault', async ({ page }) => {
   const errors = attachDiagnostics(page);
   await freshDashboard(page, 'records');
-
-  await page.goto('/dashboard/accounts/index.html');
-  const headingX = await page.locator('main h1', { hasText: 'Accounts' })
+  const headingX = await page.locator('#welcomeTitle')
     .evaluate((el) => el.getBoundingClientRect().left);
   expect(headingX, 'Accounts heading must be inset with the cards').toBeGreaterThanOrEqual(8);
 
   await page.goto('/dashboard/index.html#screen=vault');
-  await expect(page.locator('.dash-actions a', { hasText: 'Calculators' }))
-    .toHaveAttribute('href', '../tools/index.html');
+  await expect(page.locator('.dash-actions a', { hasText: 'Calculators' })).toHaveCount(0);
+  await page.goto('/dashboard/index.html#screen=planning');
+  await expect(page.locator('#screenActionCalculators')).toHaveAttribute('href', 'planner/index.html');
   expect(errors).toEqual([]);
 });
 

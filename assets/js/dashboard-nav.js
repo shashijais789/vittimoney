@@ -19,7 +19,7 @@
       items: [
         ['thisWeekSection', 'This week'],
         ['budgetSection', 'Budget'],
-        ['monthlyReviewSection', 'Monthly review'],
+        ['monthlyReviewSection', 'Cash flow & spending'],
         ['cashflowHealthSection', '3-month trend'],
         ['alertsSection', 'Alerts'],
         ['checkupSection', 'Transaction check-up'],

@@ -1,19 +1,19 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark" data-requires-auth="true">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex">
-<title>My tools — VittiMoney</title>
+<title>Calculators — VittiMoney</title>
 <meta name="description" content="Your signed-in calculators and saved runs, stored locally in your encrypted VittiMoney profile.">
 <link rel="icon" type="image/svg+xml" href="../../assets/icon.svg">
-<link rel="apple-touch-icon" href="../../assets/icon-180.png?v=108">
-<link rel="stylesheet" href="../../assets/css/base.css?v=108">
-<link rel="stylesheet" href="../../assets/css/tools.css?v=108">
-<link rel="stylesheet" href="../../assets/css/app.css?v=108">
+<link rel="apple-touch-icon" href="../../assets/icon-180.png?v=109">
+<link rel="stylesheet" href="../../assets/css/base.css?v=109">
+<link rel="stylesheet" href="../../assets/css/tools.css?v=109">
+<link rel="stylesheet" href="../../assets/css/app.css?v=109">
 </head>
-<body>
+<body data-forward="../planner/index.html">
 
 <nav>
   <div class="container nav-inner">
@@ -28,60 +28,10 @@
 </nav>
 
 <main class="container">
-  <header class="page-head">
-    <p class="page-eyebrow">VittiMoney · Your workspace</p>
-    <h1>My tools</h1>
-    <p class="page-sub">The same calculators, signed in. Use Save to store a run in this device's encrypted profile; Apply updates your plan where supported.</p>
-    <p class="page-sub" style="margin-top:8px; font-size:13px;">Calculator results are estimates for planning, not advice. Saved runs stay on this device (encrypted).</p>
-    <p class="account-crosslink"><a href="../index.html#myToolsSection">Back to your dashboard</a> · <a href="../../tools/index.html">Public tools</a></p>
-  </header>
-
-  <h2 class="group-head">Calculators</h2>
-  <div class="grid">
-    <div class="card live">
-      <div class="card-top"><div class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg></div><div class="status-pill live"><span class="d"></span>Saves run</div></div>
-      <div><h3>Home Loan Calculator</h3><p>Full amortisation schedule with prepayments and rate changes.</p></div>
-      <div class="card-foot"><a class="card-link" href="home-loan/index.html" aria-label="Open Home Loan Calculator">Open calculator <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 17L17 7M7 7h10v10"/></svg></a></div>
-    </div>
-    <div class="card live">
-      <div class="card-top"><div class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 4h14v16H5z"/><path d="M9 9h6M9 13h6M9 17h4"/></svg></div><div class="status-pill live"><span class="d"></span>Saves run</div></div>
-      <div><h3>Other Loan Calculator</h3><p>EMI for any personal, car, education or gold loan.</p></div>
-      <div class="card-foot"><a class="card-link" href="other-loan/index.html" aria-label="Open Other Loan Calculator">Open calculator <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 17L17 7M7 7h10v10"/></svg></a></div>
-    </div>
-    <div class="card live">
-      <div class="card-top"><div class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19 5L5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg></div><div class="status-pill live"><span class="d"></span>Applies to plan</div></div>
-      <div><h3>Income Tax Calculator</h3><p>Old vs New regime with deductions and HRA exemption.</p></div>
-      <div class="card-foot"><a class="card-link" href="income-tax/index.html" aria-label="Open Income Tax Calculator">Open calculator <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 17L17 7M7 7h10v10"/></svg></a></div>
-    </div>
-    <div class="card live">
-      <div class="card-top"><div class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></div><div class="status-pill live"><span class="d"></span>Applies to plan</div></div>
-      <div><h3>SIP Goal Planner</h3><p>Work backward from a goal to the monthly SIP that gets you there.</p></div>
-      <div class="card-foot"><a class="card-link" href="sip-goal/index.html" aria-label="Open SIP Goal Planner">Open calculator <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 17L17 7M7 7h10v10"/></svg></a></div>
-    </div>
-    <div class="card live">
-      <div class="card-top"><div class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2l8 4.5v9L12 20l-8-4.5v-9L12 2z"/><path d="M12 6v4M12 13v1M4.5 7l7.5 4 7.5-4"/></svg></div><div class="status-pill live"><span class="d"></span>Saves run</div></div>
-      <div><h3>PPF Calculator</h3><p>Maturity value with monthly or yearly deposits.</p></div>
-      <div class="card-foot"><a class="card-link" href="ppf/index.html" aria-label="Open PPF Calculator">Open calculator <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 17L17 7M7 7h10v10"/></svg></a></div>
-    </div>
-    <div class="card live">
-      <div class="card-top"><div class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></div><div class="status-pill live"><span class="d"></span>Applies to plan</div></div>
-      <div><h3>FIRE Number Calculator</h3><p>Lean, standard and fat FIRE scenarios with years to retirement.</p></div>
-      <div class="card-foot"><a class="card-link" href="fire-number/index.html" aria-label="Open FIRE Number Calculator">Open calculator <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 17L17 7M7 7h10v10"/></svg></a></div>
-    </div>
-  </div>
-
-  <section class="form-card" id="myToolsSection" style="margin-top:28px" aria-labelledby="hubRunsTitle">
-    <div class="plan-setup-head">
-      <div>
-        <h2 id="hubRunsTitle" style="margin:0 0 6px">Saved runs</h2>
-        <p class="dash-card-sub" style="margin:0">Every calculation you have saved while signed in.</p>
-      </div>
-      <a class="outline" href="../index.html#myToolsSection">Dashboard</a>
-    </div>
-    <p class="dash-card-sub account-status" id="runsStatus" role="status" aria-live="polite"></p>
-    <div id="hubRuns" class="runs-list" data-runs-list="hub" data-open-base=""><p class="empty-state">Loading saved runs…</p></div>
-  </section>
-
+<header class="page-head">
+  <h1>Calculators</h1>
+  <p class="page-sub">Your calculators are now under Plan. <a href="../planner/index.html">Open Calculators</a>.</p>
+</header>
 </main>
 
 <footer>
@@ -95,19 +45,6 @@
 </footer>
 
 <script src="../../assets/js/theme.js"></script>
-<script src="../../assets/js/currency.js"></script>
-<script src="../../assets/js/store.js?v=108"></script>
-<script src="../../assets/js/crypto.js"></script>
-<script src="../../assets/js/auth.js?v=108"></script>
-<script src="../../assets/js/analytics.js?v=108"></script>
-<script src="../../assets/js/data-provider.js?v=108"></script>
-<script src="../../assets/js/finance.js?v=108"></script>
-<script src="../../assets/js/plan.js?v=108"></script>
-<script src="../../assets/js/session-guard.js?v=108"></script>
-<script src="../../assets/js/app.js?v=108"></script>
-<script src="../../assets/js/modal.js?v=108"></script>
-<script src="../../assets/js/calculator-runs.js?v=108"></script>
-<script src="../../assets/js/account-tools.js?v=108"></script>
-<script src="../../assets/js/sw-register.js?v=108"></script>
+<script src="../../assets/js/page-forward.js?v=109"></script>
 </body>
 </html>

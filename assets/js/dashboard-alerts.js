@@ -81,21 +81,20 @@
   function publishBadge(total) {
     const badge = document.getElementById('navAlertBadge');
     if (!badge) return;
-    const wrap = badge.closest('.nav-dropdown-wrap');
-    const link = wrap ? wrap.querySelector('a[data-vm-nav="top"]') : null;
+    const link = badge.closest('a[data-vm-nav="top"]');
     const count = Number(total);
     if (Number.isFinite(count) && count > 0) {
       badge.textContent = count > 99 ? '99+' : String(count);
       badge.hidden = false;
       if (link) {
-        link.setAttribute('aria-label', 'Dashboard, ' + count + ' ' +
+        link.setAttribute('aria-label', 'Money, ' + count + ' ' +
           (count === 1 ? 'alert needs attention' : 'alerts need attention'));
       }
       return;
     }
     badge.textContent = '';
     badge.hidden = true;
-    if (link) link.setAttribute('aria-label', 'Dashboard');
+    if (link) link.removeAttribute('aria-label');
   }
 
   async function refresh() {

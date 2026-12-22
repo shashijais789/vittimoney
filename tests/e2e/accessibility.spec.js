@@ -286,15 +286,15 @@ test.describe('accessibility', () => {
         .toBeLessThanOrEqual(widths.innerWidth + 1);
     }
 
-    await page.goto('/dashboard/tools/index.html');
-    await expect(page.locator('h1')).toHaveText('My tools');
-    await audit(page, 'mobile My tools hub');
-    await fits('My tools hub');
+    await page.goto('/dashboard/planner/index.html');
+    await expect(page.getByRole('heading', { level: 1, name: 'Calculators' })).toBeVisible();
+    await audit(page, 'mobile Calculators');
+    await fits('Calculators');
 
     await page.evaluate(() => window.VMTheme.set('light'));
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     await page.waitForTimeout(250);
-    await audit(page, 'light My tools hub');
+    await audit(page, 'light Calculators');
 
     await page.goto('/dashboard/tools/fire-number/index.html');
     await expect(page.locator('#accountBanner')).toBeVisible();

@@ -9,7 +9,7 @@ const {
   unlockProfile
 } = require('./helpers');
 
-test('fresh profile shows empty vault and Accounts submenu links Document vault', async ({ page }) => {
+test('fresh profile shows empty vault and the profile menu links Documents & backup', async ({ page }) => {
   const errors = attachDiagnostics(page);
   await createProfile(page);
 
@@ -19,10 +19,10 @@ test('fresh profile shows empty vault and Accounts submenu links Document vault'
   await expect(page.locator('#vaultSummary')).toHaveText('');
   await expect(page.locator('#vaultSummary')).toBeHidden();
 
-  await openNavMenu(page, 'Accounts');
-  const docLink = page.locator('#navMenuAccounts a[href*="documentVaultSection"]');
+  await openNavMenu(page);
+  const docLink = page.locator('#navMenuProfile a[href$="#screen=vault"]');
   await expect(docLink).toBeVisible();
-  await expect(docLink).toHaveText('Document vault');
+  await expect(docLink).toHaveText('Documents & backup');
   expect(errors).toEqual([]);
 });
 
@@ -245,12 +245,13 @@ test('vault is encrypted at rest and not visible to another profile', async ({ p
   expect(errors).toEqual([]);
 });
 
-test('#screen=vault shows documentVaultSection; accounts page also shows it', async ({ page }) => {
+test('#screen=vault shows documentVaultSection; old accounts links to it still land there', async ({ page }) => {
   const errors = attachDiagnostics(page);
   await createProfile(page);
   await page.goto('/dashboard/index.html#screen=vault');
   await expect(page.locator('#documentVaultSection')).toBeVisible();
-  await page.goto('/dashboard/accounts/index.html');
+  await page.goto('/dashboard/index.html#screen=overview');
+  await page.goto('/dashboard/accounts/index.html#documentVaultSection');
   await expect(page.locator('#documentVaultSection')).toBeVisible();
   expect(errors).toEqual([]);
 });

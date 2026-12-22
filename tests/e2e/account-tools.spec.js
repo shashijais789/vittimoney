@@ -30,7 +30,7 @@ test('public tools stay anonymous while account pages redirect to login', async 
   await page.goto('/dashboard/tools/index.html');
   await expect(page).toHaveURL(/\/login\/index\.html\?redirect=/);
   let redirect = new URL(page.url()).searchParams.get('redirect');
-  expect(redirect).toContain('/dashboard/tools/index.html');
+  expect(redirect).toContain('/dashboard/planner/index.html');
 
   await page.goto('/dashboard/add/index.html?type=home-loan');
   await expect(page).toHaveURL(/\/login\/index\.html\?redirect=/);
@@ -40,28 +40,14 @@ test('public tools stay anonymous while account pages redirect to login', async 
   expect(errors).toEqual([]);
 });
 
-test('signed-in hub lists all six tools and the Plan menu links to My tools', async ({ page }) => {
+test('the old My tools hub forwards to Calculators under Plan', async ({ page }) => {
   const errors = attachDiagnostics(page);
   await createProfile(page);
   await page.goto('/dashboard/tools/index.html');
-
-  await expect(page.locator('h1')).toHaveText('My tools');
-  await expect(page.locator('.card-link')).toHaveCount(6);
-  for (const tool of ['home-loan', 'other-loan', 'income-tax', 'sip-goal', 'ppf', 'fire-number']) {
-    await expect(page.locator(`.card-link[href="${tool}/index.html"]`)).toHaveCount(1);
-  }
-
-  await expect(page.locator('.card', { hasText: 'Home Loan Calculator' }).locator('.status-pill'))
-    .toHaveText('Saves run');
-  await expect(page.locator('.card', { hasText: 'FIRE Number Calculator' }).locator('.status-pill'))
-    .toHaveText('Applies to plan');
-  await expect(page.locator('.card .status-pill', { hasText: /^Saved$/ })).toHaveCount(0);
-
-  await expect(page.locator('.plan-nav')).toHaveCount(0);
-  await expect(page.locator('.nav-primary a[data-vm-nav="top"]').filter({ hasText: 'Dashboard' })).toBeVisible();
-  await expect(page.locator('.nav-primary a[data-vm-nav="top"]').filter({ hasText: 'Accounts' })).toBeVisible();
-  await expect(page.locator('.nav-primary a[data-vm-nav="top"]').filter({ hasText: 'Planner' }))
-    .toHaveAttribute('href', /dashboard\/planner\/index\.html$/);
+  await expect(page).toHaveURL(/\/dashboard\/planner\/index\.html$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Calculators' })).toBeVisible();
+  await expect(page.locator('.planner-tabs [role="tab"]')).toHaveCount(6);
+  await expect(page.locator('.nav-primary a[data-screen="planning"]')).toHaveAttribute('aria-current', 'page');
   expect(errors).toEqual([]);
 });
 
@@ -104,15 +90,15 @@ test('unknown saved-run tools render inert without off-site links', async ({ pag
     });
   });
 
-  await page.goto('/dashboard/tools/index.html');
-  await expect(page.locator('#hubRuns [data-run-id]')).toHaveCount(2);
-  for (const row of await page.locator('#hubRuns [data-run-id]').all()) {
+  await page.goto('/dashboard/planner/index.html');
+  await expect(page.locator('#planRuns [data-run-id]')).toHaveCount(2);
+  for (const row of await page.locator('#planRuns [data-run-id]').all()) {
     await expect(row.locator('strong')).toHaveText('Calculator');
     await expect(row.locator('a[href]')).toHaveCount(0);
     await expect(row.locator('[data-apply-run]')).toHaveCount(0);
     await expect(row).not.toContainText('evil.example');
   }
-  await expect(page.locator('#hubRuns a[href*="evil.example"]')).toHaveCount(0);
+  await expect(page.locator('#planRuns a[href*="evil.example"]')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

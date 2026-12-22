@@ -38,8 +38,7 @@ test('empty alerts state is honest and accessible', async ({ page }) => {
   // Nothing needs attention, so the nav carries no badge and no count is
   // announced beyond the plain destination name.
   await expect(page.locator('#navAlertBadge')).toBeHidden();
-  await expect(page.locator('.nav-primary a[data-vm-nav="top"]:has-text("Dashboard")'))
-    .toHaveAttribute('aria-label', 'Dashboard');
+  await expect(page.locator('.nav-primary a[data-screen="money"]')).not.toHaveAttribute('aria-label', /.+/);
   await audit(page, 'empty alerts');
   expect(errors).toEqual([]);
 });
@@ -106,8 +105,8 @@ test('alerts surface budget, cash-flow, category spike and goal risks locally', 
   const badge = page.locator('#navAlertBadge');
   await expect(badge).toBeVisible();
   await expect(badge).toHaveText(String(totalAlerts));
-  await expect(page.locator('.nav-primary a[data-vm-nav="top"]:has-text("Dashboard")'))
-    .toHaveAttribute('aria-label', new RegExp('^Dashboard, ' + totalAlerts + ' alerts? needs? attention$'));
+  await expect(page.locator('.nav-primary a[data-screen="money"]'))
+    .toHaveAttribute('aria-label', new RegExp('^Money, ' + totalAlerts + ' alerts? needs? attention$'));
 
   const alertText = await page.locator('#alertsList').innerText();
   expect(alertText).not.toContain('secret merchant note');
@@ -169,7 +168,7 @@ test('the nav badge shows the count on pages that do not render the alerts list'
   const errors = attachDiagnostics(page);
   await createProfile(page);
 
-  // Start clear: no badge on the Dashboard.
+  // Start clear: no badge on Money.
   await expect(page.locator('#navAlertBadge')).toBeHidden();
 
   await page.evaluate(async () => {
@@ -185,17 +184,17 @@ test('the nav badge shows the count on pages that do not render the alerts list'
     await DataProvider.saveBudget({ month: date.slice(0, 7), limits: { food: 2500 } });
   });
 
-  // Accounts renders no visible alert list, but still publishes the badge from
-  // the same engine, so the count does not disappear when the user navigates.
-  await page.goto('/dashboard/accounts/index.html');
+  // Calculators renders no visible alert list, but still publishes the badge
+  // from the same engine, so the count does not disappear when the user navigates.
+  await page.goto('/dashboard/planner/index.html');
   await expect(page.locator('#alertsList')).toBeHidden();
 
   const badge = page.locator('#navAlertBadge');
   await expect(badge).toBeVisible();
   const total = Number(await badge.innerText());
   expect(total).toBeGreaterThan(0);
-  await expect(page.locator('.nav-primary a[data-vm-nav="top"]:has-text("Dashboard")'))
-    .toHaveAttribute('aria-label', new RegExp('^Dashboard, ' + total + ' alerts? needs? attention$'));
+  await expect(page.locator('.nav-primary a[data-screen="money"]'))
+    .toHaveAttribute('aria-label', new RegExp('^Money, ' + total + ' alerts? needs? attention$'));
 
   // The count must not push the phone nav past the viewport.
   await page.setViewportSize({ width: 390, height: 844 });

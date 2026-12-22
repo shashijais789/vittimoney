@@ -57,229 +57,107 @@ test('anonymous pages have no signed-in submenu toggles or profile menu', async 
   expect(errors).toEqual([]);
 });
 
-test('signed-in nav still has exactly Dashboard, Accounts, Planner and the expected submenus', async ({ page }) => {
+test('signed-in nav has four destinations and one profile menu', async ({ page }) => {
   const errors = attachDiagnostics(page);
   await createProfile(page);
-
-  const labels = await page.locator('.nav-primary a[data-vm-nav="top"]').evaluateAll((els) => els.map((el) => el.textContent.trim()));
-  expect(labels).toEqual(['Dashboard', 'Accounts', 'Planner']);
-
-  // aria-controls
-  const dashToggle = page.locator('.nav-dropdown-wrap').filter({ has: page.locator('a[data-vm-nav="top"]:has-text("Dashboard")') }).locator('.nav-dropdown-toggle');
-  await expect(dashToggle).toHaveAttribute('aria-controls', 'navMenuDashboard');
-  await expect(page.locator('#navMenuDashboard')).toHaveCount(1);
-  const accToggle = page.locator('.nav-dropdown-wrap').filter({ has: page.locator('a[data-vm-nav="top"]:has-text("Accounts")') }).locator('.nav-dropdown-toggle');
-  await expect(accToggle).toHaveAttribute('aria-controls', 'navMenuAccounts');
-  await expect(page.locator('#navMenuAccounts')).toHaveCount(1);
-  const planToggle = page.locator('.nav-dropdown-wrap').filter({ has: page.locator('a[data-vm-nav="top"]:has-text("Planner")') }).locator('.nav-dropdown-toggle');
-  await expect(planToggle).toHaveAttribute('aria-controls', 'navMenuPlanner');
-  await expect(page.locator('#navMenuPlanner')).toHaveCount(1);
-  const profileBtn = page.locator('.account-menu-trigger');
-  await expect(profileBtn).toHaveAttribute('aria-controls', 'navMenuProfile');
-  await expect(profileBtn).toHaveAttribute('aria-expanded', 'false');
-  await expect(profileBtn).not.toHaveAttribute('aria-haspopup');
-  await expect(page.locator('#navMenuProfile')).toHaveCount(1);
-
-  // Open Dashboard submenu. The 5 Dec simplification lists the five screen
-  // views here; the on-page screen tab strip and dashRail are separate now.
-  await openNavMenu(page, 'Dashboard');
-  const dashMenu = page.locator('#navMenuDashboard');
-  await expect(dashMenu).toBeVisible();
-  const views = await dashMenu.locator('.nav-submenu-body a').evaluateAll((els) => els.map((el) => ({
-    label: el.textContent.trim(),
-    href: el.getAttribute('href'),
-  })));
-  expect(views.map((v) => v.label)).toEqual(['Overview', 'Money', 'Planning', 'Records', 'Vault']);
-  for (const view of views) {
-    expect(view.href, view.label).toMatch(/dashboard\/index\.html#screen=(overview|money|planning|records|vault)$/);
-  }
-  await page.keyboard.press('Escape');
-
-  // Accounts submenu
-  await openNavMenu(page, 'Accounts');
-  const accMenu = page.locator('#navMenuAccounts');
-  await expect(accMenu).toBeVisible();
-  await expect(accMenu.locator('a[href*="accounts/index.html#transactionsSection"]')).toBeVisible();
-  await expect(accMenu.locator('a[href*="accounts/index.html#dataSection"]')).toBeVisible();
-  await page.keyboard.press('Escape');
-
-  // Planner submenu
-  await openNavMenu(page, 'Planner');
-  const planMenu = page.locator('#navMenuPlanner');
-  await expect(planMenu).toBeVisible();
-  await expect(planMenu.locator('a[href*="planner/index.html#tool=ppf"]')).toBeVisible();
-  await expect(planMenu.locator('a[href*="dashboard/index.html#goalsSection"]')).toBeVisible();
-  await expect(planMenu.locator('a[href*="dashboard/index.html#loansSection"]')).toBeVisible();
-  await expect(planMenu.locator('a[href*="dashboard/index.html#holdingsSection"]')).toBeVisible();
-  await expect(planMenu.locator('a[href*="dashboard/index.html#debtPlannerSection"]')).toBeVisible();
-  await expect(planMenu.locator('a[href*="dashboard/index.html#scenarioSection"]')).toBeVisible();
-  await expect(planMenu.locator('a[href*="dashboard/index.html#taxPlannerSection"]')).toBeVisible();
-  await expect(planMenu.locator('a[href*="dashboard/index.html#paceSection"]')).toBeVisible();
-  await expect(planMenu.locator('a[href*="dashboard/index.html#allocationSection"]')).toBeVisible();
-  await expect(planMenu.locator('a[href*="planner/index.html#myToolsSection"]')).toBeVisible();
-  await page.keyboard.press('Escape');
-
+  const labels = await page.locator('.nav-primary a[data-vm-nav="top"]').allInnerTexts();
+  expect(labels.map((l) => l.trim())).toEqual(['Home', 'Money', 'Accounts', 'Plan']);
+  await expect(page.locator('.nav-dropdown-toggle')).toHaveCount(0);
+  await expect(page.locator('.nav-primary a', { hasText: 'Tools' })).toHaveCount(0);
+  await openNavMenu(page);
+  const items = await page.locator('#navMenuProfile .nav-submenu-body > a, #navMenuProfile .nav-submenu-body > button').allInnerTexts();
+  expect(items.map((l) => l.trim())).toEqual(['Documents & backup', 'Calculators', 'Settings', 'Log out']);
   expect(errors).toEqual([]);
 });
 
-test('profile menu contains exactly Settings / Log out and opens settings', async ({ page }) => {
+test('destinations switch screens, mark the current one and keep history', async ({ page }) => {
   const errors = attachDiagnostics(page);
   await createProfile(page);
-
-  await openNavMenu(page, 'Profile');
-  const profileBtn = page.locator('.account-menu-trigger');
-  await expect(profileBtn).toHaveAttribute('aria-label', new RegExp(`${PROFILE.name} account menu`, 'i'));
-  const menuBtns = page.locator('#navMenuProfile .nav-submenu-body button');
-  await expect(menuBtns).toHaveCount(2);
-  await expect(menuBtns.nth(0)).toHaveText('Settings');
-  await expect(menuBtns.nth(1)).toHaveText('Log out');
-  const aria = await profileBtn.getAttribute('aria-label');
-  expect(aria.toLowerCase()).not.toContain('dashboard navigation');
-
-  // The one Settings entry focuses the name field, then returns focus to the
-  // menu trigger on Escape (nothing was edited, so it closes straight away).
-  await page.click('#vmAcctSettings');
-  await expect(page.locator('#vmSettingsModal')).toBeVisible();
-  await expect(page.locator('#vmSetName')).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(page.locator('#vmSettingsModal')).toBeHidden();
-  await expect(page.locator('.account-menu-trigger')).toBeFocused();
-
-  // Log out
-  await openNavMenu(page, 'Profile');
-  await page.click('#vmAcctLogout');
-  await page.waitForURL(/\/login\/index\.html/);
-  await expect(page.locator('#unlockPass')).toBeVisible();
-
+  await page.goto('/dashboard/index.html#screen=overview');
+  const link = (screen) => page.locator(`.nav-primary a[data-screen="${screen}"]`);
+  await expect(link('overview')).toHaveAttribute('aria-current', 'page');
+  await link('money').click();
+  await expect(link('money')).toHaveAttribute('aria-current', 'page');
+  await expect(link('overview')).not.toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('#welcomeTitle')).toHaveText('Money');
+  await link('records').click();
+  await expect(page.locator('#welcomeTitle')).toHaveText('Accounts');
+  await expect(page.locator('#transactionsSection')).toBeVisible();
+  await link('planning').click();
+  await expect(page.locator('#welcomeTitle')).toHaveText('Plan');
+  await expect(page.locator('#screenActionCalculators')).toBeVisible();
+  await page.goBack();
+  await expect(link('records')).toHaveAttribute('aria-current', 'page');
+  await page.goForward();
+  await page.click('#screenActionCalculators');
+  await expect(page).toHaveURL(/dashboard\/planner\/index\.html$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Calculators' })).toBeVisible();
+  await expect(link('planning')).toHaveAttribute('aria-current', 'page');
   expect(errors).toEqual([]);
 });
 
-test('Planner submenu #tool=ppf selects the PPF tab', async ({ page }) => {
+test('Calculators #tool=ppf selects the PPF tab', async ({ page }) => {
   const errors = attachDiagnostics(page);
   await createProfile(page);
   await page.goto('/dashboard/planner/index.html');
   await expect(page.locator('#plannerTab-home-loan')).toHaveAttribute('aria-selected', 'true');
-
-  await openNavMenu(page, 'Planner');
-  await page.click('.nav-submenu a[href*="#tool=ppf"]');
+  await page.goto('/dashboard/planner/index.html#tool=ppf');
   await expect(page.locator('#plannerTab-ppf')).toHaveAttribute('aria-selected', 'true');
   expect(errors).toEqual([]);
 });
 
-test('Planner submenu Goal planner link lands on dashboard goals section', async ({ page }) => {
+test('profile menu closes on Escape and outside click', async ({ page }) => {
   const errors = attachDiagnostics(page);
   await createProfile(page);
-  await page.goto('/dashboard/planner/index.html');
-  await page.evaluate(() => {
-    try { sessionStorage.setItem('vm_dashboard_view', 'overview'); } catch (e) { /* ignore */ }
-  });
-  await openNavMenu(page, 'Planner');
-  await page.click('#navMenuPlanner a[href*="dashboard/index.html#goalsSection"]');
-  await page.waitForURL(/\/dashboard\/index\.html#goalsSection/);
-  await expect(page.locator('#goalsSection')).toBeVisible();
-  expect(errors).toEqual([]);
-});
-
-test('submenu Escape and outside click close behavior works', async ({ page }) => {
-  const errors = attachDiagnostics(page);
-  await createProfile(page);
-
-  await openNavMenu(page, 'Dashboard');
+  const trigger = page.locator('.account-menu-trigger');
+  await openNavMenu(page);
   await page.keyboard.press('Escape');
-  await expect(page.locator('.nav-dropdown-toggle[aria-expanded="true"]')).toHaveCount(0);
-
-  await openNavMenu(page, 'Accounts');
-  await page.mouse.click(10, 10);
-  await expect(page.locator('.nav-dropdown-toggle[aria-expanded="true"]')).toHaveCount(0);
-
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await expect(trigger).toBeFocused();
+  await openNavMenu(page);
+  await page.mouse.click(5, 400);
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await openNavMenu(page);
+  await page.click('#vmAcctVault');
+  await expect.poll(() => page.evaluate(() => window.VMScreens.current())).toBe('vault');
+  await expect(page.locator('#documentVaultSection')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
-test('nav submenus are accessible and fit at 390px', async ({ page }) => {
+test('on a phone the destinations are a bottom tab bar that passes axe', async ({ page }) => {
   const errors = attachDiagnostics(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await createProfile(page);
-  const vw = page.viewportSize().width;
-
-  await openNavMenu(page, 'Dashboard');
-  const dashMenu = page.locator('#navMenuDashboard');
-  await expect(dashMenu).toBeVisible();
-  let box = await dashMenu.boundingBox();
-  expect(box).toBeTruthy();
-  expect(box.x).toBeGreaterThanOrEqual(-1);
-  expect(box.x + box.width).toBeLessThanOrEqual(vw + 1);
-  await audit(page, 'dashboard submenu');
-  await expectFitsMobile(page, 'dashboard submenu');
-  await page.keyboard.press('Escape');
-
-  await openNavMenu(page, 'Accounts');
-  const accMenu = page.locator('#navMenuAccounts');
-  await expect(accMenu).toBeVisible();
-  box = await accMenu.boundingBox();
-  expect(box).toBeTruthy();
-  expect(box.x).toBeGreaterThanOrEqual(-1);
-  expect(box.x + box.width).toBeLessThanOrEqual(vw + 1);
-  await expectFitsMobile(page, 'accounts submenu');
-  await page.keyboard.press('Escape');
-
-  await openNavMenu(page, 'Planner');
-  const planMenu = page.locator('#navMenuPlanner');
-  await expect(planMenu).toBeVisible();
-  box = await planMenu.boundingBox();
-  expect(box).toBeTruthy();
-  expect(box.x).toBeGreaterThanOrEqual(-1);
-  expect(box.x + box.width).toBeLessThanOrEqual(vw + 1);
-  await expectFitsMobile(page, 'planner submenu');
-  await page.keyboard.press('Escape');
-
-  await openNavMenu(page, 'Profile');
-  const profMenu = page.locator('#navMenuProfile');
-  await expect(profMenu).toBeVisible();
-  box = await profMenu.boundingBox();
-  expect(box).toBeTruthy();
-  expect(box.x).toBeGreaterThanOrEqual(-1);
-  expect(box.x + box.width).toBeLessThanOrEqual(vw + 1);
-  await audit(page, 'profile menu');
-  await expectFitsMobile(page, 'profile menu');
-
+  await page.goto('/dashboard/index.html#screen=overview');
+  const bar = page.locator('.nav-primary--app');
+  const box = await bar.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box.y + box.height).toBeGreaterThanOrEqual(843);
+  for (const a of await page.locator('.nav-primary a[data-vm-nav="top"]').all()) {
+    const b = await a.boundingBox();
+    expect(b.height).toBeGreaterThanOrEqual(44);
+  }
+  await expectFitsMobile(page, 'dashboard');
+  // The floating + sits above the bar, not on it.
+  const fab = await page.locator('#vmQuickAddFab').boundingBox();
+  expect(fab.y + fab.height).toBeLessThanOrEqual(box.y);
+  await page.click('.nav-primary a[data-screen="money"]');
+  await expect(page.locator('.nav-primary a[data-screen="money"]')).toHaveAttribute('aria-current', 'page');
+  await audit(page, 'phone money screen');
+  await openNavMenu(page);
+  await audit(page, 'phone profile menu');
   expect(errors).toEqual([]);
 });
 
-test('primary Dashboard link navigates at 390px from Accounts page', async ({ page }) => {
+test('the old Accounts page forwards to the Accounts screen and keeps section links', async ({ page }) => {
   const errors = attachDiagnostics(page);
-  await page.setViewportSize({ width: 390, height: 844 });
   await createProfile(page);
+  await page.goto('/dashboard/index.html#screen=overview');
+  await page.goto('/dashboard/accounts/index.html#rulesSection');
+  await expect(page).toHaveURL(/dashboard\/index\.html#rulesSection$/);
+  await expect.poll(() => page.evaluate(() => window.VMScreens && window.VMScreens.current())).toBe('records');
+  await expect(page.locator('#rulesSection')).toBeVisible();
   await page.goto('/dashboard/accounts/index.html');
-  await expect(page.locator('.nav-primary a[data-vm-nav="top"]:has-text("Dashboard")')).toBeVisible();
-  await page.click('.nav-primary a[data-vm-nav="top"]:has-text("Dashboard")');
-  await page.waitForURL(/\/dashboard\/index\.html/);
-  expect(errors).toEqual([]);
-});
-
-test('nav controls fit within 390px viewport', async ({ page }) => {
-  const errors = attachDiagnostics(page);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await createProfile(page);
-  const vw = page.viewportSize().width;
-  const links = page.locator('.nav-primary a[data-vm-nav="top"]');
-  await expect(links).toHaveCount(3);
-  for (let i = 0; i < 3; i++) {
-    const box = await links.nth(i).boundingBox();
-    expect(box, `primary link ${i} box`).toBeTruthy();
-    expect(box.x).toBeGreaterThanOrEqual(-1);
-    expect(box.x + box.width).toBeLessThanOrEqual(vw + 1);
-  }
-  const toggles = page.locator('.nav-dropdown-toggle');
-  await expect(toggles).toHaveCount(3);
-  for (let i = 0; i < 3; i++) {
-    const box = await toggles.nth(i).boundingBox();
-    expect(box, `toggle ${i} box`).toBeTruthy();
-    expect(box.x + box.width).toBeLessThanOrEqual(vw + 1);
-  }
-  const profile = page.locator('.account-menu-trigger');
-  await expect(profile).toBeVisible();
-  const pbox = await profile.boundingBox();
-  expect(pbox).toBeTruthy();
-  expect(pbox.x + pbox.width).toBeLessThanOrEqual(vw + 1);
+  await expect(page).toHaveURL(/dashboard\/index\.html#screen=records$/);
   expect(errors).toEqual([]);
 });

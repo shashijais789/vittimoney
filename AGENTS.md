@@ -12,6 +12,7 @@ Static, multi-page site on GitHub Pages. Custom domain `vittimoney.com` (see `CN
 - `assets/css/*.css` — one page-specific sheet per section: `home.css`, `calculator.css` (shared by all calculators), `about.css`, `tools.css`, `legal.css`, `app.css` (login + dashboard)
 - `assets/js/theme.js` — light/dark toggle (loads on every page; keeps `data-theme` on `<html>`)
 - Pages: `index.html`, `about/`, `tools/`, `calculators/<tool>/`, `login/`, `dashboard/`, `disclaimer.html`, `privacy.html`, `terms.html`, `404.html`
+- Signed-in information architecture: four destinations — **Home · Money · Accounts · Plan** — are the dashboard screens `overview`, `money`, `records`, `planning` (`dashboard/index.html#screen=…`). Documents & backup (`#screen=vault`) and Calculators (`dashboard/planner/`) live in the profile menu; Plan also links to Calculators. `dashboard/accounts/` and `dashboard/tools/` only forward (`assets/js/page-forward.js`), keeping section hashes
 
 ### App (optional encrypted profile)
 - `assets/js/store.js` — IndexedDB wrapper (`vittimoney` v1) over stores `profiles`, `accounts`, `transactions`, `loans`, `goals`, `settings`
@@ -34,7 +35,7 @@ Static, multi-page site on GitHub Pages. Custom domain `vittimoney.com` (see `CN
 - **Brand:** always "VittiMoney" (exact casing) everywhere visible. Logo = `<a class="brand"><span class="brand-mark">v</span>VittiMoney</a>`, links to `index.html`.
 - **Design tokens:** use `var(--...)` from `base.css` (gold accent, dark/light themes, radii, shadows). No hardcoded hex outside token definitions. Add new palettes as tokens, not inline colors.
 - **New calculator:** own folder `calculators/<name>/index.html`, load `base.css` + `calculator.css` + `../../assets/js/theme.js`, reuse `.page-head`, `.form-card` primitives, include shared nav/footer.
-- **Nav consistency:** Tools → `tools/index.html`, About → `about/index.html`, id `#tools` anchor is homepage only. The account link is injected by `app.js` — don't hardcode it.
+- **Nav consistency:** Tools → `tools/index.html` (signed-out only), About → `about/index.html`, id `#tools` anchor is homepage only. Signed-in destinations, the profile menu and the account link are injected by `app.js` — don't hardcode them. No dropdowns on destinations: a new section joins an existing screen, it does not get a nav entry. On phones (≤560px) the destinations are a bottom tab bar.
 - **Currency:** INR (`₹`) default everywhere (India-first brand) — calculators still allow other currencies.
 - **No external tracking/analytics.** Nothing you type leaves the browser. Local, opt-in anonymous insights in IndexedDB are allowed; they must stay device-only until a separate consented remote phase is designed.
 - **Accessibility:** every page should keep Lighthouse accessibility at 100 — check contrast when adding colours, and give icon-only controls an `aria-label`.

@@ -3,8 +3,8 @@
 // The dashboard keeps every section in one document so deep links, the section
 // rail and the local-only modules continue to work. This module decides which
 // group is on screen: Overview on a fresh signed-in landing, with dedicated
-// Money, Records, Planning and Vault views plus the legacy "All sections"
-// stream available from the dashboard nav.
+// Money, Accounts (records), Plan (planning) and Documents & backup (vault)
+// views, switched from the global nav, plus the legacy "All sections" stream.
 //
 // State is derived from the URL hash first, then a per-tab session preference.
 // No data is read from storage other than that preference, and nothing is sent
@@ -20,10 +20,10 @@
   // and only appears on the Overview and legacy all-sections greeting.
   const HEADINGS = Object.freeze({
     overview: { title: 'Hi, {name}', sub: 'Here is your financial snapshot.' },
-    money: { title: 'Money', sub: 'Cash flow, budget and spending on this device.' },
-    records: { title: 'Records', sub: 'Accounts, transactions, reports and rules.' },
-    planning: { title: 'Planning', sub: 'Goals, loans, investments and tax.' },
-    vault: { title: 'Document vault', sub: 'Documents, backups and local data checks.' },
+    money: { title: 'Money', sub: 'What you can spend, your budget and what needs attention.' },
+    records: { title: 'Accounts', sub: 'Balances, transactions, imports and rules.' },
+    planning: { title: 'Plan', sub: 'Your plan, goals, loans and investments.' },
+    vault: { title: 'Documents & backup', sub: 'Documents, backups and local data checks.' },
     all: { title: 'Hi, {name}', sub: 'Every section in one local-only stream.' }
   });
 
@@ -50,7 +50,7 @@
     householdSection: 'planning',
     documentVaultSection: 'vault',
     documentVaultForm: 'vault',
-    planSummary: 'overview',
+    planSummary: 'planning',
     planDependency: 'planning',
     planSetup: 'planning',
     scenarioSection: 'planning',
@@ -74,10 +74,9 @@
   });
 
   const main = document.querySelector('main');
-  const nav = document.getElementById('dashScreens');
-  if (!main || !nav) return;
+  if (!main || !document.body || document.body.dataset.page !== 'dashboard') return;
 
-  const buttons = Array.from(nav.querySelectorAll('button[data-screen]'));
+  // The screen controls are the global nav's destination links (app.js).
   // A signed-in dashboard with no hash and no saved preference opens on the
   // financial-health Overview. All sections remains an explicit choice.
   let current = 'overview';
@@ -116,6 +115,9 @@
     const heading = HEADINGS[current] || HEADINGS.overview;
     title.textContent = heading.title.replace('{name}', profileName);
     sub.textContent = heading.sub;
+    // Plan is the one screen with a companion page: the calculators.
+    const actions = document.getElementById('screenActions');
+    if (actions) actions.hidden = current !== 'planning';
   }
 
   function apply(screen) {
@@ -127,13 +129,7 @@
       // (an un-hidden empty block shifted the layout under the reader).
       element.toggleAttribute('data-screen-off', !showAll && element.getAttribute('data-screen') !== current);
     });
-    buttons.forEach((button) => {
-      if (button.getAttribute('data-screen') === current) {
-        button.setAttribute('aria-current', 'page');
-      } else {
-        button.removeAttribute('aria-current');
-      }
-    });
+    if (typeof window.VMNavSync === 'function') window.VMNavSync(current);
     remember(current);
     applyHeading();
     document.dispatchEvent(new CustomEvent('vmscreenschange', {
@@ -143,10 +139,6 @@
 
   function focusActiveTab() {
     if (!ready) return;
-    const active = buttons.find((button) => button.getAttribute('data-screen') === current);
-    // The tabs live in the account overlay now. A hash change must not pull
-    // focus into a hidden panel, so only focus a genuinely visible nav.
-    if (active && !nav.closest('[hidden]')) active.focus({ preventScroll: true });
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
 
@@ -177,17 +169,21 @@
     apply(readPreference() || 'overview');
   }
 
-  buttons.forEach((button) => {
-    button.addEventListener('click', () => {
-      const screen = button.getAttribute('data-screen');
-      if (!SCREENS.includes(screen)) return;
-      if (String(location.hash || '') === '#screen=' + screen) {
-        apply(screen);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      } else {
-        location.hash = 'screen=' + screen;
-      }
-    });
+  // The nav links point at dashboard/index.html#screen=…, so on this page a
+  // click is only a hash change. Clicking the screen you are on scrolls to top.
+  document.addEventListener('click', (event) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.target.closest && event.target.closest('.nav-primary a[data-screen]');
+    if (!link) return;
+    const screen = link.getAttribute('data-screen');
+    if (!SCREENS.includes(screen)) return;
+    event.preventDefault();
+    if (String(location.hash || '') === '#screen=' + screen) {
+      apply(screen);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else {
+      location.hash = 'screen=' + screen;
+    }
   });
 
   window.addEventListener('hashchange', applyFromLocation);

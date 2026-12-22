@@ -193,7 +193,7 @@ test('renders exactly three complete months with allowlisted values and safe lin
   const months = page.locator('#cashflowHealthMonths > li.cashflow-health-month');
   await expect(months).toHaveCount(3);
   await expect(page.locator('#dashRail a[href="#monthlyReviewSection"]'))
-    .toHaveText('Monthly review');
+    .toHaveText('Cash flow & spending');
 
   const built = await expectedSnapshot(page);
   expect(built.months).toHaveLength(3);

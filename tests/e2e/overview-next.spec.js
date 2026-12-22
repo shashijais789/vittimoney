@@ -105,7 +105,7 @@ test('a current-month transaction keeps the count-only history message', async (
   expect(text).not.toMatch(/healthy/i);
 
   await page.locator('#overviewNextCards a.card-link').first().click();
-  await expect(page.locator('#dashScreens button[data-screen="money"]'))
+  await expect(page.locator('.nav-primary a[data-screen="money"]'))
     .toHaveAttribute('aria-current', 'page');
   await expect(page.locator('#cashflowHealthSection')).toBeVisible();
   await expect(page.locator('#overviewSection')).toBeHidden();

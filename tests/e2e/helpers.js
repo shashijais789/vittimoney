@@ -97,20 +97,11 @@ async function showAllScreens(page) {
   ))).toBe('all');
 }
 
-// Open a named top-nav submenu (Dashboard | Accounts | Planner) or the profile menu (Profile).
-async function openNavMenu(page, name) {
-  if (name === 'Profile') {
-    const trigger = page.locator('.account-menu-trigger');
-    await expect(trigger).toBeVisible();
-    if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
-    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
-    return;
-  }
-  const wrap = page.locator('.nav-dropdown-wrap').filter({ has: page.locator(`a[data-vm-nav="top"]:has-text("${name}")`) }).first();
-  const trigger = wrap.locator('.nav-dropdown-toggle');
+// Open the profile menu, the nav's only dropdown. (The four destinations —
+// Home, Money, Accounts, Plan — are plain links.) Any name opens it.
+async function openNavMenu(page) {
+  const trigger = page.locator('.account-menu-trigger');
   await expect(trigger).toBeVisible();
-  if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
-  await page.waitForTimeout(100);
   if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
   await expect(trigger).toHaveAttribute('aria-expanded', 'true');
 }

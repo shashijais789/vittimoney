@@ -34,13 +34,13 @@ test('public nav is small and About lives in the footer', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('signed-in nav starts with Dashboard, then Accounts, then Planner', async ({ page }) => {
+test('signed-in nav is Home, Money, Accounts, Plan', async ({ page }) => {
   const errors = attachDiagnostics(page);
   await createProfile(page);
 
   const labels = await page.locator('.nav-primary a[data-vm-nav="top"]')
     .evaluateAll((links) => links.map((link) => link.textContent.trim()));
-  expect(labels).toEqual(['Dashboard', 'Accounts', 'Planner']);
+  expect(labels).toEqual(['Home', 'Money', 'Accounts', 'Plan']);
   await expect(page.locator('.plan-nav')).toHaveCount(0);
   await expect(page.locator('.nav-links a').filter({ hasText: 'About' })).toHaveCount(0);
   await expect(page.locator('footer a').filter({ hasText: 'About' })).toHaveCount(1);

@@ -306,6 +306,13 @@ Decision details: `PLAN-mobile-sync.md`.
 - [x] Files without a balance column are accepted at lower confidence (always "Review required"); a separate Dr/Cr column sets direction.
 - [x] v108: column-mapping step for CSV layouts detection does not recognise (header row + column pickers; always "Review required").
 
+## 🧭 Navigation and structure (v109)
+- [x] One nav row: **Home · Money · Accounts · Plan** + Quick add + profile menu (Documents & backup, Calculators, Settings, Log out). Removed: the Dashboard/Accounts/Planner dropdowns (which cross-linked each other's sections), the second row of screen tabs, the public Tools link when signed in.
+- [x] Phones: the same four links become a bottom tab bar (48px targets, icons + labels); the Quick add button floats above it.
+- [x] One home per section: the separate Accounts page (4,767px, a copy of Records + Plan + Vault) and the My tools hub now forward to the dashboard screen / Calculators, keeping `#section` deep links.
+- [x] Plan summary moved from Home to Plan; Calculators is a Plan action; the Vault's stray Calculators link removed; "Monthly review" on Money renamed "Cash flow & spending" (it clashed with Home's "Month in review").
+- [ ] Plan is still the longest screen (~3,500px with data): "Income & tax" and "Money snapshot" both show the monthly surplus — merge them; consider collapsing Investments detail.
+
 ## 🔐 Sign-in (deferred by owner decision, 22 Dec 2026)
 - [ ] Owner plans to replace the passphrase with Google login. Recovery-phrase display, change-passphrase and delete-profile UI (B1/B2) wait for that design. Design chosen 22 Dec 2026, build later: **Google + device passkey** — Google is identity only; a passkey (Face ID / fingerprint / device PIN, WebAuthn PRF) unwraps the on-device data key; a recovery phrase shown once at signup is the backup. Keeps strategy §7 (Google is never the data key) and nothing leaves the browser.
 

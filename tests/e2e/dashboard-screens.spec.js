@@ -58,7 +58,7 @@ test('dashboard opens on overview with detail sections hidden', async ({ page })
   await page.reload();
   await expect(page.locator('#welcomeTitle')).toBeVisible();
 
-  await expect(page.locator('#dashScreens button[data-screen="overview"]')).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('.nav-primary a[data-screen="overview"]')).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('#overviewSection')).toBeVisible();
   for (const id of [...DETAIL_SECTIONS, '#dataCheckSection']) {
     await expect(page.locator(id), id).toBeHidden();
@@ -74,7 +74,7 @@ test('explicit overview screen is calm, complete and local-only', async ({ page 
   await page.goto('/dashboard/index.html#screen=overview');
 
   await expect(page.locator('#welcomeTitle')).toHaveText('Hi, ' + PROFILE.name);
-  await expect(page.locator('#dashScreens button[data-screen="overview"]')).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('.nav-primary a[data-screen="overview"]')).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('#overviewSection')).toBeVisible();
   await expect(page.locator('#monthlySnapshots')).toBeVisible();
   // The 5 Dec screen model moved alerts to Money; Overview stays a summary.
@@ -87,7 +87,7 @@ test('explicit overview screen is calm, complete and local-only', async ({ page 
   await expect(page.locator('#overviewHistoryStart')).toBeVisible();
 
   await page.goto('/dashboard/index.html#screen=money');
-  await expect(page.locator('#dashScreens button[data-screen="money"]')).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('.nav-primary a[data-screen="money"]')).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('#alertsSection')).toBeVisible();
 
   const origin = new URL(page.url()).origin;
@@ -101,21 +101,21 @@ test('screen tabs switch views and browser history restores them', async ({ page
   await createProfile(page);
   await page.goto('/dashboard/index.html#screen=overview');
 
-  await page.click('#dashScreens button[data-screen="money"]');
+  await page.click('.nav-primary a[data-screen="money"]');
   await expect(page).toHaveURL(/#screen=money$/);
   await expect(page.locator('#cashflowSection')).toBeVisible();
   await expect(page.locator('#cashflowHealthSection')).toBeVisible();
   await expect(page.locator('#accountsSection')).toBeHidden();
   await expect(page.locator('#overviewSection')).toBeHidden();
-  await expect(page.locator('#dashScreens button[data-screen="money"]')).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('.nav-primary a[data-screen="money"]')).toHaveAttribute('aria-current', 'page');
 
-  await page.click('#dashScreens button[data-screen="planning"]');
+  await page.click('.nav-primary a[data-screen="planning"]');
   await expect(page).toHaveURL(/#screen=planning$/);
   await expect(page.locator('#planSetup')).toBeVisible();
   await expect(page.locator('#holdingsSection')).toBeVisible();
   await expect(page.locator('#cashflowSection')).toBeHidden();
   await expect(page.locator('#cashflowHealthSection')).toBeHidden();
-  await expect(page.locator('#dashScreens button[data-screen="planning"]')).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('.nav-primary a[data-screen="planning"]')).toHaveAttribute('aria-current', 'page');
 
   // Hash navigation is same-document; the expectations retry until the
   // hashchange listener has applied the restored view (smooth scroll included).
@@ -123,7 +123,7 @@ test('screen tabs switch views and browser history restores them', async ({ page
   await expect(page).toHaveURL(/#screen=money$/);
   await expect(page.locator('#cashflowSection')).toBeVisible();
   await expect(page.locator('#planSetup')).toBeHidden();
-  await expect(page.locator('#dashScreens button[data-screen="money"]')).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('.nav-primary a[data-screen="money"]')).toHaveAttribute('aria-current', 'page');
   expect(errors).toEqual([]);
 });
 
@@ -131,11 +131,11 @@ test('legacy section deep link selects its screen without rewriting the hash', a
   const errors = attachDiagnostics(page);
   await createProfile(page);
   await page.goto('/dashboard/index.html#screen=overview');
-  await expect(page.locator('#dashScreens button[data-screen="overview"]')).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('.nav-primary a[data-screen="overview"]')).toHaveAttribute('aria-current', 'page');
 
   await page.goto('/dashboard/index.html#holdingsSection');
   await expect(page).toHaveURL(/#holdingsSection$/);
-  await expect(page.locator('#dashScreens button[data-screen="planning"]')).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('.nav-primary a[data-screen="planning"]')).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('#holdingsSection')).toBeVisible();
   await expect(page.locator('#overviewSection')).toBeHidden();
   expect(errors).toEqual([]);
@@ -145,11 +145,11 @@ test('a generated section hash keeps its exact value while switching screen', as
   const errors = attachDiagnostics(page);
   await createProfile(page);
   await page.goto('/dashboard/index.html#screen=overview');
-  await expect(page.locator('#dashScreens button[data-screen="overview"]')).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('.nav-primary a[data-screen="overview"]')).toHaveAttribute('aria-current', 'page');
 
   await page.evaluate(() => { location.hash = 'budgetSection'; });
   await expect(page).toHaveURL(/#budgetSection$/);
-  await expect(page.locator('#dashScreens button[data-screen="money"]')).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('.nav-primary a[data-screen="money"]')).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('#budgetSection')).toBeVisible();
   await expect(page.locator('#overviewSection')).toBeHidden();
   expect(await page.evaluate(() => location.hash)).toBe('#budgetSection');
@@ -160,7 +160,7 @@ test('all sections restores the legacy single-stream dashboard', async ({ page }
   const errors = attachDiagnostics(page);
   await createProfile(page);
   await page.goto('/dashboard/index.html#screen=overview');
-  await expect(page.locator('#dashScreens button[data-screen="overview"]')).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('.nav-primary a[data-screen="overview"]')).toHaveAttribute('aria-current', 'page');
 
   // The visible strip now lists the five live screens; "All sections" remains a
   // supported legacy view reachable through its hash and the VMScreens API.
@@ -182,14 +182,16 @@ test('overview, money and vault views pass axe', async ({ page }) => {
   const errors = attachDiagnostics(page);
   await createProfile(page);
   await page.goto('/dashboard/index.html#screen=overview');
-  await expect(page.locator('#dashScreens button[data-screen="overview"]')).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('.nav-primary a[data-screen="overview"]')).toHaveAttribute('aria-current', 'page');
   await audit(page, 'overview screen');
 
-  await page.click('#dashScreens button[data-screen="money"]');
+  await page.click('.nav-primary a[data-screen="money"]');
   await expect(page.locator('#cashflowSection')).toBeVisible();
   await audit(page, 'money screen');
 
-  await page.click('#dashScreens button[data-screen="vault"]');
+  // Documents & backup lives in the profile menu, not the four destinations.
+  await page.click('.account-menu-trigger');
+  await page.click('#vmAcctVault');
   await expect(page.locator('#dataSection')).toBeVisible();
   await audit(page, 'vault screen');
   expect(errors).toEqual([]);
@@ -200,10 +202,10 @@ test('overview and detail views fit a 390px screen', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await createProfile(page);
   await page.goto('/dashboard/index.html#screen=overview');
-  await expect(page.locator('#dashScreens button[data-screen="overview"]')).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('.nav-primary a[data-screen="overview"]')).toHaveAttribute('aria-current', 'page');
   await expectFitsMobile(page, 'overview');
 
-  await page.click('#dashScreens button[data-screen="money"]');
+  await page.click('.nav-primary a[data-screen="money"]');
   await expect(page.locator('#cashflowSection')).toBeVisible();
   await expectFitsMobile(page, 'money');
   expect(errors).toEqual([]);
