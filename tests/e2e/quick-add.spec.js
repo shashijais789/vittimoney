@@ -1,0 +1,195 @@
+// Quick capture: one typed line or pasted bank SMS becomes encrypted records
+// through the shared VMTxWriter path, moving the account balance exactly once.
+
+const { test, expect } = require('@playwright/test');
+const { attachDiagnostics, createProfile, addAccount, addTransaction } = require('./helpers');
+const fs = require('fs');
+
+const AXE_SOURCE = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
+
+test.use({ serviceWorkers: 'block', bypassCSP: true });
+
+function todayIso() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+async function storedBalance(page, name) {
+  return page.evaluate(async (n) => {
+    const list = await DataProvider.listAccounts();
+    const a = list.find((x) => x.name === n);
+    return a ? a.balance : null;
+  }, name);
+}
+
+test('typing one line saves a categorised expense and moves the balance', async ({ page }) => {
+  const errors = attachDiagnostics(page);
+  await createProfile(page);
+  await addAccount(page, { name: 'HDFC Savings 1234', type: 'bank', balance: '10000' });
+
+  await page.click('#vmQuickAddBtn');
+  const dialog = page.getByRole('dialog', { name: 'Quick add' });
+  await expect(dialog).toBeVisible();
+  await expect(page.locator('#qaLine')).toBeFocused();
+
+  await page.fill('#qaLine', '250 swiggy');
+  await expect(page.locator('#qaAmount')).toHaveValue('250');
+  await expect(page.locator('#qaCategory')).toHaveValue('food');
+  await expect(page.locator('#qaType')).toHaveValue('expense');
+  await expect(page.locator('#qaDate')).toHaveValue(todayIso());
+  await page.press('#qaLine', 'Enter');
+  await expect(page.locator('#qaStatus')).toContainText('Saved ₹250');
+  await expect(page.locator('#qaLine')).toHaveValue('');
+  await expect(page.locator('#qaLine')).toBeFocused();
+
+  // Income with a plus sign, saved from the same open dialog.
+  await page.fill('#qaLine', '+85000 salary');
+  await expect(page.locator('#qaType')).toHaveValue('income');
+  await page.press('#qaLine', 'Enter');
+  await expect(page.locator('#qaStatus')).toContainText('Saved +₹85,000');
+
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('#vmQuickAddBtn')).toBeFocused();
+
+  expect(await storedBalance(page, 'HDFC Savings 1234')).toBe(10000 - 250 + 85000);
+  await expect(page.locator('#txList')).toContainText('swiggy');
+  await expect(page.locator('#txList')).toContainText(/salary/i);
+  expect(errors).toEqual([]);
+});
+
+test('an edited field wins over the parsed line', async ({ page }) => {
+  await createProfile(page);
+  await addAccount(page, { name: 'Wallet', type: 'cash', balance: '500' });
+  await page.click('#vmQuickAddBtn');
+  await page.fill('#qaLine', '120 chai');
+  await page.selectOption('#qaCategory', 'other');
+  await page.fill('#qaLine', '120 chai stall');
+  await expect(page.locator('#qaCategory')).toHaveValue('food');
+  await page.selectOption('#qaCategory', 'entertainment');
+  await page.click('#qaSave');
+  await expect(page.locator('#qaStatus')).toContainText('Entertainment');
+  const tx = await page.evaluate(async () => (await DataProvider.listTransactions())[0]);
+  expect(tx.category).toBe('entertainment');
+  expect(tx.note).toBe('chai stall');
+});
+
+test('pasted SMS: two new rows saved, a duplicate and an OTP left out, text never stored', async ({ page }) => {
+  const errors = attachDiagnostics(page);
+  await createProfile(page);
+  await addAccount(page, { name: 'HDFC Savings 1234', type: 'bank', balance: '20000' });
+  await addAccount(page, { name: 'ICICI Card 5678', type: 'credit', balance: '0' });
+  await addTransaction(page, { type: 'expense', amount: '300', category: 'entertainment', note: 'Netflix', date: '2026-12-12' });
+  // The form recorded that 300 against the first account (alphabetical).
+  const before = await storedBalance(page, 'HDFC Savings 1234');
+
+  await page.click('#pasteSmsTxBtn');
+  await expect(page.locator('#qaSms')).toBeFocused();
+  const pasted = [
+    'Rs.250.00 debited from a/c **1234 on 12-12-26 to VPA swiggy@icici (UPI Ref No 634512345678). Not you? Call 18002586161',
+    'INR 2,499.00 spent on ICICI Bank Card XX5678 on 11-12-26 at FLIPKART. Avl Lmt: INR 1,00,000.00.',
+    'INR 300.00 debited\nA/c no. XX1234\n12-12-26, 10:20:30\nUPI/P2M/634512345679/NETFLIX',
+    '482913 is your OTP for txn of Rs 500. Do not share.'
+  ].join('\n\n');
+  await page.fill('#qaSms', pasted);
+  await page.click('#qaSmsRead');
+
+  const rows = page.locator('.qa-sms-row');
+  await expect(rows).toHaveCount(3);
+  await expect(page.locator('.qa-sms-summary')).toContainText('Found 3 transactions');
+  await expect(page.locator('.qa-sms-skipped')).toContainText('Message 4 skipped');
+  await expect(rows.nth(2)).toContainText('Already recorded?');
+  await expect(rows.nth(2).locator('input[type="checkbox"]')).not.toBeChecked();
+  await expect(page.locator('#qaSms')).toHaveValue('');
+  await expect(page.locator('#qaSmsSave')).toHaveText('Add 2 transactions');
+  await page.click('#qaSmsSave');
+  await expect(page.locator('.qa-sms-summary')).toHaveText('Added 2 transactions.');
+
+  expect(await storedBalance(page, 'HDFC Savings 1234')).toBe(before - 250);
+  expect(await storedBalance(page, 'ICICI Card 5678')).toBe(-2499);
+
+  const stored = await page.evaluate(async () => {
+    const all = await DataProvider.listTransactions();
+    const raw = await new Promise((resolve) => {
+      const req = indexedDB.open('vittimoney');
+      req.onsuccess = () => {
+        const tx = req.result.transaction('transactions', 'readonly');
+        const r = tx.objectStore('transactions').getAll();
+        r.onsuccess = () => resolve(JSON.stringify(r.result));
+      };
+    });
+    return { notes: all.map((t) => t.note).sort(), raw, json: JSON.stringify(all) };
+  });
+  expect(stored.notes).toEqual(['FLIPKART', 'Netflix', 'swiggy']);
+  expect(stored.json).not.toContain('634512345678');
+  expect(stored.json).not.toContain('Not you');
+  expect(stored.raw).not.toContain('swiggy');
+  expect(errors).toEqual([]);
+});
+
+test('keyboard shortcut, hash entry and no-account state', async ({ page }) => {
+  await createProfile(page);
+  await page.locator('body').click({ position: { x: 5, y: 300 } });
+  await page.keyboard.press('n');
+  const dialog = page.getByRole('dialog', { name: 'Quick add' });
+  await expect(dialog).toBeVisible();
+  await expect(page.locator('#qaNoAccounts')).toBeVisible();
+  await expect(page.locator('#qaAddAccount')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+
+  // Typing "n" in a field never opens the dialog.
+  await page.click('#addAccountBtn');
+  await page.fill('#accName', 'new bank');
+  await expect(dialog).toBeHidden();
+  await page.fill('#accBalance', '100');
+  await page.click('#saveAccountBtn');
+  await expect(page.locator('#accountsList')).toContainText('new bank');
+
+  await page.goto('/dashboard/index.html#quick-add');
+  await expect(dialog).toBeVisible();
+  await expect(page.locator('#qaLine')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  expect(new URL(page.url()).hash).toBe('');
+
+  await page.keyboard.press('Control+k');
+  await expect(dialog).toBeVisible();
+});
+
+test('quick add fits a 360px phone and passes axe', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await createProfile(page);
+  await addAccount(page, { name: 'HDFC Savings 1234', type: 'bank', balance: '1000' });
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(await overflow()).toBeLessThanOrEqual(0);
+  await expect(page.locator('#vmQuickAddBtn')).toBeHidden();
+  await expect(page.locator('#vmQuickAddFab')).toBeVisible();
+  await page.click('#vmQuickAddFab');
+  await page.fill('#qaLine', '1.2k petrol yesterday');
+  await page.click('#qaTabSms');
+  await page.fill('#qaSms', 'Rs.250.00 debited from a/c **1234 on 12-12-26 to VPA swiggy@icici.');
+  await page.click('#qaSmsRead');
+  await expect(page.locator('.qa-sms-row')).toHaveCount(1);
+  expect(await overflow()).toBeLessThanOrEqual(0);
+  await page.addScriptTag({ content: AXE_SOURCE });
+  const violations = await page.evaluate(async () => {
+    const r = await window.axe.run(document.querySelector('.vm-modal-dialog'), {
+      runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] },
+    });
+    return r.violations.map((v) => v.id + ': ' + v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(' | '));
+  });
+  expect(violations).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#vmQuickAddFab')).toBeFocused();
+});
+
+test('the Add page offers quick add first', async ({ page }) => {
+  await createProfile(page);
+  await addAccount(page, { name: 'Bank', type: 'bank', balance: '1000' });
+  await page.goto('/dashboard/add/index.html');
+  await expect(page.locator('.add-quick')).toBeVisible();
+  await page.getByRole('button', { name: 'Paste bank SMS' }).click();
+  await expect(page.getByRole('dialog', { name: 'Quick add' })).toBeVisible();
+  await expect(page.locator('#qaSms')).toBeFocused();
+});

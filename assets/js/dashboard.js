@@ -783,43 +783,19 @@
     // link from the encrypted record instead of leaving a dangling id.
     if (goalId && goals.some((g) => g.id === goalId)) record.goalId = goalId;
     else delete record.goalId;
-    const nextDelta = balanceDelta(type, amount);
-    const oldDelta = editing ? balanceDelta(editing.type, editing.amount || 0) : 0;
     const btn = $('saveTxBtn');
     btn.disabled = true;
     btn.textContent = 'Saving...';
     try {
-      if (editing) {
-        if (editing.accountId === accountId) {
-          await adjustBalance(accountId, nextDelta - oldDelta);
-        } else {
-          await adjustBalance(editing.accountId, -oldDelta);
-          await adjustBalance(accountId, nextDelta);
-        }
-        try {
-          await DataProvider.saveTransaction(record);
-        } catch (saveErr) {
-          // Revert balance changes
-          if (editing.accountId === accountId) {
-            await adjustBalance(accountId, oldDelta - nextDelta);
-          } else {
-            await adjustBalance(accountId, -nextDelta);
-            await adjustBalance(editing.accountId, oldDelta);
-          }
-          throw saveErr;
-        }
-      } else {
-        await adjustBalance(accountId, nextDelta);
-        try {
-          await DataProvider.saveTransaction(record);
-        } catch (saveErr) {
-          await adjustBalance(accountId, -nextDelta);
-          throw saveErr;
-        }
-      }
+      // One write path (VMTxWriter): balance first, reversed if the record
+      // write fails. This page reloads itself below, so no broadcast.
+      await VMTxWriter.save(record, editing, { announce: false });
       hideTxForm();
       await load();
     } catch (e) {
+      // A failed write may have touched balances; reload so the screen
+      // matches what is stored.
+      await load().catch(() => {});
       err.textContent = e.message || 'Could not save transaction.';
     } finally {
       btn.disabled = false;

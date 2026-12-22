@@ -562,7 +562,7 @@ implemented in the working tree.
 - **Native dialogs** — `VMModal.confirm({...})` replaces every `window.confirm()` (all 13 call sites);
   the dialog keeps the wording, starts focus on Cancel for destructive prompts, resolves true only on
   accept, and account deletion adds a typed-name gate (`requireText`) because it cascades that
-  account's transactions. `modal.js?v=99` is loaded on every page that can reach a prompt.
+  account's transactions. `modal.js?v=100` is loaded on every page that can reach a prompt.
 - **Settings split / dirty state** — the account menu has one "Settings" entry (Settings / Log out);
   the dialog groups Display and Profile, keeps one primary Save (disabled until the name changes), and
   asks "Discard your unsaved profile name change?" (inline, Keep editing focused) on Close, Escape or

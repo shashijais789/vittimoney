@@ -277,6 +277,15 @@ Decision details: `PLAN-mobile-sync.md`.
 - [x] **Safe to spend this week (W5)** — Money opens with a compact "This week" card above alerts that reuses the 90-day outlook's safe-to-spend and recurring commitments. Gate: `money-screen.spec.js`.
 - [ ] Full v100 plan: `docs/implementation-plan-2026-12-05.md`.
 
+## 🧭 Product direction (v100 · fast capture)
+- [x] **Quick add** — one line (`250 swiggy`, `+85000 salary`, `1.2k petrol yesterday hdfc`) fills type, amount, category, account and date; edited fields win; Enter saves and stays open for the next one; repeat chips for frequent entries. Category order: the user's rules → their own history → built-in merchant hints.
+- [x] **Paste bank / card / UPI SMS** — on-device parsing of common Indian formats; OTPs, reminders, failed payments and balance-only messages are skipped with a reason; likely duplicates start unticked; message text is cleared after reading and never stored (only amount, date, merchant, category, account).
+- [x] One write path (`VMTxWriter`) for the dashboard form and Quick add. Entry points: nav `+`, floating `+` on phones, `n`, Ctrl/Cmd+K, `#quick-add`, Add page, Transactions header, PWA shortcut. Gate: `quick-parse` unit suite + `tests/e2e/quick-add.spec.js`.
+- [ ] Later: Android share-target for SMS (needs a design that keeps shared text out of request URLs).
+
+## 🔐 Sign-in (deferred by owner decision, 22 Dec 2026)
+- [ ] Owner plans to replace the passphrase with Google login. Recovery-phrase display, change-passphrase and delete-profile UI (B1/B2) wait for that design. Open question: how a Google identity unlocks the on-device key (strategy §7 says Google must never be the data key).
+
 ## 🔜 Next tools (marked "Soon" on the site)
 - (none — all five tools live. Roadmap ideas welcome.)
 

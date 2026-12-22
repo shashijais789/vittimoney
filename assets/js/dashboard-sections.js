@@ -671,7 +671,9 @@ window.DASHBOARD_SECTION_HTML = `
   <!-- Transactions -->
   <div class="section-label-row" id="transactionsSection" style="margin-top:24px">
     <span class="section-label">Transactions</span>
-    <span style="display:flex;gap:6px;align-items:center">
+    <span class="tx-head-actions">
+      <button class="import-btn" id="quickAddTxBtn" type="button" data-quick-add="type" aria-label="Quick add a transaction by typing one line" aria-haspopup="dialog">Quick add</button>
+      <button class="import-btn" id="pasteSmsTxBtn" type="button" data-quick-add="sms" aria-label="Paste bank or UPI SMS messages" aria-haspopup="dialog">Paste SMS</button>
       <button class="import-btn" id="importTxBtn" type="button" aria-label="Import statement into transactions">Import</button>
       <button class="pencil-btn" id="addTxPencil" type="button" aria-label="Add transaction" title="Add transaction"><span class="pencil-glyph" aria-hidden="true">+</span> <span class="pencil-label">Add</span></button>
     </span>

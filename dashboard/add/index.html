@@ -8,9 +8,9 @@
 <title>Add to dashboard — VittiMoney</title>
 <meta name="description" content="Add an account, loan or investment to your encrypted VittiMoney dashboard.">
 <link rel="icon" type="image/svg+xml" href="../../assets/icon.svg">
-<link rel="apple-touch-icon" href="../../assets/icon-180.png?v=99">
-<link rel="stylesheet" href="../../assets/css/base.css?v=99">
-<link rel="stylesheet" href="../../assets/css/app.css?v=99">
+<link rel="apple-touch-icon" href="../../assets/icon-180.png?v=100">
+<link rel="stylesheet" href="../../assets/css/base.css?v=100">
+<link rel="stylesheet" href="../../assets/css/app.css?v=100">
 </head>
 <body>
 
@@ -94,6 +94,14 @@
   </form>
 
   <div class="add-chooser" id="addChooser" hidden>
+    <div class="add-chooser-group add-quick">
+      <h2 class="section-label">Fastest</h2>
+      <p class="add-quick-text">Type “250 swiggy” or paste your bank SMS — VittiMoney fills in the rest.</p>
+      <div class="add-quick-actions">
+        <button type="button" class="calc-btn inline" data-quick-add="type">Quick add</button>
+        <button type="button" class="outline" data-quick-add="sms">Paste bank SMS</button>
+      </div>
+    </div>
     <div class="add-chooser-group">
       <h2 class="section-label">Everyday</h2>
       <ul class="add-chooser-list">
@@ -141,13 +149,19 @@
 
 <script src="../../assets/js/theme.js"></script>
 <script src="../../assets/js/currency.js"></script>
-<script src="../../assets/js/store.js?v=99"></script>
+<script src="../../assets/js/store.js?v=100"></script>
 <script src="../../assets/js/crypto.js"></script>
-<script src="../../assets/js/auth.js?v=99"></script>
-<script src="../../assets/js/data-provider.js?v=99"></script>
-<script src="../../assets/js/session-guard.js?v=99"></script>
-<script src="../../assets/js/app.js?v=99"></script>
-<script src="../../assets/js/sw-register.js?v=99"></script>
-<script src="../../assets/js/account-add.js?v=99"></script>
+<script src="../../assets/js/auth.js?v=100"></script>
+<script src="../../assets/js/data-provider.js?v=100"></script>
+<script src="../../assets/js/session-guard.js?v=100"></script>
+<script src="../../assets/js/app.js?v=100"></script>
+<script src="../../assets/js/calendar-day.js?v=100"></script>
+<script src="../../assets/js/modal.js?v=100"></script>
+<script src="../../assets/js/category-rules.js?v=100"></script>
+<script src="../../assets/js/quick-parse.js?v=100"></script>
+<script src="../../assets/js/tx-writer.js?v=100"></script>
+<script src="../../assets/js/quick-add.js?v=100"></script>
+<script src="../../assets/js/sw-register.js?v=100"></script>
+<script src="../../assets/js/account-add.js?v=100"></script>
 </body>
 </html>

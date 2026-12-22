@@ -11,7 +11,7 @@ const vm = require('vm');
 const { execFileSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const EXPECTED_VERSION = 99;
+const EXPECTED_VERSION = 100;
 const SKIP = new Set([
   '.git', 'node_modules', 'playwright-report', 'test-results',
   'vendor', 'check-static.js',
@@ -35,6 +35,7 @@ const PURE_MODULES = [
   'assets/js/household-merge.js',
   'assets/js/net-worth-trajectory.js',
   'assets/js/overview-next.js',
+  'assets/js/quick-parse.js',
   'assets/js/report-builder.js',
   'assets/js/scenario-simulator.js',
   'assets/js/session-guard.js',

@@ -133,6 +133,11 @@ That is a defensible story for press, App Store copy and word-of-mouth.
     local-only `categoryRules` store, a reviewable dashboard manager, and import-preview suggestions
     with apply/undo before saving. No rule or statement text is uploaded; no regex or remote sync.
 
+### P1.5 — capture speed (v100 · shipped)
+- ✅ **Quick add + pasted SMS** — a one-line entry parser and an on-device bank/card/UPI SMS reader feed
+  the same encrypted write path as the form. Message text is never stored; OTPs/reminders are skipped;
+  likely duplicates start unticked. This is the manual-entry answer to bank sync until AA import exists.
+
 ### P2 — data capture and platform
 14. **India Account Aggregator consent import** as an *optional* FIU integration — user consents, data
     is fetched and immediately encrypted on device. Only start after regulatory/operational review.
