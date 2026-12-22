@@ -505,11 +505,11 @@
       btn.disabled = true;
       btn.textContent = 'Saving...';
       try {
-        const scrollYBeforeSave = window.scrollY;
         await DataProvider.saveLoan(record);
         await load();
+        // Closing the dialog keeps the trigger at its place on screen
+        // (VMModal), even when content is added above it.
         hideLoanForm();
-        window.requestAnimationFrame(() => window.scrollTo(0, scrollYBeforeSave));
       } catch (e) {
         err.textContent = e.message || 'Could not save loan.';
       } finally {

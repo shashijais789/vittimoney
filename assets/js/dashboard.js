@@ -645,13 +645,11 @@
     btn.disabled = true;
     btn.textContent = 'Saving...';
     try {
-      const scrollYBeforeSave = window.scrollY;
       await DataProvider.saveAccount(record);
       await load();
+      // Closing the dialog keeps the trigger at its place on screen
+      // (VMModal), even when content is added above it.
       hideAccountForm();
-      // Re-rendering the list can trigger browser scroll anchoring after the
-      // modal has restored focus; pin the pre-save position for this screen.
-      window.requestAnimationFrame(() => window.scrollTo(0, scrollYBeforeSave));
     } catch (e) {
       err.textContent = e.message || 'Could not save account.';
     } finally {

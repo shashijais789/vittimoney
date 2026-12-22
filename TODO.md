@@ -295,7 +295,7 @@ Decision details: `PLAN-mobile-sync.md`.
 ## 🧪 Flake fixed (v103)
 - [x] `section-add-overlays.spec.js` scroll-drift flake (also present at baseline, ~1 in 10 under load): `dashboard-screens.js` toggled `element.hidden`, which un-hid self-hiding empty blocks (e.g. `#reviewBudgetEcho`) until their module re-hid them, shifting the page. Screens now use their own `[data-screen-off]` attribute; 60/60 under 8 workers.
 - [x] Dialogs now close back to the trigger's on-screen position (content added above while a dialog is open, such as a new alert, no longer leaves the person 250px off). The overlay specs assert that visual invariant on the screen that owns each section: 70/70 under 8 workers.
-- [ ] Legacy "All sections" view only: an alert rendered above Loans *after* a save re-renders the loan list, so scroll anchoring cannot hold the place. Low priority (the screens are the real path).
+- [x] v105: "All sections" view too — the account/loan save handlers pinned the old pixel offset after close and `scroll-behavior:smooth` animated the restore over the correction. Those pins are gone; `VMModal` restores instantly and holds the trigger's on-screen place for up to 1.5 s while the save re-renders (released on any wheel/touch/key/mouse input). 170/170 dialog runs under 8 workers.
 
 ## 🔐 Sign-in (deferred by owner decision, 22 Dec 2026)
 - [ ] Owner plans to replace the passphrase with Google login. Recovery-phrase display, change-passphrase and delete-profile UI (B1/B2) wait for that design. Open question: how a Google identity unlocks the on-device key (strategy §7 says Google must never be the data key).

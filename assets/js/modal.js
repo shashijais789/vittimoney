@@ -194,12 +194,41 @@
       }
     }
     lastFocus = null;
-    window.scrollTo(0, scrollY);
+    // Instant: html has scroll-behavior:smooth, and an animated restore would
+    // run on after (and undo) the place-keeping correction below.
+    window.scrollTo({ top: scrollY, left: 0, behavior: 'instant' });
     const anchor = active.anchor;
     if (anchor && document.contains(anchor) && typeof active.anchorTop === 'number' && anchor.getClientRects().length) {
-      const drift = anchor.getBoundingClientRect().top - active.anchorTop;
-      if (Math.abs(drift) > 1) window.scrollBy(0, drift);
+      holdPlace(anchor, active.anchorTop);
     }
+  }
+
+  // Keep the trigger at the same spot on screen while the save that just
+  // closed the dialog finishes re-rendering (an alert or list can appear
+  // above it a moment later). Stops at the first sign of the person scrolling
+  // or after 1.5 s, so it never fights them.
+  let releasePlace = null;
+  function holdPlace(anchor, top) {
+    if (releasePlace) releasePlace();
+    const correct = () => {
+      if (!document.contains(anchor) || !anchor.getClientRects().length) return;
+      const drift = anchor.getBoundingClientRect().top - top;
+      if (Math.abs(drift) > 1) window.scrollBy({ top: drift, behavior: 'instant' });
+    };
+    correct();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(correct);
+    observer.observe(document.body);
+    const stopEvents = ['wheel', 'touchstart', 'keydown', 'mousedown'];
+    const release = () => {
+      observer.disconnect();
+      stopEvents.forEach((type) => window.removeEventListener(type, release, true));
+      window.clearTimeout(timer);
+      if (releasePlace === release) releasePlace = null;
+    };
+    const timer = window.setTimeout(release, 1500);
+    stopEvents.forEach((type) => window.addEventListener(type, release, { capture: true, passive: true }));
+    releasePlace = release;
   }
 
   function isOpen() { return !!(current && !overlay.hidden); }

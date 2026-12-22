@@ -3,11 +3,13 @@
 const { test, expect } = require('@playwright/test');
 const { attachDiagnostics, createProfile } = require('./helpers');
 
-async function prepareSection(page, sectionId) {
+async function prepareSection(page, sectionId, view) {
   await page.setViewportSize({ width: 1280, height: 600 });
-  // Work where people do: on the screen that owns the section, not the
-  // legacy "All sections" stream.
-  await page.evaluate((id) => window.VMScreens.activate(window.VMScreens.screenFor(id)), sectionId);
+  // Default: the screen that owns the section. view === 'all' keeps the
+  // "All sections" stream, where more renders above the section.
+  if (view !== 'all') {
+    await page.evaluate((id) => window.VMScreens.activate(window.VMScreens.screenFor(id)), sectionId);
+  }
   await page.evaluate((id) => {
     const section = document.getElementById(id);
     if (section) section.scrollIntoView({ block: 'start', behavior: 'instant' });
@@ -138,6 +140,52 @@ test('home loan + opens the loan modal and preserves URL, hash, scroll and focus
   await createProfile(page);
   const btn = page.locator('[data-add-loan="home"]');
   const state = await prepareSection(page, 'loansSection');
+
+  await btn.click();
+  await expect(page.locator('.vm-modal-dialog')).toBeVisible();
+  await assertStable(page, state);
+  await expect(page.locator('#vmModalTitle')).toHaveText('Add home loan');
+  await expect(page.locator('#loanType')).toHaveValue('home');
+  await expect(page.locator('#loanName')).toBeFocused();
+
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.vm-modal-dialog')).toBeHidden();
+  await assertStable(page, state);
+  await expect(btn).toBeFocused();
+
+  await btn.click();
+  await expect(page.locator('.vm-modal-dialog')).toBeVisible();
+  await page.click('#cancelLoanBtn');
+  await expect(page.locator('.vm-modal-dialog')).toBeHidden();
+  await assertStable(page, state);
+  await expect(btn).toBeFocused();
+
+  await btn.click();
+  await expect(page.locator('.vm-modal-dialog')).toBeVisible();
+  await page.locator('.vm-modal-backdrop').click({ position: { x: 5, y: 5 } });
+  await expect(page.locator('.vm-modal-dialog')).toBeHidden();
+  await assertStable(page, state);
+  await expect(btn).toBeFocused();
+
+  await btn.click();
+  await expect(page.locator('.vm-modal-dialog')).toBeVisible();
+  await page.fill('#loanName', 'Focused home loan');
+  await page.fill('#loanPrincipal', '100000');
+  await page.fill('#loanRate', '8');
+  await page.fill('#loanMonths', '120');
+  await page.click('#saveLoanBtn');
+  await expect(page.locator('.vm-modal-dialog')).toBeHidden();
+  await assertStable(page, state);
+  await expect(page.locator('#loanList')).toContainText('Focused home loan');
+  await expect(btn).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
+test('home loan + keeps its place in the All sections view too', async ({ page }) => {
+  const errors = attachDiagnostics(page);
+  await createProfile(page);
+  const btn = page.locator('[data-add-loan="home"]');
+  const state = await prepareSection(page, 'loansSection', 'all');
 
   await btn.click();
   await expect(page.locator('.vm-modal-dialog')).toBeVisible();

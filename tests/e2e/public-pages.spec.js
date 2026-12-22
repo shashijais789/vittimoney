@@ -210,7 +210,7 @@ test('PWA manifest and home-screen icon are complete', async ({ page }) => {
 
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', 'manifest.webmanifest');
   await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute(
-    'href', 'assets/icon-180.png?v=104');
+    'href', 'assets/icon-180.png?v=105');
 
   const response = await page.request.get('/manifest.webmanifest');
   expect(response.ok(), 'manifest HTTP status').toBe(true);
