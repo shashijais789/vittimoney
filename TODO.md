@@ -311,7 +311,7 @@ Decision details: `PLAN-mobile-sync.md`.
 - [x] Phones: the same four links become a bottom tab bar (48px targets, icons + labels); the Quick add button floats above it.
 - [x] One home per section: the separate Accounts page (4,767px, a copy of Records + Plan + Vault) and the My tools hub now forward to the dashboard screen / Calculators, keeping `#section` deep links.
 - [x] Plan summary moved from Home to Plan; Calculators is a Plan action; the Vault's stray Calculators link removed; "Monthly review" on Money renamed "Cash flow & spending" (it clashed with Home's "Month in review").
-- [ ] Plan is still the longest screen (~3,500px with data): "Income & tax" and "Money snapshot" both show the monthly surplus — merge them; consider collapsing Investments detail.
+- [x] v110: "Income & tax" merged into the Money snapshot (one card: income, expenses, est. tax, left after tax & EMIs, DOB + one line for ruleset and savings rate); the FIRE plan card stands alone. Once anything is invested, empty investment types fold behind "Add another type (N)".
 
 ## 🔐 Sign-in (deferred by owner decision, 22 Dec 2026)
 - [ ] Owner plans to replace the passphrase with Google login. Recovery-phrase display, change-passphrase and delete-profile UI (B1/B2) wait for that design. Design chosen 22 Dec 2026, build later: **Google + device passkey** — Google is identity only; a passkey (Face ID / fingerprint / device PIN, WebAuthn PRF) unwraps the on-device data key; a recovery phrase shown once at signup is the backup. Keeps strategy §7 (Google is never the data key) and nothing leaves the browser.

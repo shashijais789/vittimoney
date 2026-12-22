@@ -121,3 +121,22 @@ test('invalid add input writes no holding', async ({ page }) => {
   await expect(page.locator('#investmentTypeList')).toContainText('₹0');
   expect(errors).toEqual([]);
 });
+
+test('once something is invested, empty types fold behind one control', async ({ page }) => {
+  const errors = attachDiagnostics(page);
+  await createProfile(page);
+  await page.evaluate(() => DataProvider.saveHolding({ name: 'PPF account', type: 'ppf', invested: 50000, currentValue: 55000 }));
+  await page.goto('/dashboard/index.html#screen=planning');
+  await page.reload();
+  const rows = page.locator('#investmentTypeList .investment-type-row');
+  await expect(rows.filter({ hasText: 'PPF' })).toBeVisible();
+  await expect(page.locator('#investmentTypeList .investment-type-row:visible')).toHaveCount(1);
+  const more = page.locator('.investment-type-more');
+  await expect(more).toHaveText('Add another type (8)');
+  await expect(more).toHaveAttribute('aria-expanded', 'false');
+  await more.click();
+  await expect(page.locator('#investmentTypeList .investment-type-row:visible')).toHaveCount(9);
+  await expect(page.locator('.investment-type-more')).toHaveText('Show fewer types');
+  await expect(page.locator('.investment-type-more')).toBeFocused();
+  expect(errors).toEqual([]);
+});

@@ -138,24 +138,38 @@
       // tax and saved loan EMIs), so the two never disagree on one screen.
       let leftOver = monthly - expenses;
       let leftLabel = 'Left over / month';
+      let taxRow = '';
+      let note = '';
       try {
         if (window.VMFinance) {
-          leftOver = derive().cash.actualSavings;
+          const d = derive();
+          leftOver = d.cash.actualSavings;
           leftLabel = 'Left after tax & EMIs';
+          const rulesetName = String(d.tax.ruleset || '').replace(/^FY(\d{4})_(\d{2})$/, 'FY $1-$2');
+          taxRow = snapshotRow('Est. tax / year', money(d.tax.tax));
+          // One sentence carries what the old Income & tax card added.
+          note = 'Tax estimated with ' + rulesetName + ' · ' + (d.tax.statusLabel || 'Estimated')
+            + (d.cash.emiOutflow > 0 ? '. Includes ' + money(d.cash.emiOutflow) + '/mo of EMIs' : '')
+            + '. Savings rate ' + d.cash.savingsRate.toFixed(1) + '%.';
         }
       } catch (e) { /* keep the simple figure */ }
       $('planSetupSummary').innerHTML = [
         snapshotRow('Income / month', money(monthly) + ' <small class="snapshot-note">gross</small>'),
         snapshotRow('Expenses / month', money(expenses)),
+        taxRow,
         snapshotRow(leftLabel, money(leftOver), leftOver >= 0 ? 'positive' : 'negative'),
         snapshotRow('Date of birth', dobValue)
       ].join('');
+      $('planSavingsRate').textContent = note;
+      $('planSavingsRate').hidden = !note;
     } else {
       $('planSetupTitle').textContent = 'Money snapshot';
       $('planSetupHint').textContent = 'Add your income, expenses and date of birth to unlock your plan.';
       $('planSetupHint').hidden = false;
       $('planSetupSummary').hidden = true;
       $('planSetupSummary').innerHTML = '';
+      $('planSavingsRate').textContent = '';
+      $('planSavingsRate').hidden = true;
     }
 
     // Do not yank the form out from under an open overlay (e.g. a holdings
@@ -231,29 +245,17 @@
       dependency.style.display = state.snapshot ? 'none' : '';
     }
     if (!state.snapshot) {
-      $('planRuleset').textContent = 'No snapshot yet';
-      ['planNetMonthly', 'planTax', 'planSavings', 'planFireTarget', 'planFireGap', 'planFireSip'].forEach((id) => {
+      ['planFireTarget', 'planFireGap', 'planFireSip'].forEach((id) => {
         $(id).textContent = '—';
       });
       $('planFireAge').textContent = 'No target yet';
-      $('planSavingsRate').textContent = 'Add your income and expenses to unlock your plan.';
       $('planGap').innerHTML = '<p class="empty-state">Set up your snapshot to see your plan.</p>';
       return;
     }
 
     const inputs = state.snapshot.inputs || {};
     const goal = state.goal || {};
-    const { tax, fire, cash } = derive();
-
-    const rulesetName = tax.ruleset.replace(/^FY(\d{4})_(\d{2})$/, 'FY $1-$2');
-    $('planRuleset').textContent = rulesetName + ' · ' + (tax.statusLabel || 'Estimated');
-    $('planNetMonthly').textContent = money(cash.netMonthly);
-    $('planTax').textContent = money(tax.tax);
-    $('planSavings').textContent = money(cash.savingsCapacity);
-    $('planSavingsRate').textContent =
-      'Based on income, estimated tax, expenses' +
-      (cash.emiOutflow > 0 ? ' and ' + money(cash.emiOutflow) + '/mo of EMIs' : '') +
-      '. Savings rate: ' + cash.savingsRate.toFixed(1) + '%.';
+    const { fire, cash } = derive();
 
     const targetAge = Number(inputs.targetAge || goal.targetAge) || 60;
     $('planFireAge').textContent = 'Target age ' + targetAge;

@@ -2936,3 +2936,5 @@ button.danger.sm:hover { color: var(--negative); border-color: var(--negative); 
 .page-head-actions{ margin-top:12px; display:flex; flex-wrap:wrap; gap:8px; }
 .page-head-actions a.outline{ text-decoration:none; border-style:solid; }
 .page-head-actions[hidden]{ display:none; }
+.investment-type-row[hidden]{ display:none; }
+.investment-type-more{ justify-self:start; }

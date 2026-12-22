@@ -153,10 +153,15 @@
       // Once something is funded, empty types stay listed (each keeps its +)
       // but render compact and muted so real holdings lead the list.
       const anyFunded = TYPES.some((type) => totals[type.key].count > 0);
+      // With something invested, the empty types fold behind one "Add another
+      // type" control instead of filling the screen; a new profile sees them
+      // all as its add menu.
+      const emptyCount = anyFunded ? ordered.filter((type) => !totals[type.key].count).length : 0;
+      const showEmpty = !anyFunded || el.dataset.showEmpty === 'true';
       el.innerHTML = ordered.map((type) => {
         const total = totals[type.key];
         const compact = anyFunded && !total.count;
-        return `<div class="investment-type-row${compact ? ' is-empty' : ''}">
+        return `<div class="investment-type-row${compact ? ' is-empty' : ''}"${compact && !showEmpty ? ' hidden' : ''}>
           <span class="investment-type-dot" style="background:${type.color}" aria-hidden="true"></span>
           <div class="investment-type-main">
             <strong>${escapeHtml(type.label)}</strong>
@@ -172,7 +177,18 @@
           </div>
           <button type="button" class="investment-type-add" data-add-holding="${escapeHtml(type.key)}" aria-label="Add ${escapeHtml(type.label)}" title="Add ${escapeHtml(type.label)}" aria-haspopup="dialog">+</button>
         </div>`;
-      }).join('');
+      }).join('') + (emptyCount
+        ? `<button type="button" class="outline investment-type-more" aria-expanded="${showEmpty}">${showEmpty ? 'Show fewer types' : 'Add another type (' + emptyCount + ')'}</button>`
+        : '');
+      const more = el.querySelector('.investment-type-more');
+      if (more) {
+        more.addEventListener('click', () => {
+          el.dataset.showEmpty = showEmpty ? 'false' : 'true';
+          renderInvestmentTypes();
+          const again = el.querySelector('.investment-type-more');
+          if (again) again.focus();
+        });
+      }
     }
 
     function render() {

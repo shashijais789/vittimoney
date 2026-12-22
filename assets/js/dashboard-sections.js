@@ -134,20 +134,9 @@ window.DASHBOARD_SECTION_HTML = `
 
   <!-- Income / FIRE / allocation summary -->
   <section class="dash-grid" id="planSummary" style="display:none;margin-top:16px" aria-label="Financial plan summary">
+    <!-- Income, tax and the monthly surplus live in the Money snapshot below;
+         this card is only the FIRE outcome they lead to. -->
     <div class="dash-card dash-card-wide">
-      <div class="dash-card-head">
-        <span class="dash-card-title">Income &amp; tax</span>
-        <span class="dash-card-sub" id="planRuleset">Estimated</span>
-      </div>
-      <div class="dash-row">
-        <div class="dash-mini"><span class="dash-mini-label">Net monthly</span><span class="dash-mini-val positive" id="planNetMonthly">₹0</span></div>
-        <div class="dash-mini"><span class="dash-mini-label">Est. annual tax</span><span class="dash-mini-val" id="planTax">₹0</span></div>
-        <div class="dash-mini"><span class="dash-mini-label">Savings capacity</span><span class="dash-mini-val" id="planSavings">₹0</span></div>
-      </div>
-      <p class="dash-card-sub" id="planSavingsRate" style="margin-top:10px"></p>
-    </div>
-
-    <div class="dash-card">
       <div class="dash-card-head">
         <span class="dash-card-title">FIRE plan</span>
         <span class="dash-card-sub" id="planFireAge">Age 50</span>
@@ -169,6 +158,7 @@ window.DASHBOARD_SECTION_HTML = `
         <h2 id="planSetupTitle" style="margin:0 0 6px">Money snapshot</h2>
         <p class="dash-card-sub" id="planSetupHint" style="margin:0">Your income, expenses and date of birth. Rarely needs changing.</p>
         <dl class="dash-row snapshot-table" id="planSetupSummary" hidden></dl>
+        <p class="dash-card-sub" id="planSavingsRate" hidden style="margin:10px 0 0"></p>
       </div>
       <button class="pencil-btn" id="editSnapshotBtn" type="button" aria-label="Edit money snapshot" title="Edit money snapshot" aria-controls="planSetupBody" aria-expanded="false"><span class="pencil-glyph" aria-hidden="true">&#9998;</span> <span class="pencil-label">Edit</span></button>
     </div>
