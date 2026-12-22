@@ -298,7 +298,7 @@ Decision details: `PLAN-mobile-sync.md`.
 - [x] v105: "All sections" view too — the account/loan save handlers pinned the old pixel offset after close and `scroll-behavior:smooth` animated the restore over the correction. Those pins are gone; `VMModal` restores instantly and holds the trigger's on-screen place for up to 1.5 s while the save re-renders (released on any wheel/touch/key/mouse input). 170/170 dialog runs under 8 workers.
 
 ## 🔐 Sign-in (deferred by owner decision, 22 Dec 2026)
-- [ ] Owner plans to replace the passphrase with Google login. Recovery-phrase display, change-passphrase and delete-profile UI (B1/B2) wait for that design. Open question: how a Google identity unlocks the on-device key (strategy §7 says Google must never be the data key).
+- [ ] Owner plans to replace the passphrase with Google login. Recovery-phrase display, change-passphrase and delete-profile UI (B1/B2) wait for that design. Design chosen 22 Dec 2026, build later: **Google + device passkey** — Google is identity only; a passkey (Face ID / fingerprint / device PIN, WebAuthn PRF) unwraps the on-device data key; a recovery phrase shown once at signup is the backup. Keeps strategy §7 (Google is never the data key) and nothing leaves the browser.
 
 ## 🔜 Next tools (marked "Soon" on the site)
 - (none — all five tools live. Roadmap ideas welcome.)
