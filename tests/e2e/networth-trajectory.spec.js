@@ -219,25 +219,30 @@ test('six months are the default and 24M stays local and accessible', async ({ p
   await auditOverview(page, 'seeded net-worth trajectory');
 });
 
-test('one snapshot draws one point and never invents intervening months', async ({ page }) => {
+test('one snapshot shows an honest history-start note instead of a fake trend', async ({ page }) => {
   const errors = attachDiagnostics(page);
   const external = trackExternalRequests(page);
   await createProfile(page, { name: PROFILE.name, passphrase: PROFILE.passphrase });
   await seedSingleSnapshot(page);
   await page.reload();
-  await expect(page.locator('#overviewRange6M')).toBeEnabled();
 
   const expected = await expectedTrajectory(page, 6);
   expect(expected.points, 'one saved snapshot must not become a trend').toHaveLength(1);
-  const line = await page.locator('#overviewSparkLine').getAttribute('d');
-  expect(line, 'a lone known value must be drawn as a dot').toMatch(/^M[\d.]+,[\d.]+ L[\d.]+,[\d.]+$/);
-  await expect(page.locator('#overviewSparkArea')).toHaveAttribute('d', '');
 
-  const note = await page.locator('#overviewTrajectoryNote').innerText();
+  // W4: a single month has no comparable history, so no chart, no dead period
+  // toggles and no invented change figures.
+  await expect(page.locator('#overviewSpark')).toBeHidden();
+  await expect(page.locator('#overviewTrajectoryRange')).toBeHidden();
+  await expect(page.locator('#overviewChange')).toBeHidden();
+  await expect(page.locator('#overviewHistoryStart')).toBeVisible();
+  await expect(page.locator('#overviewHistoryStart')).toContainText('History starts this month');
+
+  // The history-start paragraph carries the message once; the trajectory
+  // note stays empty so the same sentence is never shown twice.
+  const note = await page.locator('#overviewHistoryStart').innerText();
   if (expected.message) expect(note).toContain(String(expected.message).trim());
-  expect(note).toContain('Other is not an investment return');
-  expect(note).toMatch(/snapshot|history|partial|one|single/i);
-  await expect(page.locator('#overviewSpark')).toHaveAttribute('aria-label', /^Net worth.*6M/);
+  expect(note).toMatch(/snapshot|history|partial|one|single|two months/i);
+  await expect(page.locator('#overviewTrajectoryNote')).toHaveText('');
 
   expect(external, 'no off-origin requests').toEqual([]);
   expect(errors, 'no console errors').toEqual([]);

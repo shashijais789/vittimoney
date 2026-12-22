@@ -97,7 +97,16 @@
     }).monthlyEmi);
   }
 
-  function buildInput(snapshot, goals, loans, sips, controls) {
+  // Same rule as the Overview and Planning cards: recorded investments count
+  // toward the FIRE corpus; a larger typed snapshot corpus is kept.
+  function recordedCorpus(holdings) {
+    return (Array.isArray(holdings) ? holdings : []).reduce((sum, h) => {
+      const current = num(h && h.currentValue);
+      return sum + (current > 0 ? current : Math.max(0, num(h && h.invested)));
+    }, 0);
+  }
+
+  function buildInput(snapshot, goals, loans, sips, controls, holdings) {
     const inputs = (snapshot && snapshot.inputs) || {};
     const linked = snapshot && snapshot.fireGoalId
       ? goals.find((goal) => goal.id === snapshot.fireGoalId && goal.kind === 'fire')
@@ -112,7 +121,7 @@
     const age = Number.isFinite(fromDob) ? fromDob : (num(inputs.age) || 30);
     const targetAge = num(inputs.targetAge || goal.targetAge) || 60;
     const expenses = Math.max(0, num(inputs.expenses));
-    const corpus = Math.max(0, num(inputs.corpus));
+    const corpus = Math.max(0, num(inputs.corpus), recordedCorpus(holdings));
     const inflation = num(goal.inflation != null ? goal.inflation : 6);
     const expectedReturn = num(goal.expectedReturn != null ? goal.expectedReturn : 8);
     const swr = num(goal.swr != null ? goal.swr : 4);
@@ -198,14 +207,29 @@
       escapeHtml(value) + '</span></li>';
   }
 
-  function scenarioCard(scenario, index) {
+  // Targets are in future rupees at each scenario's own retirement age, so an
+  // earlier age looks "cheaper" only because fewer years of inflation apply.
+  // Deflating to today's money shows the like-for-like figure.
+  function todaysMoney(amount, targetAge, inputs) {
+    const opts = inputs || {};
+    const years = num(targetAge) - num(opts.currentAge);
+    const inflation = num(opts.inflation);
+    if (!(years > 0) || !(inflation > 0)) return num(amount);
+    return num(amount) / Math.pow(1 + inflation / 100, years);
+  }
+
+  function scenarioCard(scenario, index, inputs) {
     const row = scenario || {};
     const values = row.projectedValue || {};
     const badge = row.achievable
       ? '<span class="sim-badge">On track</span>'
       : '<span class="sim-badge sim-badge-warn">Below target</span>';
     const targetAge = row.targetAge == null ? DASH : String(num(row.targetAge));
-    const projectedAge = row.projectedAge == null ? DASH : String(num(row.projectedAge));
+    // No projected age means the target is not reached within the horizon:
+    // say that instead of showing a bare dash.
+    const projectedAge = row.projectedAge == null
+      ? (row.targetAge == null ? 'Not reached' : 'Not by ' + String(num(row.targetAge)))
+      : String(num(row.projectedAge));
     const shortfall = num(row.shortfall) > 0 ? money(row.shortfall) : 'None';
 
     return '<article class="sim-card" data-scenario="' + escapeHtml(row.id || 'scenario-' + index) + '">' +
@@ -214,11 +238,12 @@
       '<ul class="sim-metrics" role="list">' +
         metric('targetAge', 'Target age', targetAge) +
         metric('target', 'Target corpus', money(row.target)) +
+        metric('targetToday', 'Target in today’s money', money(todaysMoney(row.target, row.targetAge, inputs))) +
         metric('monthlySip', 'Monthly SIP', money(row.monthlySip) + '/mo') +
         metric('requiredSip', 'SIP needed', money(row.requiredSip) + '/mo') +
         metric('projectedValue', 'Projected value', money(values.base)) +
         metric('range', 'Return range', money(values.low) + ' – ' + money(values.high)) +
-        metric('projectedAge', 'Projected age', projectedAge) +
+        metric('projectedAge', 'Target reached at age', projectedAge) +
         metric('netMonthly', 'Net monthly', money(row.tax && row.tax.netMonthly)) +
         metric('shortfall', 'Gap at target', shortfall) +
       '</ul></article>';
@@ -402,15 +427,17 @@
     if (button) button.disabled = true;
 
     try {
-      const [snapshots, goals, loans, sips] = await Promise.all([
+      const [snapshots, goals, loans, sips, holdings] = await Promise.all([
         window.DataProvider.listBaselineSnapshots(),
         window.DataProvider.listGoals(),
         window.DataProvider.listLoans(),
-        window.DataProvider.listSips()
+        window.DataProvider.listSips(),
+        window.DataProvider.listHoldings().catch(() => [])
       ]);
       const snapshot = Array.isArray(snapshots) ? snapshots[0] : null;
       if (!snapshot) {
-        results.innerHTML = '<p class="empty-state">Set up your money snapshot to run what-if scenarios.</p>';
+        results.innerHTML = '<p class="empty-state">Set up your money snapshot to run what-if scenarios. ' +
+          '<button type="button" class="empty-state-action" data-open-plan-setup>Set up now</button></p>';
         if (summary) summary.textContent = 'Nothing to simulate yet · local only';
         return;
       }
@@ -421,7 +448,7 @@
         retireAge: valueOf('simRetireAge'),
         raise: valueOf('simRaise')
       };
-      const context = buildInput(snapshot, goals || [], loans || [], sips || [], controls);
+      const context = buildInput(snapshot, goals || [], loans || [], sips || [], controls, holdings || []);
       const result = await window.VMScenarioSimulator.simulate(context.input);
       if (!result || !Array.isArray(result.scenarios)) throw new Error('Invalid simulator result');
 
@@ -436,7 +463,7 @@
         ['raise', 'Get a raise']
       ].filter(([id]) => !present.has(id)).map(([, label]) => label);
       let html = '<div class="sim-grid">' +
-        scenarios.map((scenario, index) => scenarioCard(scenario, index)).join('') + '</div>';
+        scenarios.map((scenario, index) => scenarioCard(scenario, index, result.inputs)).join('') + '</div>';
       html += notesHtml(scenarios);
       html += warningsHtml(result);
       html += chartHtml(result, scenarios);

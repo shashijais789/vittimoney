@@ -2,9 +2,9 @@
 //
 // The dashboard keeps every section in one document so deep links, the section
 // rail and the local-only modules continue to work. This module decides which
-// group is on screen: a calm Overview by default, with dedicated Money,
-// Records, Planning and Vault views. "All sections" remains available for
-// people who want the old single-stream layout.
+// group is on screen: Overview on a fresh signed-in landing, with dedicated
+// Money, Records, Planning and Vault views plus the legacy "All sections"
+// stream available from the dashboard nav.
 //
 // State is derived from the URL hash first, then a per-tab session preference.
 // No data is read from storage other than that preference, and nothing is sent
@@ -16,24 +16,42 @@
   const SCREENS = ['overview', 'money', 'records', 'planning', 'vault', 'all'];
   const STORAGE_KEY = 'vm_dashboard_view';
 
+  // One title model for every view. The profile name is injected by dashboard.js
+  // and only appears on the Overview and legacy all-sections greeting.
+  const HEADINGS = Object.freeze({
+    overview: { title: 'Hi, {name}', sub: 'Here is your financial snapshot.' },
+    money: { title: 'Money', sub: 'Cash flow, budget and spending on this device.' },
+    records: { title: 'Records', sub: 'Accounts, transactions, reports and rules.' },
+    planning: { title: 'Planning', sub: 'Goals, loans, investments and tax.' },
+    vault: { title: 'Document vault', sub: 'Documents, backups and local data checks.' },
+    all: { title: 'Hi, {name}', sub: 'Every section in one local-only stream.' }
+  });
+
   // Every id that can start a section on the dashboard. Companion cards and
   // forms inherit the screen of the labelled block before them.
   const SCREEN_BY_ID = Object.freeze({
     overviewSection: 'overview',
     monthlySnapshots: 'overview',
-    alertsSection: 'overview',
+    thisWeekSection: 'money',
+    budgetSection: 'money',
+    monthlyReviewSection: 'money',
+    attentionSection: 'money',
+    alertsSection: 'money',
     cashflowSection: 'money',
     cashflowHealthSection: 'money',
     checkupSection: 'money',
     outlookSection: 'money',
-    budgetSection: 'money',
     spendingSection: 'money',
     accountsSection: 'records',
     transactionsSection: 'records',
+    importsSection: 'records',
     reportsSection: 'records',
     rulesSection: 'records',
-    householdSection: 'records',
-    planSummary: 'planning',
+    householdSection: 'planning',
+    documentVaultSection: 'vault',
+    documentVaultForm: 'vault',
+    planSummary: 'overview',
+    planDependency: 'planning',
     planSetup: 'planning',
     scenarioSection: 'planning',
     taxPlannerSection: 'planning',
@@ -43,12 +61,14 @@
     debtPlannerSection: 'planning',
     holdingsSection: 'planning',
     allocationSection: 'planning',
-    importForm: 'vault',
-    myToolsSection: 'vault',
+    importForm: 'records',
+    // Saved runs live on the Planner workspace so the same list is not repeated
+    // on the Planning screen. The legacy "All sections" stream still shows it.
+    myToolsSection: 'planner',
     dataSection: 'vault',
-    encryptedImportForm: 'vault',
+    encryptedImportForm: 'records',
     importStatus: 'vault',
-    deleteProfileForm: 'vault',
+    dataHealthSection: 'vault',
     dataCheckSection: 'vault',
     backupCheckSection: 'vault'
   });
@@ -58,8 +78,11 @@
   if (!main || !nav) return;
 
   const buttons = Array.from(nav.querySelectorAll('button[data-screen]'));
+  // A signed-in dashboard with no hash and no saved preference opens on the
+  // financial-health Overview. All sections remains an explicit choice.
   let current = 'overview';
   let ready = false;
+  let profileName = 'there';
 
   // Assign a screen to each top-level block. The rail and page heading are
   // intentionally left untagged so they stay visible on every view.
@@ -86,6 +109,15 @@
     try { sessionStorage.setItem(STORAGE_KEY, screen); } catch (e) { /* file:// */ }
   }
 
+  function applyHeading() {
+    const title = document.getElementById('welcomeTitle');
+    const sub = document.getElementById('welcomeSub');
+    if (!title || !sub) return;
+    const heading = HEADINGS[current] || HEADINGS.overview;
+    title.textContent = heading.title.replace('{name}', profileName);
+    sub.textContent = heading.sub;
+  }
+
   function apply(screen) {
     current = SCREENS.includes(screen) ? screen : 'overview';
     const showAll = current === 'all';
@@ -100,6 +132,7 @@
       }
     });
     remember(current);
+    applyHeading();
     document.dispatchEvent(new CustomEvent('vmscreenschange', {
       detail: { screen: current }
     }));
@@ -161,6 +194,10 @@
   window.VMScreens = Object.freeze({
     current: () => current,
     screenFor: (id) => SCREEN_BY_ID[id] || 'overview',
-    activate: (screen) => apply(screen)
+    activate: (screen) => apply(screen),
+    setHeading: (name) => {
+      profileName = typeof name === 'string' && name.trim() ? name.trim() : 'there';
+      applyHeading();
+    }
   });
 })();

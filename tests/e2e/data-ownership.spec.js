@@ -55,7 +55,7 @@ test('another profile cannot delete, approve or overwrite id-keyed records', asy
   const before = await rawRows(page, owned.ids);
 
   await lockToLogin(page);
-  // The standard flow includes the mandatory recovery confirmation.
+  // Creation goes straight from the form to onboarding.
   await createProfileFromLogin(page, B);
   const otherProfileId = await page.evaluate(() => Auth.currentProfileId);
   expect(otherProfileId).not.toBe(owned.profileId);

@@ -9,7 +9,6 @@
   const LEAP = { today: '2024-03-01' };
   const REQUIRED = 'requires options.today as a valid YYYY-MM-DD string.';
   const EMPTY_MESSAGE = 'No record issues found. Checks run only on this device.';
-  const REVIEW_SUFFIX = ' areas need a quick review. Checks run only on this device.';
 
   function check(name, fn) {
     try {
@@ -210,7 +209,7 @@
     });
     const found = finding(one, 'thin-snapshots');
     eq(found.count, 1, 'only August is a valid complete month');
-    eq(found.reason, 'Fewer than two complete months of snapshots', 'fixed reason changed');
+    eq(found.reason, 'Net-worth history still building (fewer than two complete months; fills in on its own)', 'fixed reason changed');
     eq(found.target, 'overview', 'fixed target changed');
     eq(finding(run(), 'thin-snapshots').count, 0, 'empty history must report zero months');
     return 'August only · current and future months excluded';
@@ -264,7 +263,7 @@
 
     const thinOnly = run();
     eq(thinOnly.findings.length, 1, 'empty input should still flag thin snapshots');
-    eq(thinOnly.message, '1 areas need a quick review. Checks run only on this device.',
+    eq(thinOnly.message, '1 area needs a quick review. Checks run only on this device.',
       'single finding message wrong');
 
     const three = run({

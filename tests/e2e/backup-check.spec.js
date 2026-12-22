@@ -6,7 +6,7 @@
 const fs = require('fs');
 const { test, expect } = require('@playwright/test');
 const {
-  PROFILE, attachDiagnostics, stubExternal, createProfile, lockToLogin, showAllScreens,
+  PROFILE, attachDiagnostics, createProfile, lockToLogin,
 } = require('./helpers');
 
 const AXE_SOURCE = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
@@ -46,44 +46,6 @@ const STORE_LABELS = {
 };
 
 test.use({ bypassCSP: true });
-
-// Mirrors helpers.createProfile but keeps the one-time phrase for the recovery
-// decode test. The shared helper cannot return it, and helpers.js is untouched.
-async function createProfileWithPhrase(page) {
-  await stubExternal(page);
-  await page.goto('/login/index.html');
-  await expect(page.locator('#unlockPass')).toBeVisible();
-  await page.click('#showCreate');
-  await expect(page.locator('#createForm')).toBeVisible();
-  await page.fill('#newName', PROFILE.name);
-  await page.fill('#newPass', PROFILE.passphrase);
-  await page.fill('#newPass2', PROFILE.passphrase);
-  await page.click('#createBtn');
-
-  await expect(page.locator('#recoveryPhrase')).toBeVisible();
-  const phrase = (await page.locator('#recoveryPhrase').inputValue()).trim();
-  const words = phrase.split(/\s+/);
-  for (let i = 1; i <= 3; i += 1) {
-    const label = await page.locator(`label[for="verifyWord${i}"]`).textContent();
-    const match = /Word\s+(\d+)/.exec(label || '');
-    if (!match) throw new Error(`Recovery field ${i} has no labelled word position.`);
-    await page.fill(`#verifyWord${i}`, words[Number(match[1]) - 1]);
-  }
-  await page.check('#savedAck');
-  await page.click('#recoveryContinueBtn');
-
-  await expect(page.locator('#onboardingForm')).toBeVisible();
-  await page.fill('#onIncome', '100000');
-  await page.fill('#onDob', '1990-01-01');
-  await page.fill('#onExpenses', '40000');
-  await page.click('#onboardingBtn');
-  await page.waitForURL(/\/dashboard\/index\.html/);
-  await expect(page.locator('#welcomeTitle')).toHaveText('Hi, ' + PROFILE.name);
-  // Recovery tests need the phrase, so this local wrapper mirrors the shared
-  // helper's legacy all-sections opt-in without inventing a screen hash.
-  await showAllScreens(page);
-  return phrase;
-}
 
 async function seedData(page) {
   return page.evaluate(async ({ accountData, txnData }) => {
@@ -155,10 +117,11 @@ async function upload(page, backup, secret) {
 }
 
 async function cardHtml(page) {
+  // The backup panel is now one half of the shared Data health card, so read
+  // the panel itself; it still contains every control and disclosure.
   return page.evaluate(() => {
-    const section = document.getElementById('backupCheckSection');
-    const card = document.querySelector('.backup-check-card');
-    return (section ? section.outerHTML : '') + (card ? card.outerHTML : '');
+    const panel = document.getElementById('backupCheckSection');
+    return panel ? panel.outerHTML : '';
   });
 }
 
@@ -225,7 +188,7 @@ async function assertReadOnly(page) {
 async function auditBackupCheck(page, label) {
   await page.addScriptTag({ content: AXE_SOURCE });
   const results = await page.evaluate(async () => window.axe.run({
-    include: [['#backupCheckSection'], ['.backup-check-card']]
+    include: [['#backupCheckSection']]
   }, {
     runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] }
   }));
@@ -289,7 +252,7 @@ test('a passphrase check summarizes locally and exposes no sensitive text', asyn
 test('a recovery phrase checks the same backup without importing', async ({ page }) => {
   const errors = attachDiagnostics(page);
   const requests = watchRequests(page);
-  const phrase = await createProfileWithPhrase(page);
+  const phrase = await createProfile(page, { capturePhrase: true });
   const seeded = await seedData(page);
   const backup = await page.evaluate(() => DataProvider.exportEncryptedBackup());
   const expected = await summarize(page, backup, phrase);
@@ -361,7 +324,7 @@ test('decode and summarize work while locked without changing state', async ({ p
   const seeded = await seedData(page);
   const backup = await page.evaluate(() => DataProvider.exportEncryptedBackup());
   await lockToLogin(page);
-  await page.addScriptTag({ url: '/assets/js/backup-check.js?v=78' });
+  await page.addScriptTag({ url: '/assets/js/backup-check.js?v=99' });
 
   const locked = await state(page);
   expect(locked.profileId).toBeNull();
@@ -548,7 +511,7 @@ test('oversize files, a 390px viewport and axe stay local', async ({ page }) => 
   expect(await cardHtml(page)).not.toContain('oversized-secret-v63.json');
 
   const fit = await page.evaluate(() => {
-    const card = document.querySelector('.backup-check-card');
+    const card = document.querySelector('.data-health-card');
     const controls = document.querySelector('.backup-check-controls');
     const box = card.getBoundingClientRect();
     return {

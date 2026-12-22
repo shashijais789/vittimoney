@@ -133,11 +133,16 @@ function sameBytes(a, b) {
 
 function newId() {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
-  // Fallback for older browsers; shape matches the API's UUID validation.
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (ch) {
-    const r = Math.floor(Math.random() * 16);
-    return (ch === 'x' ? r : ((r & 3) | 8)).toString(16);
-  });
+  if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+    const bytes = new Uint8Array(16);
+    crypto.getRandomValues(bytes);
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    return hex.slice(0, 8) + '-' + hex.slice(8, 12) + '-' + hex.slice(12, 16) + '-' +
+      hex.slice(16, 20) + '-' + hex.slice(20);
+  }
+  throw new Error('RemoteProvider: Web Crypto API is unavailable; cannot generate a secure ID.');
 }
 
 // Sync cursors are the keyset pair (updatedAt, id). A timestamp alone would

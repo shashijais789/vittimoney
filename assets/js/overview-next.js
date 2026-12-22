@@ -178,19 +178,39 @@
     });
   }
 
-  function backupCard() {
+  function backupCard(stale) {
     return card(
       'verifyBackup',
-      'Verify an encrypted backup',
-      'This card appears on every Overview because VittiMoney stores no export date on this device.',
+      stale ? 'Refresh your encrypted backup' : 'Make an encrypted backup',
+      stale
+        ? 'Your last encrypted backup on this device is more than 30 days old.'
+        : 'Your records live only on this device. Download an encrypted backup and check that it opens.',
       '#backupCheckSection',
       'Verify backup',
-      'The check runs locally on this device and imports nothing. No backup recency is claimed.'
+      'Shown until an encrypted backup is downloaded on this device, then again 30 days later. The check runs locally and imports nothing.'
     );
   }
 
-  // `options` is accepted for call symmetry but never read: the selection is a
-  // pure function of the injected data alone.
+  const BACKUP_FRESH_DAYS = 30;
+
+  function dayNumber(text) {
+    const m = ISO_DAY.exec(typeof text === 'string' ? text : '');
+    if (!m) return null;
+    const ms = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    return Number.isFinite(ms) ? Math.floor(ms / 86400000) : null;
+  }
+
+  // 'none' (never), 'stale' (> 30 days) or 'fresh'. Uses only the injected
+  // backup date and `options.today`; no clock read.
+  function backupState(lastBackup, today) {
+    const last = dayNumber(lastBackup);
+    if (last === null) return 'none';
+    const now = dayNumber(today);
+    if (now === null) return 'stale';
+    return now - last > BACKUP_FRESH_DAYS ? 'stale' : 'fresh';
+  }
+
+  // Selection is a pure function of the injected data plus `options.today`.
   function select(input, options) {
     const accountCount = plainLength(safeProp(input, 'accounts'));
     const hasRows = hasTransaction(input);
@@ -240,9 +260,10 @@
       }
     }
 
-    cards.push(backupCard());
+    const backup = backupState(safeProp(input, 'lastBackup'), safeProp(options, 'today'));
+    if (backup !== 'fresh') cards.push(backupCard(backup === 'stale'));
     return Object.freeze(cards);
   }
 
-  window.VMOverviewNext = Object.freeze({ select, SAFE_HREFS, cashflowCoverage });
+  window.VMOverviewNext = Object.freeze({ select, SAFE_HREFS, cashflowCoverage, backupState });
 })();

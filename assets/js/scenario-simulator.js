@@ -223,7 +223,7 @@
     const notes = [
       'Uses the shared tax, cash-flow, FIRE and SIP engines.',
       'Achievability reflects the assumed SIP, not the required SIP.',
-      'Scenario targets can differ; compare timing, not target amounts.'
+      'Targets are in future rupees: retiring sooner shows a smaller figure only because fewer years of inflation apply — in today’s money it is the same. A longer retirement may need a lower withdrawal rate (3–3.25%).'
     ];
 
     const scenarios = [];

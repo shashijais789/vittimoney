@@ -140,7 +140,8 @@ That is a defensible story for press, App Store copy and word-of-mouth.
     WebView IndexedDB stays separate from the browser's; encrypted file/LAN exchange is the bridge.
 16. **Multi-currency per account with user-provided rates** — never invent FX conversion; keep the
     current display-only currency selector honest.
-17. **Document vault** (encrypted policy/property/deed metadata) with expiry reminders.
+17. ✅ **Document vault** (v96 · shipped) — encrypted policy/property/deed metadata with expiry status,
+    user-chosen reminder windows and on-device-only storage; no files are uploaded or stored.
 
 ---
 
@@ -260,12 +261,40 @@ only to that user.
   resolves, abort/error rejects instead of falsely confirming success. Reads (`get`, `getAll`,
   `count`) and `open` are unchanged. No plaintext, no data leaves the device, and no storage-schema,
   KDF or network change; the v64 static-host/IP caveat still applies.
-- **Anomaly detection** — category spend >2× trailing 3-month median, refunds matched to spends,
-  duplicate charges, forgotten subscriptions.
+- ✅ **Anomaly detection (v97 · shipped)** — a category spike is flagged only when spend so far this
+  month is **more than 2× the median of the trailing three complete months** and at least ₹1,000 above
+  that median. Duplicate charges and stale recurring payments ship separately in the transaction
+  check-up. Refund-to-spend matching remains open; there is no new detection engine, schema change,
+  upload or analytics event, and the alerts card states the rule in its "why am I seeing this?" disclosure.
 - **Progress narrative** — "FiRE targetgap fell by ₹X this month because you saved ₹Y and markets added
   ₹Z"; ties calculators to real records (the "save to plan" bridge already exists).
-- **Decision prompts** — "You have ₹X above your usual buffer and ₹Y unused 80C room", phrased as
-  questions with a calculator deep-link. Every insight must be explainable: show the input rows.
+- ✅ **Decision prompts (v98 · shipped)** — up to two question-shaped review prompts on Overview, chosen
+  from the runway and tax plan already computed locally: a cash-buffer surplus or gap, and unused 80C
+  room when either regime estimates tax and the room is at least ₹1,000. Each prompt deep-links to the
+  matching Planner calculator and discloses its exact numeric inputs. No new financial math, schema
+  change, upload, analytics event or advice language; names, notes and ids never reach a prompt.
+- ✅ **UX-review fixes (v99 · shipped)** — the 36-item independent review is triaged in
+  `docs/ux-triage-2026-12-04.md`. This release lands the safe fixes: sign-in redirect reasons, a shared
+  login footer, Tools naming in the anonymous nav, per-screen dashboard headings, a Record-transaction
+  shortcut on an empty Overview, Settings deep links, a direct Vault → Tools link, FIRE and Data Check
+  copy, and a required First EMI marker. It also fixes the section filter that hid page-owned content,
+  restoring the Accounts and Planner page headings. No storage-schema, KDF, network or analytics change.
+- 🚧 **UX-review fixes (v100 · in progress)** — the 5 Dec review (`docs/ux-review-2026-12-05.md`) and the
+  3 Dec review map to one ordered backlog in `docs/implementation-plan-2026-12-05.md` (v100–v103 plus
+  owner-blocked items B1–B5). Implemented so far in the uncommitted working tree: calculator save
+  semantics (#23) — anonymous "Save inputs" vs signed-in "Save run", a Reset control, and a restore
+  notice; truthful privacy/login copy (W1); a passphrase strength meter (W6); the Overview summary
+  (W2); guided setup progress and working empty states (W3); estimated/recorded labels with honest
+  first-month history (W4); and a promoted "Safe to spend this week" card on Money (W5). W8 then
+  reordered Money around finance priority (This week → budget vs actual → monthly review →
+  attention → outlook) and moved "Desired vs actual" to Planning; W9 added the Planning dependency
+  card with one snapshot editor, named rupee gaps in the allocation check, and split ownership so
+  the Planner page owns the calculator workspace + saved runs while the Planning screen owns plan
+  detail and household preview. W10 then sized the Planner iframe to its content via `postMessage`
+  and `ResizeObserver`, added a saved-run → record hand-off that writes only on an explicit save,
+  and opted Planner calculators into a clearly announced, editable snapshot prefill with canonical
+  tool names across Tools, Planner tabs and dashboard links. Not yet released; no commit or push
+  without owner authorization.
 
 **Guardrails:** no external AI/LLM calls, no "advice" language, no benchmark against other users'
 financial data (we cannot see it), and every card has a "why am I seeing this?" disclosure.
@@ -461,9 +490,20 @@ CSP unchanged except explicit reviewed additions, INR default, no tracking SDKs.
     entries stay on this device, with no claim of zero network metadata. No network, store-schema,
     pricing or auth change; the v64 static-host/IP caveat still applies.
 14. Keep Neon/analytics, Google signup and native mobile paused as decided.
+15. ✅ v79–v94 ship the three-destination signed-in workspace (Dashboard, Accounts, Planner), trust-footer
+    parity, Settings, Overview-first landing, and in-place modals for Investments/Accounts/Loans with exact
+    hash/scroll preservation and focus return. Navigation submenus are owned by the primary destinations;
+    the name menu is limited to Profile settings, Preferences and Log out.
+16. ✅ v95–v96 ship keyboard-only focus feedback polish and the encrypted document vault: encrypted names,
+    numbers, expiry dates, notes and reminder windows with honest expiry bands and no file uploads, network
+    calls, writes on view, advice language or analytics.
+17. ✅ v97 ships honest category-spike detection: more than 2× the median of the trailing three complete
+    months with a ₹1,000 delta floor, stated in the alerts disclosure. No refund matching, new detection
+    engine, schema change, upload or analytics event.
 
-Owner input still needed only for: brand/pricing sign-off, IAP or licence provider, and authorising a
-remote-analytics phase (Neon project + consent wording). None of these block the next §5 insight.
+Owner input still needed only for: final product sign-off on the public/default `00000000` passphrase and
+the removal of in-app recovery/deletion UI, brand/pricing sign-off, IAP or licence provider, and authorising
+a remote-analytics phase (Neon project + consent wording). None of these block the next §5 insight.
 
 ---
 

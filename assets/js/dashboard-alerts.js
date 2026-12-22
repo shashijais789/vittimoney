@@ -74,12 +74,35 @@
     host.innerHTML = '<p class="error" role="alert">Alerts could not be calculated from your saved records.</p>';
   }
 
+  // The nav badge is a live count of what needs attention, not a read/unread
+  // marker: nothing is dismissed here and the alert list keeps its own state.
+  // `total` is null when the count could not be calculated, so a failure never
+  // reads as an all-clear.
+  function publishBadge(total) {
+    const badge = document.getElementById('navAlertBadge');
+    if (!badge) return;
+    const wrap = badge.closest('.nav-dropdown-wrap');
+    const link = wrap ? wrap.querySelector('a[data-vm-nav="top"]') : null;
+    const count = Number(total);
+    if (Number.isFinite(count) && count > 0) {
+      badge.textContent = count > 99 ? '99+' : String(count);
+      badge.hidden = false;
+      if (link) {
+        link.setAttribute('aria-label', 'Dashboard, ' + count + ' ' +
+          (count === 1 ? 'alert needs attention' : 'alerts need attention'));
+      }
+      return;
+    }
+    badge.textContent = '';
+    badge.hidden = true;
+    if (link) link.setAttribute('aria-label', 'Dashboard');
+  }
+
   async function refresh() {
     const list = document.getElementById('alertsList');
     const count = document.getElementById('alertsCount');
     const updated = document.getElementById('alertsUpdated');
-    if (!list || !count || !updated || !window.VMAlerts ||
-        typeof window.VMAlerts.collect !== 'function') return;
+    if (!window.VMAlerts || typeof window.VMAlerts.collect !== 'function') return;
 
     try {
       const today = new Date();
@@ -96,7 +119,7 @@
 
       const options = {
         budgetPct: 80,
-        spikeRatio: 1.5,
+        spikeRatio: 2,
         minSpikeAmount: 1000,
         lookbackMonths: 3,
         lowBalanceDays: 14,
@@ -112,18 +135,24 @@
       const reported = Number(result && result.count);
       const total = Number.isFinite(reported) ? reported : alerts.length;
 
-      renderAlerts(list, alerts);
-      count.textContent = total > 0
-        ? total + (total === 1 ? ' alert' : ' alerts') +
-          (critical > 0 ? ' · ' + critical + ' urgent' : '') + ' · local only'
-        : 'All clear · local only';
-      updated.textContent = 'Updated ' + formatDate(
-        result && result.generatedAt ? new Date(result.generatedAt + 'T00:00:00') : today
-      );
+      if (list) renderAlerts(list, alerts);
+      if (count) {
+        count.textContent = total > 0
+          ? total + (total === 1 ? ' alert' : ' alerts') +
+            (critical > 0 ? ' · ' + critical + ' urgent' : '') + ' · local only'
+          : 'All clear · local only';
+      }
+      if (updated) {
+        updated.textContent = 'Updated ' + formatDate(
+          result && result.generatedAt ? new Date(result.generatedAt + 'T00:00:00') : today
+        );
+      }
+      publishBadge(total);
     } catch (error) {
-      renderError(list);
-      count.textContent = 'Unavailable · local only';
-      updated.textContent = 'Updated —';
+      if (list) renderError(list);
+      if (count) count.textContent = 'Unavailable · local only';
+      if (updated) updated.textContent = 'Updated —';
+      publishBadge(null);
     } finally {
       document.dispatchEvent(new Event('vm:alerts-refreshed'));
     }
@@ -132,7 +161,9 @@
   async function init() {
     let ready = false;
     try { ready = window.AppReady ? await window.AppReady : false; } catch (error) { ready = false; }
-    if (ready !== true || !document.getElementById('alertsList')) return;
+    // The nav badge needs the count on every signed-in page, including
+    // Accounts and Planner, which do not render the alerts list.
+    if (ready !== true) return;
 
     [
       'vm:transactions-changed',

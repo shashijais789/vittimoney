@@ -21,8 +21,7 @@
   ];
   const BASE_NOTES = [
     '80C, NPS, 80D, home-loan interest and savings-interest deductions reduce taxable income in the old regime only. The new regime uses the standard deduction.',
-    'Capital gains, business income and other special cases are not modelled. Verify the ruleset before filing.',
-    'This is a planning estimate, not tax advice.'
+    'Capital gains, business income and other special cases are not modelled. Verify the ruleset before filing.'
   ];
   const SELF_EMPLOYED_NOTE = 'Self-employed mode: old-regime deductions and the standard deduction are not applied. Utilisation rows still show declared amounts and caps, but unused headroom and ratios are zero because these deductions are not usable.';
   const EXTRA_80C_NOTE = 'The extra 80C amount is a what-if only. It is not saved and does not change new-regime tax.';

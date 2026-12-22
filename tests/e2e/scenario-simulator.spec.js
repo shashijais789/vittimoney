@@ -87,7 +87,7 @@ test('scenario simulator shows a fan chart from the local snapshot', async ({ pa
   expect(errors).toEqual([]);
 
   await audit(page, 'active scenario simulator');
-  await page.click('#btn-light');
+  await page.evaluate(() => window.VMTheme.set('light'));
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await page.waitForTimeout(250); // let theme colour transitions settle before sampling contrast
   await audit(page, 'active scenario simulator in light mode');
@@ -293,7 +293,8 @@ test('target differences, assumptions and plateaus are visible', async ({ page }
 
   await expect(page.locator('[data-scenario="baseline"]')).toBeVisible();
   await expect(page.locator('.sim-notes')).toContainText(
-    'Scenario targets can differ; compare timing, not target amounts.');
+    'Targets are in future rupees');
+  await expect(page.locator('[data-scenario="baseline"] [data-metric="targetToday"]')).toBeVisible();
 
   const baselineTarget = page.locator('[data-scenario="baseline"] [data-metric="target"] .sim-metric-value');
   const earlyTarget = page.locator('[data-scenario="early-retirement"] [data-metric="target"] .sim-metric-value');

@@ -37,7 +37,7 @@ test('dashboard shows a local 90-day outlook, briefing and recurring series', as
   await expect(page.locator('#outlookSafe')).not.toHaveText('—');
   await expect(page.locator('#forecastSpark svg')).toHaveCount(1);
   await expect(page.locator('#briefingCards .brief-item')).not.toHaveCount(0);
-  await expect(page.locator('#recurringList')).toContainText('bills');
+  await expect(page.locator('#recurringList')).toContainText('Bills & utilities');
   await expect(page.locator('#recurringList')).toContainText('₹5,000');
   expect(errors).toEqual([]);
 });

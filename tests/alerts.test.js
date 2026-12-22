@@ -95,14 +95,64 @@
       today: TODAY, transactions, accounts: [{ type: 'savings', balance: 1000000 }]
     });
     const spikes = result.alerts.filter((alert) => alert.type === 'spike');
-    ok(spikes.length === 2, 'expected two spikes: ' + spikes.map((a) => a.id).join(','));
+    ok(spikes.length === 1, 'expected only the food spike: ' + spikes.map((a) => a.id).join(','));
     ok(spikes[0].id === 'spike:food' && spikes[0].metrics.delta === 4000, 'food spike should rank first');
-    ok(spikes[1].id === 'spike:shopping' && spikes[1].metrics.ratio === 1.5 && spikes[1].metrics.delta === 1000, 'boundary spike wrong');
+    ok(spikes[0].metrics.median === 1000 && spikes[0].metrics.ratio === 5, 'median spike metrics wrong');
     ok(spikes[0].metrics.label === 'Food & dining' && spikes[0].title === 'Food & dining spending spike', 'label wrong');
-    ok(spikes[0].detail.indexOf(money(5000)) > -1 && spikes[0].detail.indexOf(money(1000)) > -1 && spikes[0].detail.indexOf('400% above average') > -1, 'spike detail wrong: ' + spikes[0].detail);
+    ok(spikes[0].detail.indexOf(money(5000)) > -1 && spikes[0].detail.indexOf(money(1000)) > -1 &&
+      spikes[0].detail.indexOf('400% above the median') > -1 &&
+      spikes[0].detail.indexOf('so far this month') > -1 &&
+      spikes[0].detail.indexOf('last 3 complete months') > -1, 'spike detail wrong: ' + spikes[0].detail);
+    ok(spikes[0].detail.indexOf('average') === -1, 'spike detail must not claim an average');
     ok(JSON.stringify(result).indexOf('secret') === -1, 'merchant note leaked into alerts');
     ok(spikes.every((a) => a.severity === 'warn' && a.href === '#spendingSection' && a.actionLabel === 'Review spending'), 'spike action wrong');
-    return 'food + shopping only · no merchant text';
+    return 'food only · median 1000 · no merchant text';
+  });
+
+  check('spikes use the median of three complete months and keep zero months in the window', function () {
+    const spikesFor = (transactions) => A.collect({
+      today: TODAY, transactions, accounts: [{ type: 'savings', balance: 1000000 }]
+    }).alerts.filter((alert) => alert.type === 'spike');
+
+    const outlier = spikesFor([
+      expense(1000, '2026-08-10', 'food', 'Aug'),
+      expense(1000, '2026-09-10', 'food', 'Sep'),
+      expense(9000, '2026-10-10', 'food', 'Oct'),
+      expense(3000, '2026-11-10', 'food', 'Nov')
+    ]);
+    ok(outlier.length === 1 && outlier[0].metrics.median === 1000 &&
+      outlier[0].metrics.ratio === 3, 'median must resist one outlier month: ' + JSON.stringify(outlier));
+
+    const zeroMonth = spikesFor([
+      expense(1000, '2026-09-10', 'food', 'Sep'),
+      expense(2000, '2026-10-10', 'food', 'Oct'),
+      expense(2500, '2026-11-10', 'food', 'Nov')
+    ]);
+    ok(zeroMonth.length === 1 && zeroMonth[0].metrics.median === 1000, 'a zero-spend month must stay in the window');
+
+    const exact = spikesFor(history('food', 1000, 'Food').concat([
+      expense(2000, '2026-11-10', 'food', 'Nov')
+    ]));
+    ok(exact.length === 0, 'exactly 2x must not alert');
+
+    const justOver = spikesFor(history('food', 1000, 'Food').concat([
+      expense(2010, '2026-11-10', 'food', 'Nov')
+    ]));
+    ok(justOver.length === 1 && justOver[0].metrics.ratio > 2 && justOver[0].metrics.ratio < 2.02,
+      'just over 2x should alert: ' + JSON.stringify(justOver));
+
+    const smallDelta = spikesFor(history('food', 400, 'Food').concat([
+      expense(900, '2026-11-10', 'food', 'Nov')
+    ]));
+    ok(smallDelta.length === 0, 'a delta under ₹1,000 must not alert');
+
+    const thin = spikesFor([
+      expense(5000, '2026-10-10', 'food', 'Oct'),
+      expense(9000, '2026-11-10', 'food', 'Nov')
+    ]);
+    ok(thin.length === 0, 'one populated prior month and two zero months give a median of zero, so no claim');
+
+    return 'outlier-resistant · zero months counted · strict >2x · ₹1,000 delta floor';
   });
 
   check('off-pace and passed-target goals alert, funded and FIRE goals are skipped', function () {
@@ -145,18 +195,17 @@
     return '5 days left · warned without a false passed-date claim';
   });
 
-  check('a fall against the only historic month is not a spending spike', function () {
+  check('a fall against three historic months is not a spending spike', function () {
     const result = A.collect({
       today: TODAY,
-      transactions: [
-        expense(9000, '2026-10-10', 'food', 'October shop'),
+      transactions: history('food', 9000, 'Food').concat([
         expense(5000, '2026-11-10', 'food', 'November shop')
-      ],
+      ]),
       accounts: [{ type: 'savings', balance: 1000000 }]
     });
     const spikes = result.alerts.filter((alert) => alert.type === 'spike');
     ok(spikes.length === 0, 'a decrease was labelled a spike: ' + JSON.stringify(spikes));
-    return '₹5,000 vs ₹9,000 prior month · no false spike';
+    return '₹5,000 vs a ₹9,000 median · no false spike';
   });
 
   check('summary counts match a critical-first, type-then-id sort', function () {

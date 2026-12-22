@@ -213,7 +213,7 @@ test('seeded records show exact ranges, statuses and context-only figures', asyn
   await expect(page.locator('#allocationList .allocation-row')).toHaveCount(4);
 
   await expect(page.locator('#allocationNote'))
-    .toContainText('Illustrative ranges only — review, not advice.');
+    .toContainText('Illustrative ranges only — use them as a review guide.');
   await expect(page.locator('#allocationNote')).not.toContainText('below the illustrative range');
   await expect(page.locator('#allocationNote')).not.toContainText('above the illustrative range');
   await expect(page.locator('#allocationContext')).toContainText('Context only:');
@@ -224,7 +224,7 @@ test('seeded records show exact ranges, statuses and context-only figures', asyn
   const disclosure = page.locator(CARD + ' details.allocation-disclosure');
   await expect(disclosure).toContainText('Why am I seeing this?');
   await expect(disclosure).toContainText('encrypted records');
-  await expect(disclosure).toContainText('not advice');
+  await expect(disclosure).not.toContainText('not advice');
   await expect(disclosure).toContainText('Nothing is uploaded');
   await expect(disclosure).toContainText('context only');
 

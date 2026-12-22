@@ -106,8 +106,15 @@
   }
 
   function differenceLine(comparison) {
+    // `saving` is an absolute gap, so the winner must come from the totals
+    // (the same source as the "Lower estimated tax" badge), never its sign.
     const saving = num(comparison && comparison.saving);
-    const label = saving < 0 ? REGIMES.new : REGIMES.old;
+    const oldTotal = num(comparison && comparison.old && comparison.old.total);
+    const newTotal = num(comparison && comparison.new && comparison.new.total);
+    const lower = comparison && (comparison.recommended === 'old' || comparison.recommended === 'new')
+      ? comparison.recommended
+      : (newTotal <= oldTotal ? 'new' : 'old');
+    const label = REGIMES[lower];
     const text = Math.abs(saving) < 0.5
       ? 'Difference: ₹0 (no gap between the regimes)'
       : 'Difference: ' + money(Math.abs(saving)) + ' in favour of the ' + label;
@@ -185,7 +192,8 @@
     try {
       const snapshot = await window.DataProvider.getLatestSnapshot();
       if (!snapshot) {
-        results.innerHTML = '<p class="empty-state">Set up your money snapshot to see your tax planner.</p>';
+        results.innerHTML = '<p class="empty-state">Set up your money snapshot to see your tax planner. ' +
+          '<button type="button" class="empty-state-action" data-open-plan-setup>Set up now</button></p>';
         if (summary) summary.textContent = 'Nothing to compare yet · local only';
         return;
       }

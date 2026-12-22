@@ -13,9 +13,30 @@ function attachDiagnostics(page) {
     errors.push(msg.text());
   });
   page.on('pageerror', (err) => errors.push('Uncaught error: ' + err.message));
-  // Confirmation dialogs are part of delete flows; accept them in tests.
+  // Safety net only: v103 moved every confirm() to the in-page VMModal, so a
+  // native dialog here would be a regression. Accept it so a failure points at
+  // the missing dialog assertion instead of hanging the run.
   page.on('dialog', (dialog) => dialog.accept());
   return errors;
+}
+
+// v103 replaced native confirm() with VMModal.confirm(). Tests drive the real
+// in-page dialog: assert what the person is asked, then accept or cancel.
+function confirmPanel(page) {
+  return page.locator('.vm-confirm');
+}
+
+async function confirmMessage(page) {
+  const panel = confirmPanel(page);
+  await expect(panel).toBeVisible();
+  return panel.locator('.vm-confirm-message').innerText();
+}
+
+async function answerConfirm(page, { accept = true } = {}) {
+  const panel = confirmPanel(page);
+  await expect(panel).toBeVisible();
+  await panel.locator(accept ? '.vm-confirm-accept' : '.vm-confirm-cancel').click();
+  await expect(panel).toHaveCount(0);
 }
 
 // v64 ships both fonts from same-origin assets/fonts/*.woff2, so there are no
@@ -24,6 +45,29 @@ function attachDiagnostics(page) {
 // requests are now asserted directly in the specs instead.
 async function stubExternal(page) {
   // Intentionally empty.
+}
+
+// The one-time phrase is no longer shown in the UI. Profile creation still
+// generates it internally for encrypted-backup compatibility, so tests that
+// exercise backup phrase decoding capture it from the facade result instead of
+// depending on a removed screen.
+async function captureRecoveryPhrase(page) {
+  await page.evaluate(() => {
+    const original = DataProvider.createProfile;
+    DataProvider.createProfile = async function (...args) {
+      const created = await original.apply(this, args);
+      try { sessionStorage.setItem('vm_test_recovery_phrase', created.recoveryPhrase); } catch (e) { /* storage blocked */ }
+      return created;
+    };
+  });
+}
+
+async function capturedRecoveryPhrase(page) {
+  const phrase = await page.evaluate(() => {
+    try { return sessionStorage.getItem('vm_test_recovery_phrase') || ''; } catch (e) { return ''; }
+  });
+  if (!phrase) throw new Error('No generated recovery phrase was captured.');
+  return phrase;
 }
 
 // v65 splits the dashboard into focused views. Existing suites were written
@@ -43,20 +87,31 @@ async function showAllScreens(page) {
     }
   });
   // v67 moves #dashScreens into the account-only overlay, which is hidden by
-  // default. Activation still works through VMScreens, so assert the state,
-  // not the visibility of a control that may be behind a closed menu.
-  await expect(page.locator('#dashScreens button[data-screen="all"]')).toHaveAttribute('aria-current', 'page');
+  // default. The current tab strip shows the five live screens; "All sections"
+  // remains a legacy programmatic view, so assert the VMScreens state rather
+  // than a button that is intentionally not part of the visible strip.
+  await expect.poll(() => page.evaluate(() => (
+    window.VMScreens && typeof window.VMScreens.current === 'function'
+      ? window.VMScreens.current()
+      : null
+  ))).toBe('all');
 }
 
-// v67: #dashScreens and #dashRail now live in the account-only top-nav overlay.
-// Any flow that clicks those controls must reveal the menu first. An already
-// open menu is left alone.
-async function openAccountNav(page) {
-  const trigger = page.locator('.account-nav-trigger');
-  const menu = page.locator('#accountNavMenu');
+// Open a named top-nav submenu (Dashboard | Accounts | Planner) or the profile menu (Profile).
+async function openNavMenu(page, name) {
+  if (name === 'Profile') {
+    const trigger = page.locator('.account-menu-trigger');
+    await expect(trigger).toBeVisible();
+    if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    return;
+  }
+  const wrap = page.locator('.nav-dropdown-wrap').filter({ has: page.locator(`a[data-vm-nav="top"]:has-text("${name}")`) }).first();
+  const trigger = wrap.locator('.nav-dropdown-toggle');
   await expect(trigger).toBeVisible();
-  if (await menu.isHidden()) await trigger.click();
-  await expect(menu).toBeVisible();
+  if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
+  await page.waitForTimeout(100);
+  if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
   await expect(trigger).toHaveAttribute('aria-expanded', 'true');
 }
 
@@ -70,34 +125,18 @@ async function createProfileFromLogin(page, opts = {}) {
     income = '100000',
     dob = '1990-01-01',
     expenses = '40000',
+    capturePhrase = false,
   } = opts;
   await expect(page.locator('#unlockPass')).toBeVisible();
   await page.click('#showCreate');
   await expect(page.locator('#createForm')).toBeVisible();
+  if (capturePhrase) await captureRecoveryPhrase(page);
   await page.fill('#newName', name);
   await page.fill('#newPass', passphrase);
   await page.fill('#newPass2', passphrase);
   await page.click('#createBtn');
 
-  // Profile creation includes a mandatory one-time recovery screen. Read the
-  // generated phrase, confirm the three randomly requested positions and tick
-  // the acknowledgement before onboarding is revealed.
-  await expect(page.locator('#recoveryPhrase')).toBeVisible();
-  const phrase = (await page.locator('#recoveryPhrase').inputValue()).trim();
-  const words = phrase.split(/\s+/);
-  for (let i = 1; i <= 3; i += 1) {
-    const label = await page.locator(`label[for="verifyWord${i}"]`).textContent();
-    const match = /Word\s+(\d+)/.exec(label || '');
-    if (!match) throw new Error(`Recovery field ${i} has no labelled word position.`);
-    const position = Number(match[1]);
-    if (!Number.isInteger(position) || position < 1 || position > words.length) {
-      throw new Error(`Recovery field ${i} has an invalid word position: ${position}`);
-    }
-    await page.fill(`#verifyWord${i}`, words[position - 1]);
-  }
-  await page.check('#savedAck');
-  await page.click('#recoveryContinueBtn');
-
+  // Creation goes straight to onboarding; there is no recovery screen.
   await expect(page.locator('#onboardingForm')).toBeVisible();
   await page.fill('#onIncome', income);
   await page.fill('#onDob', dob);
@@ -106,12 +145,13 @@ async function createProfileFromLogin(page, opts = {}) {
   await page.waitForURL(/\/dashboard\/index\.html/);
   await expect(page.locator('#welcomeTitle')).toHaveText('Hi, ' + name);
   await showAllScreens(page);
+  return capturePhrase ? capturedRecoveryPhrase(page) : undefined;
 }
 
 async function createProfile(page, opts = {}) {
   await stubExternal(page);
   await page.goto('/login/index.html');
-  await createProfileFromLogin(page, opts);
+  return createProfileFromLogin(page, opts);
 }
 
 async function lockToLogin(page) {
@@ -129,18 +169,6 @@ async function unlockProfile(page, { name, passphrase = PROFILE.passphrase }) {
   await page.waitForURL(/\/dashboard\/index\.html/);
   await expect(page.locator('#welcomeTitle')).toHaveText('Hi, ' + name);
   await showAllScreens(page);
-}
-
-async function openDeleteForm(page) {
-  await page.click('#deleteProfileBtn');
-  await expect(page.locator('#deleteProfileForm')).toBeVisible();
-}
-
-async function deleteProfile(page, passphrase) {
-  await openDeleteForm(page);
-  await page.fill('#deletePass', passphrase);
-  await page.click('#confirmDeleteBtn');
-  await page.waitForURL(/\/login\/index\.html/);
 }
 
 async function openDashboard(page) {
@@ -174,15 +202,19 @@ async function addTransaction(page, {
 module.exports = {
   PROFILE,
   attachDiagnostics,
+  confirmPanel,
+  confirmMessage,
+  answerConfirm,
   stubExternal,
+  captureRecoveryPhrase,
+  capturedRecoveryPhrase,
   showAllScreens,
-  openAccountNav,
+  openNavMenu,
+  openAccountNav: openNavMenu, // backward compat alias
   createProfile,
   createProfileFromLogin,
   lockToLogin,
   unlockProfile,
-  openDeleteForm,
-  deleteProfile,
   openDashboard,
   addAccount,
   addTransaction,

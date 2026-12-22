@@ -13,7 +13,6 @@
   const ISO_TODAY = /^\d{4}-\d{2}-\d{2}$/;
   const ISO_MONTH = /^(\d{4})-(\d{2})$/;
   const EMPTY_MESSAGE = 'No record issues found. Checks run only on this device.';
-  const REVIEW_SUFFIX = ' areas need a quick review. Checks run only on this device.';
   const REQUIRED_TODAY = 'requires options.today as a valid YYYY-MM-DD string.';
 
   // Every read from caller-owned data goes through safeProp: hostile getters
@@ -190,14 +189,16 @@
     }
     if (snapshotMonths.size < 2) {
       candidates.push(finding('thin-snapshots',
-        'Fewer than two complete months of snapshots', snapshotMonths.size, 'overview'));
+        'Net-worth history still building (fewer than two complete months; fills in on its own)', snapshotMonths.size, 'overview'));
     }
 
     const truncated = candidates.length > MAX_FINDINGS;
     const findings = candidates.slice(0, MAX_FINDINGS);
     const message = findings.length === 0
       ? EMPTY_MESSAGE
-      : findings.length + REVIEW_SUFFIX;
+      : (findings.length === 1
+        ? '1 area needs a quick review. Checks run only on this device.'
+        : findings.length + ' areas need a quick review. Checks run only on this device.');
 
     return { checked, findings, truncated, message };
   }

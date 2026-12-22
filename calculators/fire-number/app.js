@@ -303,6 +303,11 @@ const lsLean = document.getElementById('lsLean');
   }
 
   function runCalculation() {
+    // A new run starts clean: on a validation error the previous figures must
+    // not stay on screen next to the message.
+    resultsDiv.classList.remove('show');
+    const staleSchedule = document.getElementById('scheduleSection');
+    if (staleSchedule) staleSchedule.classList.remove('show');
     errorDiv.textContent = '';
     noteDiv.textContent = '';
     lastRun = null;
@@ -557,6 +562,13 @@ const lsLean = document.getElementById('lsLean');
   if (!loadFromStorage()) {
     // defaults already set
   }
+
+  // Show a result for the pre-filled (or restored) inputs straight away, so
+  // the first visit is never an empty card. Invalid inputs simply show their
+  // inline error, exactly as a Calculate click would.
+  resultsDiv.dataset.vmAuto = '1';
+  runCalculation();
+  setTimeout(() => { delete resultsDiv.dataset.vmAuto; }, 0);
 
   document.getElementById('downloadPdf').addEventListener('click', () => {
     const existing = document.querySelector('.print-only');

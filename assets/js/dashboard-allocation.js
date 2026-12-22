@@ -77,7 +77,27 @@
       escapeHtml(label) + '</a>';
   }
 
-  function bucketRow(raw) {
+  // A rupee gap is more actionable than a percentage gap: "Top up by ₹1.2L"
+  // beats "8% under". Derived from the same engine output, no new finance math.
+  function gapHtml(status, bucket, classifiedTotal) {
+    const total = num(classifiedTotal);
+    if (!(total > 0)) return '';
+    if (status === 'below') {
+      const need = num(bucket.targetMin) / 100 * total - num(bucket.amount);
+      return need > 0
+        ? '<span class="allocation-gap">Top up by ' + escapeHtml(money(need)) + '</span>'
+        : '';
+    }
+    if (status === 'above') {
+      const trim = num(bucket.amount) - num(bucket.targetMax) / 100 * total;
+      return trim > 0
+        ? '<span class="allocation-gap">Trim by ' + escapeHtml(money(trim)) + '</span>'
+        : '';
+    }
+    return '';
+  }
+
+  function bucketRow(raw, classifiedTotal) {
     const bucket = raw && typeof raw === 'object' ? raw : {};
     const key = BUCKETS.has(bucket.key) ? bucket.key : '';
     const status = bucket.status === 'within' || bucket.status === 'below' ||
@@ -95,6 +115,7 @@
         '<span>Amount ' + escapeHtml(money(bucket.amount)) + '</span>' +
         '<span>Mix ' + escapeHtml(pct(bucket.pct)) + '</span>' +
         '<span>Range ' + escapeHtml(range) + '</span>' +
+        gapHtml(status, bucket, classifiedTotal) +
       '</div>' +
       '<div class="allocation-bar" data-status="' + escapeHtml(status) +
         '" aria-hidden="true"><i style="width:' + escapeHtml(pct(bucket.pct)) + '"></i></div>' +
@@ -170,7 +191,7 @@
         list.innerHTML = '<p class="empty-state">' +
           escapeHtml(result.message || 'No classified assets yet.') + '</p>';
       } else {
-        list.innerHTML = result.buckets.map(bucketRow).join('');
+        list.innerHTML = result.buckets.map((bucket) => bucketRow(bucket, result.classifiedTotal)).join('');
       }
       const note = document.getElementById('allocationNote');
       if (note) note.innerHTML = noteHtml(result);

@@ -264,7 +264,7 @@ test('check-up renders allowlisted prompts from a duplicate pair and a stale ser
   const disclosure = page.locator('#checkupSection + .dash-card details');
   await expect(disclosure).toContainText('Why am I seeing this?');
   await expect(disclosure).toContainText('generated on this device');
-  await expect(disclosure).toContainText('review prompt, not advice');
+  await expect(disclosure).toContainText('review prompt');
   await expect(disclosure).toContainText('Nothing is uploaded');
 
   await assertReadOnlyRefresh(page);

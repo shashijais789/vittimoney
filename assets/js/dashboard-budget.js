@@ -140,7 +140,9 @@
     }
 
     function symbol() {
-      return window.VittiCurrency ? window.VittiCurrency.symbol : currencySymbol;
+      // Stored money stays INR; never label an unconverted value with a
+      // foreign symbol when the display currency changes.
+      return '₹';
     }
 
     function setFormVisible(show) {
@@ -166,11 +168,34 @@
       $('budgetTotalLimit').textContent = money(summary.totalLimit);
       $('budgetTotalActual').textContent = money(summary.totalActual);
       const remaining = $('budgetTotalRemaining');
-      remaining.textContent = money(summary.totalRemaining);
-      remaining.className = 'dash-mini-val ' + (summary.totalRemaining < 0 ? 'negative' : 'positive');
+      // Without any limit there is nothing to be "remaining" from; a red
+      // negative figure would read as an overspend that never happened.
+      if (!(summary.totalLimit > 0)) {
+        remaining.textContent = '—';
+        remaining.className = 'dash-mini-val';
+      } else {
+        remaining.textContent = money(summary.totalRemaining);
+        remaining.className = 'dash-mini-val ' + (summary.totalRemaining < 0 ? 'negative' : 'positive');
+      }
       $('budgetStatus').textContent = summary.overCount > 0
         ? summary.overCount + (summary.overCount === 1 ? ' category over budget' : ' categories over budget')
         : (budget ? 'On track' : 'No budget set for this month');
+
+      // W8: over-budget categories echo into the Monthly review so the two
+      // cards are not separate, unrelated numbers.
+      const echo = document.getElementById('reviewBudgetEcho');
+      if (echo) {
+        const over = summary.rows.filter((row) => row.state === 'over');
+        if (over.length) {
+          echo.hidden = false;
+          echo.textContent = 'Over budget in ' + over.map((row) => (
+            row.label + ' (' + money(row.actual) + ' of ' + money(row.limit) + ')'
+          )).join(', ') + '. The spend breakdown is in this review.';
+        } else {
+          echo.hidden = true;
+          echo.textContent = '';
+        }
+      }
 
       document.querySelectorAll('#budgetForm [data-suffix]').forEach((el) => { el.dataset.suffix = symbol(); });
       const list = $('budgetList');
@@ -293,7 +318,11 @@
     });
 
     $('deleteBudgetBtn').addEventListener('click', async () => {
-      if (!budget || !confirm('Delete the budget for ' + formatMonth(month) + '?')) return;
+      if (!budget) return;
+      const ok = window.VMModal
+        ? await window.VMModal.confirm({ title: 'Delete budget', message: 'Delete the budget for ' + formatMonth(month) + '?', confirmLabel: 'Delete', danger: true })
+        : window.confirm('Delete the budget for ' + formatMonth(month) + '?');
+      if (!ok) return;
       await DataProvider.deleteBudget(budget.id);
       hideForm();
       await refresh();

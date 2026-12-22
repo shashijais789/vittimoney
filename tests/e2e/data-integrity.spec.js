@@ -1,9 +1,9 @@
 // Backup round-trip, invalid input, offline-after-load and calculator bridge.
 
-const fs = require('fs/promises');
 const { test, expect } = require('@playwright/test');
 const {
-  PROFILE, attachDiagnostics, stubExternal, showAllScreens,
+  PROFILE, attachDiagnostics,
+  createProfile, createProfileFromLogin,
   lockToLogin, unlockProfile,
 } = require('./helpers');
 
@@ -11,63 +11,6 @@ const DATA_KEYS = [
   'accounts', 'transactions', 'loans', 'goals', 'calculatorRuns',
   'sips', 'budgets', 'holdings', 'documents', 'snapshots', 'categoryRules',
 ];
-
-// Local wrapper: profile creation now includes the mandatory one-time
-// recovery confirmation. PROFILE still comes from the shared helpers file.
-async function reachRecovery(page, opts = {}) {
-  const { name = PROFILE.name, passphrase = PROFILE.passphrase } = opts;
-  await expect(page.locator('#unlockPass')).toBeVisible();
-  await page.click('#showCreate');
-  await expect(page.locator('#createForm')).toBeVisible();
-  await page.fill('#newName', name);
-  await page.fill('#newPass', passphrase);
-  await page.fill('#newPass2', passphrase);
-  await page.click('#createBtn');
-  await expect(page.locator('#recoveryPhrase')).toBeVisible();
-  return (await page.locator('#recoveryPhrase').inputValue()).trim();
-}
-
-async function confirmRecovery(page, phrase) {
-  const words = phrase.split(/\s+/);
-  for (let i = 1; i <= 3; i++) {
-    const label = await page.locator(`label[for="verifyWord${i}"]`).textContent();
-    const position = Number(/Word\s+(\d+)/.exec(label)[1]);
-    await page.fill(`#verifyWord${i}`, words[position - 1]);
-  }
-  await page.check('#savedAck');
-  await page.click('#recoveryContinueBtn');
-}
-
-async function finishOnboarding(page, opts = {}) {
-  const {
-    name = PROFILE.name,
-    income = '100000',
-    dob = '1990-01-01',
-    expenses = '40000',
-  } = opts;
-  await expect(page.locator('#onboardingForm')).toBeVisible();
-  await page.fill('#onIncome', income);
-  await page.fill('#onDob', dob);
-  await page.fill('#onExpenses', expenses);
-  await page.click('#onboardingBtn');
-  await page.waitForURL(/\/dashboard\/index\.html/);
-  await expect(page.locator('#welcomeTitle')).toHaveText('Hi, ' + name);
-}
-
-async function createFromLogin(page, opts = {}) {
-  const phrase = await reachRecovery(page, opts);
-  await confirmRecovery(page, phrase);
-  await finishOnboarding(page, opts);
-  // v65 defaults to Overview; local suites expect the legacy all-sections view.
-  await showAllScreens(page);
-  return phrase;
-}
-
-async function createProfile(page, opts = {}) {
-  await stubExternal(page);
-  await page.goto('/login/index.html');
-  return createFromLogin(page, opts);
-}
 
 async function addAccount(page, { name = 'HDFC Savings', type = 'bank', balance = '100000' } = {}) {
   await page.click('#addAccountBtn');
@@ -116,11 +59,9 @@ test('export then import restores every record', async ({ page }) => {
   await addAccount(page, { name: 'Backup Account', balance: '25000' });
   await addTransaction(page, { amount: '700', note: 'Backup expense' });
 
-  const [download] = await Promise.all([
-    page.waitForEvent('download'),
-    page.click('#exportBtn'),
-  ]);
-  const json = await fs.readFile(await download.path(), 'utf8');
+  // The dashboard's single export button now downloads an encrypted backup;
+  // plaintext export is exercised directly through the provider API.
+  const json = await page.evaluate(() => DataProvider.exportAll());
   const data = JSON.parse(json);
   expect(data.schemaVersion).toBe(2);
   const expected = DATA_KEYS.reduce((sum, key) => sum + data[key].length, 0);
@@ -157,13 +98,8 @@ test('encrypted backup contains no plaintext account names or amounts', async ({
   await addAccount(page, { name: 'Secret Backup Account', balance: '987654' });
   await addTransaction(page, { amount: '4321', note: 'Secret Backup Txn' });
 
-  const [download] = await Promise.all([
-    page.waitForEvent('download'),
-    page.click('#exportEncryptedBtn'),
-  ]);
-  const text = await fs.readFile(await download.path(), 'utf8');
-  expect(download.suggestedFilename()).toMatch(/^vittimoney-encrypted-backup-\d{4}-\d{2}-\d{2}\.json$/);
-
+  // #exportEncryptedBtn is gone: the provider API produces the same envelope.
+  const text = await page.evaluate(() => DataProvider.exportEncryptedBackup());
   const backup = JSON.parse(text);
   expect(backup.format).toBe('vittimoney-encrypted-backup');
   expect(backup.version).toBe(1);
@@ -202,7 +138,7 @@ test('a wrong passphrase fails encrypted import without writing anything', async
 
 test('a wrong 24-word recovery phrase fails encrypted import without writing anything', async ({ page }) => {
   const errors = attachDiagnostics(page);
-  const phrase = await createProfile(page);
+  const phrase = await createProfile(page, { capturePhrase: true });
   await addAccount(page, { name: 'Recovery Untouched', balance: '4100' });
 
   // Swap two neighbouring words: still 24 valid words, but a different phrase.
@@ -281,7 +217,7 @@ test('a pre-KDF-marker encrypted backup without AAD still restores', async ({ pa
   }, PROFILE.passphrase);
 
   await lockToLogin(page);
-  await createFromLogin(page, { name: 'Legacy Restore Target', passphrase: '87654321' });
+  await createProfileFromLogin(page, { name: 'Legacy Restore Target', passphrase: '87654321' });
   const count = await page.evaluate(({ blob, secret }) =>
     DataProvider.importEncryptedBackup(blob, secret), { blob: legacy, secret: PROFILE.passphrase });
   expect(count).toBeGreaterThan(0);
@@ -301,7 +237,7 @@ test('a passphrase with leading and trailing spaces restores with the raw secret
   expect(await accountNames(page)).toEqual(['Whitespace Account']);
 
   await lockToLogin(page);
-  await createFromLogin(page, { name: 'Whitespace Target', passphrase: '87654321' });
+  await createProfileFromLogin(page, { name: 'Whitespace Target', passphrase: '87654321' });
   const count = await page.evaluate(({ blob, secret }) =>
     DataProvider.importEncryptedBackup(blob, secret), { blob: backup, secret: spaced });
   expect(count).toBeGreaterThan(0);
@@ -324,7 +260,7 @@ test('the correct passphrase restores records through the encrypted import UI', 
   });
 
   await lockToLogin(page);
-  await createFromLogin(page, { name: 'Restore Target', passphrase: '87654321' });
+  await createProfileFromLogin(page, { name: 'Restore Target', passphrase: '87654321' });
   await addAccount(page, { name: 'Target Account', balance: '1000' });
 
   await page.setInputFiles('#importEncryptedFile', {
@@ -341,13 +277,13 @@ test('the correct passphrase restores records through the encrypted import UI', 
 
 test('the 24-word recovery phrase restores records from an encrypted backup', async ({ page }) => {
   const errors = attachDiagnostics(page);
-  const phrase = await createProfile(page);
+  const phrase = await createProfile(page, { capturePhrase: true });
   expect(phrase.split(/\s+/)).toHaveLength(24);
   await addAccount(page, { name: 'Recovery Restore Account', balance: '777777' });
   const backup = await page.evaluate(() => DataProvider.exportEncryptedBackup());
 
   await lockToLogin(page);
-  await createFromLogin(page, { name: 'Recovery Target', passphrase: '87654321' });
+  await createProfileFromLogin(page, { name: 'Recovery Target', passphrase: '87654321' });
   const count = await page.evaluate(async ({ blob, words }) => {
     return DataProvider.importEncryptedBackup(blob, words);
   }, { blob: backup, words: phrase });
@@ -372,7 +308,7 @@ test('encrypted import into a second profile never destroys the first', async ({
   const backup = await page.evaluate(() => DataProvider.exportEncryptedBackup());
 
   await lockToLogin(page);
-  await createFromLogin(page, { name: 'Second Encrypted Profile', passphrase: '87654321' });
+  await createProfileFromLogin(page, { name: 'Second Encrypted Profile', passphrase: '87654321' });
   await addAccount(page, { name: 'Second Encrypted Account', balance: '40000' });
   await page.setInputFiles('#importEncryptedFile', {
     name: 'profile-a-encrypted.json', mimeType: 'application/json', buffer: Buffer.from(backup),
@@ -414,7 +350,7 @@ test('dashboard still works offline after one online load', async ({ context, pa
     await page.reload();
     await expect(page.locator('#welcomeTitle')).toHaveText('Hi, Shashi');
     await expect(page.locator('#accountsList')).toContainText('Offline Savings');
-    await expect(page.locator('#accountsList')).toContainText('4,242.00');
+    await expect(page.locator('#accountsList')).toContainText('4,242');
   } finally {
     await context.setOffline(false);
   }
@@ -484,18 +420,16 @@ test('importing another profile backup never destroys the original records', asy
   await addAccount(page, { name: 'Profile A Account', balance: '25000' });
   await addTransaction(page, { amount: '700', note: 'Profile A expense' });
 
-  const [download] = await Promise.all([
-    page.waitForEvent('download'),
-    page.click('#exportBtn'),
-  ]);
-  const json = await fs.readFile(await download.path(), 'utf8');
+  // The dashboard's single export button now downloads an encrypted backup;
+  // plaintext export is exercised directly through the provider API.
+  const json = await page.evaluate(() => DataProvider.exportAll());
   const data = JSON.parse(json);
   const originalAccountId = data.accounts.find((a) => a.name === 'Profile A Account').id;
   const originalTxnId = data.transactions.find((t) => t.note === 'Profile A expense').id;
   const expected = DATA_KEYS.reduce((sum, key) => sum + data[key].length, 0);
 
   await lockToLogin(page);
-  await createFromLogin(page, { name: 'Profile B', passphrase: '87654321' });
+  await createProfileFromLogin(page, { name: 'Profile B', passphrase: '87654321' });
   await addAccount(page, { name: 'Profile B Account', balance: '40000' });
 
   await page.setInputFiles('#importFile', {
@@ -522,6 +456,58 @@ test('importing another profile backup never destroys the original records', asy
   expect(original.txnIds).toContain(originalTxnId);
   expect(original.notes).toContain('Profile A expense');
   await expect(page.locator('#accountsList')).toContainText('Profile A Account');
+  expect(errors).toEqual([]);
+});
+
+test('importAll rejects an unknown calculator-run tool before writing anything', async ({ page }) => {
+  const errors = attachDiagnostics(page);
+  await createProfile(page);
+  await addAccount(page, { name: 'Untouched Account', balance: '8100' });
+
+  const before = await page.evaluate(async () => ({
+    accounts: (await DataProvider.listAccounts()).map((a) => a.name),
+    runTools: (await DataProvider.listRuns()).map((r) => r.tool),
+  }));
+  const payload = JSON.stringify({
+    accounts: [{ name: 'Should Not Be Imported', type: 'bank', balance: 100 }],
+    calculatorRuns: [
+      { tool: 'fire-number', outputs: { total: 1 } },
+      { tool: 'https://evil.example', outputs: { total: 2 } },
+    ],
+  });
+  const message = await page.evaluate(async (json) => {
+    try {
+      await DataProvider.importAll(json);
+      return 'no error thrown';
+    } catch (e) {
+      return e.message;
+    }
+  }, payload);
+  expect(message).toBe('"calculatorRuns" contains an invalid record.');
+
+  const after = await page.evaluate(async () => ({
+    accounts: (await DataProvider.listAccounts()).map((a) => a.name),
+    runTools: (await DataProvider.listRuns()).map((r) => r.tool),
+  }));
+  expect(after).toEqual(before);
+  await expect(page.locator('#accountsList')).toContainText('Untouched Account');
+  expect(errors).toEqual([]);
+});
+
+test('importAll still accepts every known calculator-run tool', async ({ page }) => {
+  const errors = attachDiagnostics(page);
+  await createProfile(page);
+  const tools = ['fire-number', 'income-tax', 'sip-goal', 'home-loan', 'other-loan', 'ppf'];
+  const payload = JSON.stringify({
+    calculatorRuns: tools.map((tool) => ({ tool, outputs: { total: 100 } })),
+  });
+  const count = await page.evaluate((json) => DataProvider.importAll(json), payload);
+  expect(count).toBe(tools.length);
+
+  const saved = await page.evaluate(async (known) =>
+    (await DataProvider.listRuns()).map((r) => r.tool)
+      .filter((tool) => known.includes(tool)), tools);
+  expect(saved.sort()).toEqual(tools.slice().sort());
   expect(errors).toEqual([]);
 });
 

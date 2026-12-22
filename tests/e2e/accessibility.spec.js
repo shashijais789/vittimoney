@@ -4,7 +4,9 @@
 
 const fs = require('fs');
 const { test, expect } = require('@playwright/test');
-const { createProfile, addAccount, stubExternal } = require('./helpers');
+const {
+  createProfile, addAccount, stubExternal, answerConfirm, openNavMenu,
+} = require('./helpers');
 
 const AXE_SOURCE = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 const BANK_CSV = [
@@ -34,31 +36,38 @@ test('login screen has a single page heading', async ({ page }) => {
   await expect(page.locator('h1')).toContainText('Welcome back');
 });
 
-test('login, recovery toggle, creation and recovery steps are accessible', async ({ page }) => {
+test('login unlock and creation steps are accessible', async ({ page }) => {
   await stubExternal(page);
   await page.goto('/login/index.html');
   await expect(page.locator('#unlockPass')).toBeVisible();
+  await expect(page.locator('#unlockModeToggle')).toHaveCount(0);
   await audit(page, 'login unlock');
-
-  const toggle = page.locator('#unlockModeToggle');
-  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#unlockRecovery')).toBeFocused();
-  await audit(page, 'login recovery mode');
-  await toggle.click();
-  await expect(page.locator('#unlockPass')).toBeFocused();
 
   await page.click('#showCreate');
   await expect(page.locator('#createForm')).toBeVisible();
   await audit(page, 'login create');
-  await page.fill('#newName', 'A11y Recovery');
+  await page.fill('#newName', 'A11y Profile');
   await page.fill('#newPass', '12345678');
   await page.fill('#newPass2', '12345678');
   await page.click('#createBtn');
-  await expect(page.locator('#recoveryPhrase')).toBeVisible();
-  await expect(page.locator('#recoveryPhrase')).toBeFocused();
-  await audit(page, 'one-time recovery step');
+  await expect(page.locator('#onboardingForm')).toBeVisible();
+  await audit(page, 'onboarding step');
+});
+
+test('Settings appearance buttons expose the active theme', async ({ page }) => {
+  await stubExternal(page);
+  await page.goto('/login/index.html');
+  await expect(page.locator('.nav-settings-btn')).toBeVisible();
+  await page.evaluate(() => window.VMTheme.set('dark'));
+
+  await page.click('.nav-settings-btn');
+  await expect(page.locator('#vmSetDark')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#vmSetLight')).toHaveAttribute('aria-pressed', 'false');
+  await page.click('#vmSetLight');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page.locator('#vmSetDark')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#vmSetLight')).toHaveAttribute('aria-pressed', 'true');
+  await page.click('#vmSettingsClose');
 });
 
 test('saved light theme applies before the first paint', async ({ page }) => {
@@ -87,12 +96,12 @@ test.describe('accessibility', () => {
 
   test('dashboard is accessible in light and dark themes', async ({ page }) => {
     await addAccount(page, { name: 'Accessible Account', balance: '100000' });
-    await page.click('#btn-light');
+    await page.evaluate(() => window.VMTheme.set('light'));
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     await page.waitForTimeout(250); // let nav colour transitions settle before sampling contrast
     await audit(page, 'light dashboard');
 
-    await page.click('#btn-dark');
+    await page.evaluate(() => window.VMTheme.set('dark'));
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await page.waitForTimeout(250);
     await audit(page, 'dark dashboard');
@@ -113,6 +122,46 @@ test.describe('accessibility', () => {
     await page.click('#addLoanBtn');
     await expect(page.locator('#loanName')).toBeFocused();
     await audit(page, 'loan modal');
+  });
+
+  test('shared confirm, settings and the add chooser are accessible', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await addAccount(page, { name: 'Dialog Account', balance: '2500' });
+
+    // The v103 destructive prompt: message, typed gate and its hint.
+    await page.locator('[data-del-account]').first().click();
+    await expect(page.locator('.vm-confirm')).toBeVisible();
+    await audit(page, 'typed confirm dialog');
+    await answerConfirm(page, { accept: false });
+
+    // One Settings dialog with labelled Display and Profile groups.
+    await openNavMenu(page, 'Profile');
+    await page.click('#vmAcctSettings');
+    await expect(page.locator('#vmSettingsModal')).toBeVisible();
+    await audit(page, 'settings dialog');
+
+    // The unsaved-change warning asks before discarding a draft.
+    await page.fill('#vmSetName', 'Changed Name');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#vmSettingsDiscard')).toBeVisible();
+    await audit(page, 'settings discard warning');
+    await page.locator('#vmDiscardKeep').click();
+    await page.keyboard.press('Escape');
+    await page.locator('#vmDiscardConfirm').click();
+    await expect(page.locator('#vmSettingsModal')).toBeHidden();
+
+    // No type still offers every item instead of an "Unknown item" dead end,
+    // and the chooser fits a phone without horizontal scrolling.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/dashboard/add/index.html');
+    await expect(page.locator('#addChooser')).toBeVisible();
+    const widths = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    }));
+    expect(widths.scrollWidth, `add chooser scrollWidth ${widths.scrollWidth} at 390px`)
+      .toBeLessThanOrEqual(widths.innerWidth + 1);
+    await audit(page, 'mobile add type chooser');
   });
 
   test('modal traps Tab and Shift+Tab and makes the background inert', async ({ page }) => {
@@ -192,7 +241,7 @@ test.describe('accessibility', () => {
     expect(widths.scrollWidth, `document scrollWidth ${widths.scrollWidth} at 390px`).toBeLessThanOrEqual(widths.innerWidth + 1);
   });
 
-  test('export download keeps its blob URL alive through the download', async ({ page }) => {
+  test('encrypted export download keeps its blob URL alive through the download', async ({ page }) => {
     await addAccount(page, { name: 'Export Account', balance: '1000' });
     await page.evaluate(() => {
       window.__vmRevokes = [];
@@ -203,20 +252,22 @@ test.describe('accessibility', () => {
       };
     });
 
-    // Plaintext export now has an explicit confirmation gate.
-    page.once('dialog', (dialog) => dialog.accept());
+    // The single Export data button now downloads an encrypted backup directly.
     const downloadPromise = page.waitForEvent('download');
     await page.click('#exportBtn');
     const download = await downloadPromise;
-    expect(download.suggestedFilename()).toMatch(/^vittimoney-export-\d{4}-\d{2}-\d{2}\.json$/);
+    expect(download.suggestedFilename()).toMatch(/^vittimoney-backup-\d{4}-\d{2}-\d{2}\.json$/);
 
     // A synchronous revoke lands before the download event; the deferral must
     // not fire during this test (the production delay is 60 seconds).
     expect(await page.evaluate(() => window.__vmRevokes.length), 'object URL revoked too early').toBe(0);
 
-    const data = JSON.parse(fs.readFileSync(await download.path(), 'utf8'));
-    expect(data.schemaVersion).toBe(2);
-    expect(data.profile.name).toBe('Shashi');
+    const text = fs.readFileSync(await download.path(), 'utf8');
+    const data = JSON.parse(text);
+    expect(data.format).toBe('vittimoney-encrypted-backup');
+    expect(data.version).toBe(1);
+    expect(text, 'profile name must stay encrypted').not.toContain('Shashi');
+    expect(text, 'account name must stay encrypted').not.toContain('Export Account');
   });
 
   test('account workspace pages are accessible and fit a 390px screen', async ({ page }) => {
@@ -240,7 +291,7 @@ test.describe('accessibility', () => {
     await audit(page, 'mobile My tools hub');
     await fits('My tools hub');
 
-    await page.click('#btn-light');
+    await page.evaluate(() => window.VMTheme.set('light'));
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     await page.waitForTimeout(250);
     await audit(page, 'light My tools hub');
@@ -285,12 +336,12 @@ test.describe('accessibility', () => {
     await expect(schedule).toHaveAttribute('tabindex', '0');
     await schedule.focus();
     await expect(schedule).toBeFocused();
-    await page.click('#btn-dark');
+    await page.evaluate(() => window.VMTheme.set('dark'));
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await page.waitForTimeout(250); // let theme colour transitions settle
     await audit(page, 'home-loan results in dark theme');
 
-    await page.click('#btn-light');
+    await page.evaluate(() => window.VMTheme.set('light'));
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     await page.waitForTimeout(250);
     await audit(page, 'home-loan results in light theme');

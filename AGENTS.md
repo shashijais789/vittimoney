@@ -20,7 +20,7 @@ Static, multi-page site on GitHub Pages. Custom domain `vittimoney.com` (see `CN
 - `assets/js/data-provider.js` — `DataProvider` facade + `LocalProvider`. UI code must only call `DataProvider.*`; swapping to a cloud backend is `setProvider(new CloudProvider(...))`
 - `assets/js/app.js` — derives `window.VM_BASE` from its own `<script src>`, injects the nav account link, runs the auth gate, exposes `window.AppReady` (`true` | `false` redirecting | `'error'`)
 - Records are stored as `{ id, profileId, iv, ct }`; **only `id` and `profileId` are queryable** — everything else must be decrypted then filtered in memory
-- `sw.js` — network-first for HTML/JS/CSS, cache-first for images/fonts; bump `CACHE_NAME` whenever those files change
+- `sw.js` — network-first for HTML, webmanifest and unversioned CSS/JS; cache-first for versioned `?v=` CSS/JS, images and fonts; bump `CACHE_NAME` and every `?v=` together whenever those files change
 
 
 ## Rules

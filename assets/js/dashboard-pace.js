@@ -165,6 +165,13 @@
     return (delta > 0 ? 'Shortfall: ' : 'Surplus: ') + money(Math.abs(delta));
   }
 
+  function prettyDate(value) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value || ''));
+    if (!m) return String(value || '');
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+      .toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+
   function goalCard(goal, index) {
     const row = goal || {};
     const status = GOAL_STATUS[row.status] || 'Local estimate';
@@ -172,7 +179,7 @@
       ? DASH : String(Math.max(0, Math.round(num(row.months))));
     const targetDate = row.targetDate ? String(row.targetDate) : '';
     const targetNote = targetDate
-      ? '<p class="pace-card-note">Target date: ' + escapeHtml(targetDate) + '</p>'
+      ? '<p class="pace-card-note">Target date: ' + escapeHtml(prettyDate(targetDate)) + '</p>'
       : '';
     const lump = num(row.lumpSumRequired);
     const lumpNote = lump > 0
@@ -188,7 +195,7 @@
         metric('saved', 'Saved', money(row.saved)) +
         metric('months', 'Months', months) +
         metric('monthly', 'Planned monthly', money(row.monthly) + '/mo') +
-        metric('required', 'Monthly needed', money(row.requiredMonthlySip) + '/mo') +
+        metric('required', 'Monthly needed (with returns)', money(row.requiredMonthlySip) + '/mo') +
         metric('projected', 'Projected value', money(row.projectedValue)) +
         metric('delta', 'Shortfall / surplus', deltaText(row.delta)) +
       '</ul>' + targetNote + lumpNote + '</article>';
@@ -240,7 +247,8 @@
         window.DataProvider.listLoans()
       ]);
       if (!snapshot) {
-        results.innerHTML = '<p class="empty-state">' + escapeHtml(EMPTY) + '</p>';
+        results.innerHTML = '<p class="empty-state">' + escapeHtml(EMPTY) +
+          ' <button type="button" class="empty-state-action" data-open-plan-setup>Set up now</button></p>';
         const summary = document.getElementById('paceSummary');
         if (summary) summary.textContent = 'Nothing to pace yet · local only';
         return;

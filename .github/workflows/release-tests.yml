@@ -4,12 +4,23 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      base_sha:
+        description: 'Baseline commit SHA for the cache-version gate'
+        required: false
+        type: string
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      # Push events can contain several commits; pass the first parent so the
+      # cache-version gate checks the whole range, not only the tip commit.
+      VM_BASE_SHA: ${{ github.event_name == 'push' && github.event.before || github.event.inputs.base_sha || '' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '20'

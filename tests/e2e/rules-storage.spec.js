@@ -167,7 +167,7 @@ test('another profile cannot list, overwrite or delete A\'s rule', async ({ page
   const before = await rawRule(page, owned.id);
 
   await lockToLogin(page);
-  // The standard flow includes the mandatory recovery confirmation.
+  // Creation goes straight from the form to onboarding.
   await createProfileFromLogin(page, B);
   expect(await page.evaluate(() => Auth.currentProfileId)).not.toBe(owned.profileId);
   expect(await page.evaluate(() => DataProvider.listCategoryRules())).toEqual([]);
@@ -232,7 +232,7 @@ test('encrypted backup import preserves rules and remaps their accountId', async
   expect(JSON.parse(original.backup).format).toBe('vittimoney-encrypted-backup');
 
   await lockToLogin(page);
-  // The standard flow includes the mandatory recovery confirmation.
+  // Creation goes straight from the form to onboarding.
   await createProfileFromLogin(page, B);
   const count = await page.evaluate(async ({ backup, secret }) =>
     DataProvider.importEncryptedBackup(backup, secret),

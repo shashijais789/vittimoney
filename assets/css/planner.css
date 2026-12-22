@@ -1,0 +1,107 @@
+/* planner.css — in-place calculator tabs and the embedded calculator chrome. */
+
+.planner-tabs{
+  display:flex;
+  gap:8px;
+  overflow-x:auto;
+  margin:18px 0 12px;
+  padding:4px 2px 10px;
+  border-bottom:1px solid var(--border);
+  scrollbar-width:thin;
+}
+.planner-tabs button{
+  flex:0 0 auto;
+  appearance:none;
+  border:1px solid var(--border);
+  border-radius:999px;
+  background:var(--panel);
+  color:var(--text-muted);
+  padding:8px 14px;
+  font-size:14px;
+  font-weight:500;
+  line-height:1.4;
+  white-space:nowrap;
+  cursor:pointer;
+}
+.planner-tabs button:hover{
+  background:var(--panel-hover);
+  color:var(--text);
+}
+.planner-tabs button[aria-selected="true"]{
+  background:var(--accent-soft);
+  border-color:var(--accent);
+  color:var(--accent-text);
+}
+.planner-tabs button:focus-visible{
+  outline:2px solid var(--accent);
+  outline-offset:2px;
+}
+
+.planner-frame-error{
+  margin:0 0 12px;
+  padding:10px 12px;
+  border:1px solid var(--border-strong);
+  border-radius:var(--radius-sm);
+  background:var(--panel);
+  color:var(--text);
+  font-size:14px;
+}
+
+#plannerFrame{
+  width:100%;
+  /* The embedded calculator reports its own content height; this keeps a
+     sensible placeholder before the first message and never traps results in
+     a fixed 760px frame. */
+  min-height:420px;
+  border:0;
+  border-radius:var(--radius);
+  background:var(--bg);
+}
+
+.planner-handoff{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px 16px;
+  margin-top:14px;
+  padding:12px 14px;
+  border:1px solid var(--border-strong);
+  border-radius:var(--radius-sm);
+  background:var(--panel);
+}
+.planner-handoff-text{
+  margin:0;
+  font-size:14px;
+  line-height:1.5;
+  color:var(--text);
+}
+.planner-handoff-actions{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:8px;
+}
+.planner-handoff .outline{ text-decoration:none; }
+.planner-handoff-dismiss{
+  appearance:none;
+  border:0;
+  background:transparent;
+  color:var(--text-muted);
+  font:inherit;
+  font-size:14px;
+  padding:8px 6px;
+  cursor:pointer;
+  text-decoration:underline;
+}
+.planner-handoff-dismiss:hover{ color:var(--text); }
+
+/* Embedded calculators show only the calculator, not the surrounding site. */
+.vm-embed nav,
+.vm-embed footer,
+.vm-embed .page-head,
+.vm-embed .account-crosslink{ display:none !important; }
+.vm-embed main{ margin:0; padding:12px; max-width:none; }
+/* The frame is sized to its content, so the page minimum viewport height would
+   otherwise feed the host's height message back into itself and keep growing. */
+body.vm-embed{ min-height:0; }

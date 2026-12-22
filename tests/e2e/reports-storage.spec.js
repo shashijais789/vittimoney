@@ -92,7 +92,7 @@ test('another profile cannot overwrite or delete A\'s report; the ciphertext is 
   const before = await rawReport(page, owned.id);
 
   await lockToLogin(page);
-  // The standard flow includes the mandatory recovery confirmation.
+  // Creation goes straight from the form to onboarding.
   await createProfileFromLogin(page, B);
   expect(await page.evaluate(() => Auth.currentProfileId)).not.toBe(owned.profileId);
   expect(await page.evaluate(() => DataProvider.listReports())).toEqual([]);
@@ -150,7 +150,7 @@ test('encrypted backup import keeps the report name but remaps filter.accountId'
   });
 
   await lockToLogin(page);
-  // The standard flow includes the mandatory recovery confirmation.
+  // Creation goes straight from the form to onboarding.
   await createProfileFromLogin(page, B);
   const count = await page.evaluate(async ({ backup, secret }) =>
     DataProvider.importEncryptedBackup(backup, secret),

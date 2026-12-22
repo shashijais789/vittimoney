@@ -45,7 +45,7 @@ test('A — a fresh public home-loan page asks for a start date instead of inven
   await page.fill('#rate', '8.5');
   await page.fill('#years', '20');
   await page.click('#calculate');
-  await expect(page.locator('#error')).toHaveText('Please select a start date.');
+  await expect(page.locator('#error')).toHaveText('Select your first EMI date.');
   await expect(page.locator('#results')).not.toHaveClass(/show/);
   await expect(page.locator('#scheduleSection')).toBeHidden();
   await expect(page.locator('.summary-new')).toBeHidden();

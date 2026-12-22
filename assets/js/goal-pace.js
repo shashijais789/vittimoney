@@ -232,7 +232,7 @@
       'Assumes a constant ' + effectiveRate + '% annual return for goals without a saved rate. Returns are not guaranteed.',
       'Runway counts bank and cash account balances only. Investments, loans and credit cards are excluded.',
       'Monthly outflow starts from saved expenses plus saved loan EMIs; editing it here is a local what-if and is not saved.',
-      'Planning estimate, not financial advice.'
+      'Planning estimate based on your saved data.'
     ];
     return {
       goals: goals(source.goals, { today: source.today, annualRate: source.annualRate }),

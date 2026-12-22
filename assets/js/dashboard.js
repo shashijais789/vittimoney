@@ -38,19 +38,28 @@
   // Investment and loan accounts belong in their dedicated encrypted stores;
   // creating them through the generic account form made them invisible there.
   const FORM_ACCOUNT_TYPES = new Set(['bank', 'cash', 'credit']);
+  const TYPED_ACCOUNT_TITLES = {
+    bank: 'Add bank account', cash: 'Add cash account', credit: 'Add credit card'
+  };
   const CATEGORY_LABELS = {
     food: 'Food & dining', transport: 'Transport', shopping: 'Shopping',
     bills: 'Bills & utilities', health: 'Health', entertainment: 'Entertainment',
     salary: 'Salary', other: 'Other'
   };
   const LIABILITY_TYPES = new Set(['credit', 'loan']);
-  const TX_LIMIT = 8;
+  // Twenty rows fits the first screen of a phone without a pager; the filter
+  // toolbar is collapsed by default so the list itself stays the focus.
+  const TX_LIMIT = 20;
 
   let accounts = [];
   let transactions = [];
+  // Goals are read-only here: the transaction form only needs their names so a
+  // transaction can be marked towards one. Goals are edited on the records side.
+  let goals = [];
   let editingAccountId = null;
+  let typedAccountKey = null;
   let editingTxId = null;
-  let txFilters = { search: '', type: 'all', category: 'all', month: 'all', showAll: false };
+  let txFilters = { search: '', type: 'all', category: 'all', month: 'all', accountId: 'all', showAll: false };
 
   const $ = (id) => document.getElementById(id);
 
@@ -72,6 +81,14 @@
   function prettyCategory(value) {
     const key = String(value || 'other');
     return CATEGORY_LABELS[key] || key.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+  }
+
+  // "13 Dec 2026" for a stored YYYY-MM-DD; anything else is shown as stored.
+  function prettyDay(value) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ''));
+    if (!m) return String(value || '');
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+      .toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
   }
 
   function monthLabel(value) {
@@ -103,12 +120,24 @@
     txFilters.month = fillFilterOptions(
       $('txMonthFilter'), months, 'All months', monthLabel, txFilters.month
     );
+    const accountFilter = $('txAccountFilter');
+    if (accountFilter) {
+      const accountIds = accounts.map((a) => String(a.id));
+      accountFilter.innerHTML = '';
+      accountFilter.add(new Option('All accounts', 'all'));
+      accounts.forEach((a) => accountFilter.add(new Option(a.name || 'Unnamed account', String(a.id))));
+      const next = accountIds.indexOf(String(txFilters.accountId)) !== -1
+        ? String(txFilters.accountId) : 'all';
+      txFilters.accountId = next;
+      accountFilter.value = next;
+    }
   }
 
   function matchesTxFilters(txn) {
     if (txFilters.type !== 'all' && txn.type !== txFilters.type) return false;
     if (txFilters.category !== 'all' && String(txn.category || 'other') !== txFilters.category) return false;
     if (txFilters.month !== 'all' && String(txn.date || '').slice(0, 7) !== txFilters.month) return false;
+    if (txFilters.accountId !== 'all' && String(txn.accountId || '') !== String(txFilters.accountId)) return false;
     const terms = txFilters.search.toLowerCase().split(/\s+/).filter(Boolean);
     if (!terms.length) return true;
     const account = accounts.find((a) => a.id === txn.accountId);
@@ -124,19 +153,23 @@
     ));
   }
 
-  function hasActiveTxFilters() {
+  function hasFilterCriteria() {
     return txFilters.search !== '' || txFilters.type !== 'all'
-      || txFilters.category !== 'all' || txFilters.month !== 'all' || txFilters.showAll;
+      || txFilters.category !== 'all' || txFilters.month !== 'all'
+      || txFilters.accountId !== 'all';
   }
 
-  function setAccountFormVisible(show) {
-    const btn = $('addAccountBtn');
-    btn.setAttribute('aria-expanded', String(show));
+  function hasActiveTxFilters() {
+    return hasFilterCriteria() || txFilters.showAll;
+  }
+
+  function setAccountFormVisible(show, returnFocus) {
     if (show) {
       window.VMModal.open({
         title: $('accountFormTitle').textContent,
         element: $('accountForm'),
         focus: '#accName',
+        returnFocus: returnFocus,
         onClose: hideAccountForm
       });
     } else if (window.VMModal.isOpen()) {
@@ -181,17 +214,72 @@
     accounts = await DataProvider.listAccounts();
     accounts.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
     transactions = await DataProvider.listTransactions();
+    try {
+      goals = await DataProvider.listGoals();
+    } catch (e) {
+      goals = [];
+    }
     populateTxFilterOptions();
     render();
+    updateRulesNudge();
     // The budget section derives its actuals from transactions; keep it in
     // sync after any add/edit/delete without coupling the two modules.
     document.dispatchEvent(new Event('vm:transactions-changed'));
   }
 
+  // R2: surface categorisation rules once uncategorised transactions exist.
+  // It is a link into the rules card, never an automatic write.
+  async function updateRulesNudge() {
+    const nudge = $('txRulesNudge');
+    if (!nudge) return;
+    try {
+      const uncategorised = transactions.filter((t) => {
+        const category = String(t.category || '').trim();
+        return !category || category === 'other';
+      }).length;
+      if (!uncategorised) {
+        nudge.hidden = true;
+        nudge.textContent = '';
+        return;
+      }
+      const rules = await DataProvider.listCategoryRules();
+      if (Array.isArray(rules) && rules.length) {
+        nudge.hidden = true;
+        nudge.textContent = '';
+        return;
+      }
+      nudge.innerHTML = uncategorised + (uncategorised === 1
+        ? ' transaction is uncategorised.'
+        : ' transactions are uncategorised.')
+        + ' <a href="#rulesSection">Set up categorisation rules</a> to suggest categories automatically.';
+      nudge.hidden = false;
+    } catch (error) {
+      nudge.hidden = true;
+      nudge.textContent = '';
+    }
+  }
+
+  // The Overview's "Record transaction" card is a shortcut, not a scroll
+  // target: open the same modal used by the Records screen and leave the user
+  // on Records when they close it.
+  const nextHost = $('overviewNextCards');
+  if (nextHost) {
+    nextHost.addEventListener('click', (event) => {
+      const link = event.target.closest('a[href="#transactionsSection"]');
+      if (!link || link.textContent.trim() !== 'Record transaction') return;
+      event.preventDefault();
+      if (window.VMScreens) window.VMScreens.activate('records');
+      setTxFormVisible(true, link);
+    });
+  }
+
   function render() {
     const profile = DataProvider.getSession();
-    document.getElementById('welcomeTitle').textContent = 'Hi, ' + (profile ? profile.name : 'there');
-    document.getElementById('welcomeSub').textContent = 'Here is your financial snapshot.';
+    // The greeting lives in the Dashboard page head, not in the shared
+    // sections, so it is absent on the Accounts and Planner pages.
+    if (window.VMScreens && typeof window.VMScreens.setHeading === 'function') {
+      window.VMScreens.setHeading(profile ? profile.name : 'there');
+    }
 
     // Net worth
     let assets = 0, liabilities = 0;
@@ -200,9 +288,12 @@
       if (LIABILITY_TYPES.has(a.type)) liabilities += Math.abs(bal);
       else assets += bal;
     }
-    document.getElementById('netWorth').textContent = formatMoney(assets - liabilities);
-    document.getElementById('totalAssets').textContent = formatMoney(assets);
-    document.getElementById('totalLiabilities').textContent = formatMoney(liabilities);
+    const netWorthEl = document.getElementById('netWorth');
+    if (netWorthEl) netWorthEl.textContent = formatMoney(assets - liabilities);
+    const assetsEl = document.getElementById('totalAssets');
+    if (assetsEl) assetsEl.textContent = formatMoney(assets);
+    const liabilitiesEl = document.getElementById('totalLiabilities');
+    if (liabilitiesEl) liabilitiesEl.textContent = formatMoney(liabilities);
 
     // This month
     const now = new Date();
@@ -221,10 +312,25 @@
     netEl.textContent = formatMoney(net);
     netEl.className = 'dash-mini-val ' + (net >= 0 ? 'positive' : 'negative');
 
+    // W8: one-line freshness for Money. It states the latest date a record
+    // actually exists for, not today's date.
+    const freshness = document.getElementById('moneyFreshness');
+    if (freshness) {
+      const dated = transactions.map((t) => t.date).filter(Boolean).sort();
+      if (!dated.length) {
+        freshness.textContent = 'No records yet';
+      } else {
+        const latest = new Date(dated[dated.length - 1] + 'T00:00:00');
+        freshness.textContent = isNaN(latest.getTime())
+          ? 'Based on your records'
+          : 'Based on records through ' + latest.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+      }
+    }
+
     // Accounts list
     const accList = $('accountsList');
     if (accounts.length === 0) {
-      accList.innerHTML = '<p class="empty-state">No accounts yet. Add one to get started.</p>';
+      accList.innerHTML = '<p class="empty-state">No accounts yet. <button type="button" class="empty-state-action" data-add-account-cta="bank">Add one</button> to get started.</p>';
     } else {
       accList.innerHTML = accounts.map(a => {
         const bal = a.balance || 0;
@@ -237,21 +343,60 @@
           </div>
           <span class="account-balance ${cls}">${formatMoney(bal)}</span>
           <div class="row-actions">
+            <button class="row-action sm" data-view-tx-account="${escapeHtml(a.id)}" title="View transactions" aria-label="View transactions for ${label}">Transactions</button>
             <button class="row-action sm" data-edit-account="${escapeHtml(a.id)}" title="Edit" aria-label="Edit account: ${label}">Edit</button>
             <button class="danger sm" data-del-account="${escapeHtml(a.id)}" title="Delete" aria-label="Delete account: ${label}">&times;</button>
           </div>
         </div>`;
       }).join('');
+      accList.querySelectorAll('[data-view-tx-account]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = String(btn.dataset.viewTxAccount);
+          const account = accounts.find(a => String(a.id) === id);
+          txFilters = {
+            search: '', type: 'all', category: 'all', month: 'all',
+            accountId: id, showAll: false
+          };
+          $('txSearch').value = '';
+          $('txTypeFilter').value = 'all';
+          $('txCategoryFilter').value = 'all';
+          $('txMonthFilter').value = 'all';
+          const accountFilter = $('txAccountFilter');
+          if (accountFilter) accountFilter.value = id;
+          renderTransactions();
+          const section = $('transactionsSection');
+          if (section) section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          const list = $('txList');
+          if (list) {
+            list.setAttribute('aria-label', 'Transactions for ' + (account ? account.name : 'account'));
+            list.focus();
+          }
+        });
+      });
       accList.querySelectorAll('[data-edit-account]').forEach(btn => {
         btn.addEventListener('click', () => {
           const account = accounts.find(a => a.id === btn.dataset.editAccount);
-          if (account) showAccountForm(account);
+          if (account) showAccountForm(account, undefined, btn);
         });
       });
       accList.querySelectorAll('[data-del-account]').forEach(btn => {
         btn.addEventListener('click', async () => {
-          if (!confirm('Delete this account and its transactions?')) return;
-          await DataProvider.deleteAccount(btn.dataset.delAccount);
+          const id = String(btn.dataset.delAccount);
+          const account = accounts.find(a => String(a.id) === id);
+          const name = (account && account.name) || 'this account';
+          // Deleting an account also removes its transactions, so the dialog
+          // asks the person to type the account name before it can be accepted.
+          const ok = window.VMModal
+            ? await window.VMModal.confirm({
+              title: 'Delete account',
+              message: 'Delete “' + name + '” and its transactions? This cannot be undone.',
+              confirmLabel: 'Delete account',
+              danger: true,
+              requireText: { label: 'Account name', value: name }
+            })
+            : window.confirm('Delete "' + name + '" and its transactions? This cannot be undone.');
+          if (!ok) return;
+          await DataProvider.deleteAccount(id);
           await load();
         });
       });
@@ -268,6 +413,11 @@
     const txList = $('txList');
     const matches = filteredTransactions();
     const shown = txFilters.showAll ? matches : matches.slice(0, TX_LIMIT);
+    const filterDetails = $('txFilters');
+    // Active filter criteria stay visible: collapsing them would hide why the
+    // list is short. "Show all" is pagination, not a filter, so it does not
+    // force the panel open. The user can still collapse it deliberately.
+    if (filterDetails && hasFilterCriteria()) filterDetails.open = true;
 
     $('txCount').textContent = matches.length
       ? 'Showing ' + shown.length + ' of ' + matches.length + ' transactions'
@@ -278,7 +428,9 @@
 
     if (!shown.length) {
       txList.innerHTML = '<p class="empty-state">'
-        + (transactions.length ? 'No transactions match these filters.' : 'No transactions yet.')
+        + (transactions.length
+          ? 'No transactions match these filters.'
+          : 'No transactions yet. <button type="button" class="empty-state-action" data-add-tx>Add your first transaction</button>.')
         + '</p>';
       return;
     }
@@ -288,12 +440,17 @@
       const cls = t.type === 'income' ? 'positive' : 'negative';
       const sign = t.type === 'income' ? '+' : '−';
       const categoryLabel = prettyCategory(t.category);
-      const label = escapeHtml(categoryLabel) + ' on ' + escapeHtml(t.date || 'unknown date');
+      const shownDate = prettyDay(t.date);
+      const label = escapeHtml(categoryLabel) + ' on ' + escapeHtml(shownDate || 'unknown date');
+      // A note that only repeats the category ("Salary / Salary") is noise.
+      const note = String(t.note || '').trim().toLowerCase() === categoryLabel.toLowerCase() ? '' : (t.note || '');
+      const linkedGoal = t.goalId ? goals.find(g => g.id === t.goalId) : null;
       return `<div class="tx-row">
         <div class="tx-info">
           <span class="tx-cat">${escapeHtml(categoryLabel)}</span>
-          <span class="tx-note">${escapeHtml(t.note || '')}</span>
-          <span class="tx-meta">${escapeHtml(acc ? acc.name : '')} · ${escapeHtml(t.date || '')}</span>
+          <span class="tx-note">${escapeHtml(note)}</span>
+          <span class="tx-meta">${escapeHtml(acc ? acc.name : '')} · <time datetime="${escapeHtml(t.date || '')}">${escapeHtml(shownDate)}</time></span>
+          ${linkedGoal ? '<span class="tx-goal">→ ' + escapeHtml(linkedGoal.name || 'Goal') + '</span>' : ''}
         </div>
         <span class="tx-amount ${cls}">${sign}${formatMoney(t.amount || 0)}</span>
         <div class="row-actions">
@@ -315,7 +472,10 @@
         const err = $('txDeleteError');
         err.textContent = '';
         err.hidden = true;
-        if (!confirm('Delete this transaction?')) return;
+        const ok = window.VMModal
+          ? await window.VMModal.confirm({ title: 'Delete transaction', message: 'Delete this transaction?', confirmLabel: 'Delete', danger: true })
+          : window.confirm('Delete this transaction?');
+        if (!ok) return;
 
         // A failed write can leave the balance half-adjusted in memory. Always
         // rebuild from the persisted records after a failure, but never let a
@@ -389,12 +549,17 @@
   }
 
   // Add / edit account
-  function showAccountForm(account) {
+  function showAccountForm(account, typeKey, trigger) {
     editingAccountId = account ? account.id : null;
-    $('accountFormTitle').textContent = account ? 'Edit account' : 'New account';
+    typedAccountKey = !account && Object.prototype.hasOwnProperty.call(TYPED_ACCOUNT_TITLES, typeKey) ? typeKey : null;
+    $('accountFormTitle').textContent = account
+      ? 'Edit account'
+      : (typedAccountKey ? TYPED_ACCOUNT_TITLES[typedAccountKey] : 'New account');
     $('saveAccountBtn').textContent = account ? 'Save changes' : 'Save';
     $('accName').value = account ? (account.name || '') : '';
-    const currentType = account && FORM_ACCOUNT_TYPES.has(account.type) ? account.type : 'bank';
+    const currentType = typedAccountKey
+      ? typedAccountKey
+      : (account && FORM_ACCOUNT_TYPES.has(account.type) ? account.type : 'bank');
     if (account && FORM_ACCOUNT_TYPES.has(account.type)) {
       ensureOption($('accType'), account.type, ACCOUNT_TYPES[account.type]);
     }
@@ -403,11 +568,31 @@
     $('accountError').textContent = account && !FORM_ACCOUNT_TYPES.has(account.type)
       ? 'This older account type is no longer available. Choose a current type to save it.'
       : '';
-    setAccountFormVisible(true);
+
+    let returnFocus = null;
+    if (typedAccountKey) {
+      const key = typedAccountKey;
+      returnFocus = function () {
+        const add = Array.from(document.querySelectorAll('[data-add-account]'))
+          .find((el) => el.dataset.addAccount === key);
+        return add || $('addAccountBtn');
+      };
+    } else if (account && editingAccountId) {
+      const id = editingAccountId;
+      returnFocus = function () {
+        const edit = Array.from(document.querySelectorAll('[data-edit-account]'))
+          .find((el) => el.dataset.editAccount === id);
+        return edit || $('addAccountBtn');
+      };
+    } else {
+      returnFocus = (trigger && trigger.nodeType === 1) ? trigger : $('addAccountBtn');
+    }
+    setAccountFormVisible(true, returnFocus);
   }
 
   function hideAccountForm() {
     editingAccountId = null;
+    typedAccountKey = null;
     $('accountFormTitle').textContent = 'New account';
     $('saveAccountBtn').textContent = 'Save';
     $('accName').value = '';
@@ -417,10 +602,31 @@
     setAccountFormVisible(false);
   }
 
-  $('addAccountBtn').addEventListener('click', () => showAccountForm(null));
-  $('addAccountPencil').addEventListener('click', () => showAccountForm(null));
-  $('editNetWorthPencil').addEventListener('click', () => showAccountForm(null));
+  document.addEventListener('click', (event) => {
+    const add = event.target.closest && event.target.closest('[data-add-account]');
+    if (!add) return;
+    const key = add.dataset.addAccount;
+    if (Object.prototype.hasOwnProperty.call(TYPED_ACCOUNT_TITLES, key)) showAccountForm(null, key, add);
+  });
+  document.addEventListener('click', (event) => {
+    const add = event.target.closest && event.target.closest('[data-add-account-cta]');
+    if (!add) return;
+    const key = add.dataset.addAccountCta;
+    if (Object.prototype.hasOwnProperty.call(TYPED_ACCOUNT_TITLES, key)) showAccountForm(null, key, add);
+  });
+  $('addAccountBtn').addEventListener('click', function () { showAccountForm(null, undefined, $('addAccountBtn')); });
+  $('addAccountPencil').addEventListener('click', function () { showAccountForm(null, undefined, $('addAccountPencil')); });
+  const editNetWorthPencil = $('editNetWorthPencil');
+  if (editNetWorthPencil) editNetWorthPencil.addEventListener('click', function () { showAccountForm(null, undefined, editNetWorthPencil); });
   $('cancelAccountBtn').addEventListener('click', hideAccountForm);
+  $('accType').addEventListener('change', function () {
+    if (!typedAccountKey) return;
+    const title = TYPED_ACCOUNT_TITLES[$('accType').value];
+    if (!title) return;
+    $('accountFormTitle').textContent = title;
+    const modalTitle = $('vmModalTitle');
+    if (modalTitle) modalTitle.textContent = title;
+  });
   $('accountForm').addEventListener('submit', async (event) => {
     event.preventDefault();
     const name = $('accName').value.trim();
@@ -439,9 +645,13 @@
     btn.disabled = true;
     btn.textContent = 'Saving...';
     try {
+      const scrollYBeforeSave = window.scrollY;
       await DataProvider.saveAccount(record);
-      hideAccountForm();
       await load();
+      hideAccountForm();
+      // Re-rendering the list can trigger browser scroll anchoring after the
+      // modal has restored focus; pin the pre-save position for this screen.
+      window.requestAnimationFrame(() => window.scrollTo(0, scrollYBeforeSave));
     } catch (e) {
       err.textContent = e.message || 'Could not save account.';
     } finally {
@@ -470,17 +680,33 @@
     $('txType').value = tx ? (tx.type || 'expense') : 'expense';
     $('txAmount').value = tx ? (tx.amount || '') : '';
     populateAccountSelect();
+    populateGoalSelect();
     if (tx) {
       $('txAccount').value = tx.accountId;
       if (!$('txAccount').value) $('txError').textContent = 'The account for this transaction is no longer available.';
+      $('txGoal').value = tx.goalId && goals.some(g => g.id === tx.goalId) ? tx.goalId : '';
     } else if (accounts.length) {
       $('txAccount').value = $('txAccount').options[0].value;
+      $('txGoal').value = '';
     }
     $('txDate').value = tx ? (tx.date || '') : todayString();
     if (tx) ensureOption($('txCategory'), tx.category, prettyCategory(tx.category));
     $('txCategory').value = tx ? (tx.category || 'other') : 'food';
     $('txNote').value = tx ? (tx.note || '') : '';
     setTxFormVisible(true);
+  }
+
+  // Optional encrypted link to one of the person's goals. The select never
+  // creates a goal and keeps "None" when a stored link points at a goal that
+  // has since been deleted.
+  function populateGoalSelect() {
+    const select = $('txGoal');
+    if (!select) return;
+    const current = select.value;
+    select.innerHTML = '<option value="">None</option>' + goals.map((g) => (
+      '<option value="' + escapeHtml(g.id) + '">' + escapeHtml(g.name || 'Goal') + '</option>'
+    )).join('');
+    select.value = goals.some((g) => g.id === current) ? current : '';
   }
 
   function hideTxForm() {
@@ -492,6 +718,7 @@
     $('txDate').value = '';
     $('txCategory').value = 'food';
     $('txNote').value = '';
+    if ($('txGoal')) $('txGoal').value = '';
     $('txError').textContent = '';
     setTxFormVisible(false);
   }
@@ -501,7 +728,7 @@
     txFilters.showAll = false;
     renderTransactions();
   });
-  [['txTypeFilter', 'type'], ['txCategoryFilter', 'category'], ['txMonthFilter', 'month']]
+  [['txTypeFilter', 'type'], ['txCategoryFilter', 'category'], ['txMonthFilter', 'month'], ['txAccountFilter', 'accountId']]
     .forEach(([id, key]) => {
       $(id).addEventListener('change', (event) => {
         txFilters[key] = event.target.value;
@@ -510,11 +737,13 @@
       });
     });
   $('txReset').addEventListener('click', () => {
-    txFilters = { search: '', type: 'all', category: 'all', month: 'all', showAll: false };
+    txFilters = { search: '', type: 'all', category: 'all', month: 'all', accountId: 'all', showAll: false };
     $('txSearch').value = '';
     $('txTypeFilter').value = 'all';
     $('txCategoryFilter').value = 'all';
     $('txMonthFilter').value = 'all';
+    const accountFilter = $('txAccountFilter');
+    if (accountFilter) accountFilter.value = 'all';
     renderTransactions();
   });
   $('txShowAll').addEventListener('click', () => {
@@ -525,6 +754,12 @@
   $('addTxBtn').addEventListener('click', () => requestTxForm(null));
   $('addTxPencil').addEventListener('click', () => requestTxForm(null));
   $('editInsightsPencil').addEventListener('click', () => requestTxForm(null));
+  const addTxEmptyLink = $('addTxEmptyLink');
+  if (addTxEmptyLink) addTxEmptyLink.addEventListener('click', (e) => { e.preventDefault(); requestTxForm(null); });
+  document.addEventListener('click', (event) => {
+    const add = event.target.closest && event.target.closest('[data-add-tx]');
+    if (add) requestTxForm(null);
+  });
   $('cancelTxBtn').addEventListener('click', hideTxForm);
   $('txForm').addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -534,6 +769,7 @@
     const date = $('txDate').value;
     const category = $('txCategory').value;
     const note = $('txNote').value.trim();
+    const goalId = $('txGoal') ? $('txGoal').value : '';
     const err = $('txError');
     err.textContent = '';
     if (!Number.isFinite(amount) || amount <= 0) { err.textContent = 'Please enter an amount greater than zero.'; $('txAmount').focus(); return; }
@@ -543,6 +779,10 @@
     if (editingTxId && !editing) { err.textContent = 'This transaction is no longer available.'; return; }
 
     const record = Object.assign({}, editing || {}, { type, amount, accountId, date, category, note });
+    // Only a goal that still exists is stored; clearing the select removes the
+    // link from the encrypted record instead of leaving a dangling id.
+    if (goalId && goals.some((g) => g.id === goalId)) record.goalId = goalId;
+    else delete record.goalId;
     const nextDelta = balanceDelta(type, amount);
     const oldDelta = editing ? balanceDelta(editing.type, editing.amount || 0) : 0;
     const btn = $('saveTxBtn');
@@ -611,25 +851,22 @@
 
   const fileDate = new Date().toISOString().slice(0, 10);
 
-  // Export (plaintext — kept for backward compatibility). The confirmation
-  // must name the risk before any readable JSON leaves the browser.
+  // One export action: an encrypted backup made with the unlocked profile
+  // key. There is no plaintext export option to choose from.
   document.getElementById('exportBtn').addEventListener('click', async () => {
-    const agreed = window.confirm(
-      'Export plaintext JSON? This file is readable by anyone who gets it and ' +
-      'includes your profile and all stored records. It is NOT an encrypted ' +
-      'backup. To move your data to another device, choose "Export encrypted ' +
-      'backup" instead.'
-    );
-    if (!agreed) return;
-    downloadJson(await DataProvider.exportAll(), 'vittimoney-export-' + fileDate + '.json');
-  });
-
-  // Export (encrypted with the unlocked profile key)
-  document.getElementById('exportEncryptedBtn').addEventListener('click', async () => {
     downloadJson(
       await DataProvider.exportEncryptedBackup(),
-      'vittimoney-encrypted-backup-' + fileDate + '.json'
+      'vittimoney-backup-' + fileDate + '.json'
     );
+    // Remember when a backup was last downloaded (encrypted, on this device)
+    // so the Overview reminder can rest for 30 days instead of nagging forever.
+    try {
+      const existing = (await DataProvider.listSnapshots({ kind: 'backup' }))[0];
+      await DataProvider.saveSnapshot(Object.assign({}, existing || {}, {
+        kind: 'backup', exportedAt: new Date().toISOString()
+      }));
+      document.dispatchEvent(new Event('vm:backup-recorded'));
+    } catch (e) { /* the download itself already succeeded */ }
   });
 
   // Import
@@ -719,39 +956,29 @@
     }
   });
 
-  // Delete profile
-  document.getElementById('deleteProfileBtn').addEventListener('click', () => {
-    document.getElementById('deleteProfileForm').style.display = 'block';
-    document.getElementById('deleteProfileBtn').style.display = 'none';
-    document.getElementById('deletePass').focus();
-  });
-  document.getElementById('cancelDeleteBtn').addEventListener('click', () => {
-    document.getElementById('deleteProfileForm').style.display = 'none';
-    document.getElementById('deleteProfileBtn').style.display = '';
-    document.getElementById('deletePass').value = '';
-    document.getElementById('deleteError').textContent = '';
-  });
-  document.getElementById('confirmDeleteBtn').addEventListener('click', async () => {
-    const pass = document.getElementById('deletePass').value;
-    const err = document.getElementById('deleteError');
-    const btn = document.getElementById('confirmDeleteBtn');
-    err.textContent = '';
-    if (!pass) { err.textContent = 'Enter your passphrase to confirm.'; return; }
-    const session = DataProvider.getSession();
-    btn.disabled = true;
-    btn.textContent = 'Deleting...';
-    try {
-      await DataProvider.deleteProfile(session.id, pass);
-      window.location.replace((window.VM_BASE || '') + 'login/index.html');
-    } catch (e) {
-      err.textContent = e.message || 'Could not delete profile.';
-      btn.disabled = false;
-      btn.textContent = 'Delete permanently';
-    }
-  });
-
   // Statement imports and other external writes must refresh this module too.
   document.addEventListener('vm:external-change', () => { load().catch(() => {}); });
 
   await load();
+
+  // Deep links from the "What do you want to add?" page open the real form on
+  // the screen that owns it. The hash is consumed so a refresh or Back does
+  // not reopen the dialog.
+  function openAddFromHash() {
+    const hash = String(window.location.hash || '');
+    if (hash !== '#addTransaction' && hash !== '#addGoal') return;
+    try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) { /* file:// */ }
+    if (hash === '#addTransaction') {
+      if (window.VMScreens) window.VMScreens.activate('records');
+      requestTxForm(null);
+      return;
+    }
+    if (window.VMScreens) window.VMScreens.activate('planning');
+    requestAnimationFrame(() => {
+      const goalBtn = $('addGoalBtn');
+      if (goalBtn) goalBtn.click();
+    });
+  }
+  window.addEventListener('hashchange', openAddFromHash);
+  openAddFromHash();
 })();

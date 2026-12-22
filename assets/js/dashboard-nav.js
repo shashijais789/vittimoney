@@ -11,19 +11,19 @@
       items: [
         ['overviewSection', 'Net worth'],
         ['monthlySnapshots', 'Monthly snapshots'],
-        ['planSetup', 'Setup']
+        ['planSetup', 'Money snapshot']
       ]
     },
     {
       label: 'Money',
       items: [
+        ['thisWeekSection', 'This week'],
+        ['budgetSection', 'Budget'],
+        ['monthlyReviewSection', 'Monthly review'],
+        ['cashflowHealthSection', '3-month trend'],
         ['alertsSection', 'Alerts'],
         ['checkupSection', 'Transaction check-up'],
-        ['cashflowHealthSection', 'Cash-flow health'],
-        ['cashflowSection', 'Net worth detail'],
-        ['outlookSection', '90-day outlook'],
-        ['budgetSection', 'Budget'],
-        ['spendingSection', 'Insights']
+        ['outlookSection', '90-day outlook']
       ]
     },
     {
@@ -32,8 +32,7 @@
         ['accountsSection', 'Accounts'],
         ['transactionsSection', 'Transactions'],
         ['reportsSection', 'Custom reports'],
-        ['rulesSection', 'Categorisation rules'],
-        ['householdSection', 'Household preview']
+        ['rulesSection', 'Categorisation rules']
       ]
     },
     {
@@ -46,11 +45,11 @@
         ['taxPlannerSection', 'Tax planner'],
         ['paceSection', 'Goal pace'],
         ['holdingsSection', 'Investments'],
-        ['allocationSection', 'Allocation check']
+        ['allocationSection', 'Allocation check'],
+        ['householdSection', 'Household preview']
       ]
     },
-    { label: 'Tools', items: [['myToolsSection', 'My tools']] },
-    { label: 'Data', items: [['dataSection', 'Backup']] }
+    { label: 'Data', items: [['documentVaultSection', 'Document vault'], ['dataSection', 'Backup']] }
   ];
 
   const rail = document.getElementById('dashRail');

@@ -7,10 +7,11 @@
 
 const fs = require('fs');
 const path = require('path');
+const vm = require('vm');
 const { execFileSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const EXPECTED_VERSION = 78;
+const EXPECTED_VERSION = 99;
 const SKIP = new Set([
   '.git', 'node_modules', 'playwright-report', 'test-results',
   'vendor', 'check-static.js',
@@ -27,6 +28,8 @@ const PURE_MODULES = [
   'assets/js/cashflow-health.js',
   'assets/js/category-rules.js',
   'assets/js/data-check.js',
+  'assets/js/decision-prompts.js',
+  'assets/js/document-reminders.js',
   'assets/js/debt-planner.js',
   'assets/js/goal-pace.js',
   'assets/js/household-merge.js',
@@ -72,6 +75,70 @@ function pureCode(src) {
     .replace(/\?\s*window\s*:\s*null\b/g, '? null : null');
 }
 const failures = [];
+
+// Cache-first versioned assets are immutable. A source edit without a version
+// bump would otherwise leave repeat visitors on the old CSS/JS indefinitely.
+// Watch only cacheable files: HTML/webmanifest and the unversioned scripts are
+// network-first, so copy-only edits there must not force a cache bump.
+const NETWORK_FIRST_ASSETS = new Set([
+  'assets/js/theme.js', 'assets/js/currency.js', 'assets/js/crypto.js'
+]);
+function isCacheablePath(file) {
+  if (file === 'sw.js' || file === 'manifest.webmanifest') return true;
+  // sw.js is cache-first for anything not explicitly network-first, so every
+  // shipped asset except vendor bundles and the three unversioned scripts is
+  // cacheable — including images, fonts and future file types.
+  if (!file.startsWith('assets/') || file.startsWith('assets/vendor/')) return false;
+  return !NETWORK_FIRST_ASSETS.has(file);
+}
+(function checkCacheVersionBumped() {
+  const GIT_PATHS = ['assets', 'manifest.webmanifest', 'sw.js'];
+  function runGit(args) {
+    try {
+      return execFileSync('git', args, {
+        cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']
+      });
+    } catch (e) {
+      return null;
+    }
+  }
+  function gitLines(args) {
+    const out = runGit(args);
+    return out == null ? [] : out.split('\n').map((line) => line.trim()).filter(Boolean);
+  }
+  function versionAt(spec) {
+    const source = runGit(['show', `${spec}:scripts/check-static.js`]);
+    if (source == null) return NaN;
+    const match = /EXPECTED_VERSION\s*=\s*(\d+)/.exec(source);
+    return match ? Number(match[1]) : NaN;
+  }
+
+  // Local worktrees compare with HEAD; CI compares the pushed range (or the
+  // PR merge commit's first parent) so a multi-commit change cannot hide an
+  // unbumped asset behind a docs-only tip commit.
+  const working = gitLines(['diff', '--name-only', 'HEAD', '--'].concat(GIT_PATHS));
+  const untracked = gitLines(['ls-files', '--others', '--exclude-standard', '--'].concat(GIT_PATHS));
+  const baseSha = process.env.VM_BASE_SHA;
+  let baseSpec = 'HEAD^';
+  if (baseSha && !/^0{40}$/i.test(baseSha)) {
+    if (/^[0-9a-f]{40}$/i.test(baseSha) && runGit(['rev-parse', '--verify', '--quiet', `${baseSha}^{commit}`]) != null) {
+      baseSpec = baseSha;
+    } else {
+      failures.push(`VM_BASE_SHA ${baseSha} is not a reachable commit; cannot verify the pushed cache-version range`);
+      return;
+    }
+  }
+  const committed = gitLines(['diff', '--name-only', baseSpec, 'HEAD', '--'].concat(GIT_PATHS));
+  const hasWorking = working.concat(untracked).some(isCacheablePath);
+  const hasCommitted = committed.some(isCacheablePath);
+  if (!hasWorking && !hasCommitted) return;
+
+  const baselineSpec = hasWorking ? 'HEAD' : baseSpec;
+  const baseline = versionAt(baselineSpec);
+  if (Number.isFinite(baseline) && EXPECTED_VERSION <= baseline) {
+    failures.push(`cacheable asset changed but EXPECTED_VERSION is still v${baseline}; bump CACHE_NAME and every ?v= reference`);
+  }
+})();
 
 // Self-test: comments and strings must not trigger the network gate, but a
 // real fetch() call must still be rejected.
@@ -176,6 +243,30 @@ for (const file of htmlFiles) {
     const version = Number(query.split('=')[1]);
     if (version !== EXPECTED_VERSION) failures.push(`${rel}: stale cache version ${query} (expected v${EXPECTED_VERSION})`);
   }
+  // New modules must carry the cache-busting query, not merely have a current
+  // version when one happens to be present.
+  for (const asset of ['assets/js/dashboard-sections.js', 'assets/js/dashboard-sections-init.js', 'assets/js/embed-mode.js']) {
+    if (html.includes(asset) && !html.includes(`${asset}?v=${EXPECTED_VERSION}`)) {
+      failures.push(`${rel}: missing version query on ${asset}`);
+    }
+  }
+}
+
+// Version queries also live in CSS font URLs and the PWA manifest. Scanning
+// only HTML and sw.js would let a partial bump serve stale cached fonts/icons
+// under a new service-worker cache.
+const shippedVersionedFiles = all.filter((file) => (
+  file === path.join(ROOT, 'manifest.webmanifest') ||
+  (file.startsWith(path.join(ROOT, 'assets' + path.sep)) &&
+    !file.startsWith(path.join(ROOT, 'assets' + path.sep + 'vendor')) &&
+    /\.(?:css|js)$/.test(file))
+));
+for (const file of shippedVersionedFiles) {
+  const rel = path.relative(ROOT, file);
+  for (const query of versionQueries(fs.readFileSync(file, 'utf8'))) {
+    const version = Number(query.split('=')[1]);
+    if (version !== EXPECTED_VERSION) failures.push(`${rel}: stale cache version ${query} (expected v${EXPECTED_VERSION})`);
+  }
 }
 
 // v66 Overview cards navigate by section id. Keep the authored screen map and
@@ -183,6 +274,9 @@ for (const file of htmlFiles) {
 // ids only; runtime data-screen attributes are added by dashboard-screens.js.
 const dashboardScreensSrc = fs.readFileSync(path.join(ROOT, 'assets/js/dashboard-screens.js'), 'utf8');
 const dashboardHtml = fs.readFileSync(path.join(ROOT, 'dashboard/index.html'), 'utf8');
+// The dashboard sections are authored in a shared JS module and injected at
+// runtime, so ids live there as well as in the page shell.
+const dashboardSectionsSrc = fs.readFileSync(path.join(ROOT, 'assets/js/dashboard-sections.js'), 'utf8');
 const screenMap = /SCREEN_BY_ID\s*=\s*Object\.freeze\(\{([\s\S]*?)\}\s*\)/.exec(dashboardScreensSrc);
 if (!screenMap) {
   failures.push('dashboard-screens.js: cannot parse SCREEN_BY_ID');
@@ -190,7 +284,7 @@ if (!screenMap) {
   const mappedIds = Array.from(
     screenMap[1].matchAll(/^\s*([A-Za-z][A-Za-z0-9_-]*)\s*:/gm), (match) => match[1]);
   const authoredIds = new Set(Array.from(
-    dashboardHtml.matchAll(/\bid="([^"]+)"/g), (match) => match[1]));
+    (dashboardHtml + '\n' + dashboardSectionsSrc).matchAll(/\bid="([^"]+)"/g), (match) => match[1]));
   for (const id of mappedIds) {
     if (!authoredIds.has(id)) {
       failures.push(`dashboard/index.html: missing id "${id}" mapped by SCREEN_BY_ID`);
@@ -203,6 +297,51 @@ for (const button of screenButtons) {
   const match = /\bdata-screen="([^"]*)"/.exec(button);
   if (!match || !allowedScreens.has(match[1])) {
     failures.push(`dashboard/index.html: invalid screen button ${match ? match[0] : button}`);
+  }
+}
+
+// Every signed-in destination shows the same trust footer. The relative prefix
+// differs by page depth, so compare each page's links against its own prefix.
+const SIGNED_IN_FOOTER_LINKS = [
+  ['About', 'about/index.html'],
+  ['Disclaimer', 'disclaimer.html'],
+  ['Privacy', 'privacy.html'],
+  ['Terms', 'terms.html'],
+];
+for (const [file, prefix] of [
+  ['dashboard/index.html', '../'],
+  ['dashboard/accounts/index.html', '../../'],
+  ['dashboard/planner/index.html', '../../'],
+  ['dashboard/add/index.html', '../../'],
+  ['dashboard/tools/index.html', '../../'],
+  ['dashboard/tools/fire-number/index.html', '../../../'],
+  ['dashboard/tools/home-loan/index.html', '../../../'],
+  ['dashboard/tools/income-tax/index.html', '../../../'],
+  ['dashboard/tools/other-loan/index.html', '../../../'],
+  ['dashboard/tools/ppf/index.html', '../../../'],
+  ['dashboard/tools/sip-goal/index.html', '../../../'],
+]) {
+  const html = fs.readFileSync(path.join(ROOT, file), 'utf8');
+  const footer = /<footer>([\s\S]*?)<\/footer>/.exec(html);
+  if (!footer) {
+    failures.push(`${file}: missing <footer>`);
+    continue;
+  }
+  const links = Array.from(
+    footer[1].matchAll(/<a\s+href="([^"]+)"\s*>\s*([^<]+?)\s*<\/a>/g),
+    (match) => [match[2], match[1]]);
+  const expected = SIGNED_IN_FOOTER_LINKS.map(([label, target]) => [label, prefix + target]);
+  if (JSON.stringify(links) !== JSON.stringify(expected)) {
+    failures.push(`${file}: footer must link About · Disclaimer · Privacy · Terms with ${prefix}-relative hrefs`);
+  }
+  if (!footer[1].includes('vittimoney.com · &copy; 2026 VittiMoney')) {
+    failures.push(`${file}: footer must show "vittimoney.com · © 2026 VittiMoney"`);
+  }
+  // Body-level footers align their contents with public pages by wrapping the
+  // links and copyright in .container > .footer-inner, with the shared
+  // planning note beneath them.
+  if (!/^\s*<div class="container footer-inner">\s*<div class="footer-top">\s*<span[\s\S]*?<\/span>\s*<span[\s\S]*?<\/span>\s*<\/div>\s*<p class="foot-note">Estimates are for planning, not financial advice\.<\/p>\s*<\/div>\s*$/.test(footer[1])) {
+    failures.push(`${file}: footer must wrap links in .footer-top and show the shared .foot-note`);
   }
 }
 
@@ -324,6 +463,76 @@ if (!versionQueries(sw).length) {
 for (const query of versionQueries(sw)) {
   const version = Number(query.split('=')[1]);
   if (version !== EXPECTED_VERSION) failures.push(`sw.js: stale cache version ${query} (expected v${EXPECTED_VERSION})`);
+}
+
+// Cache contract: fresh HTML/webmanifest revalidation publishes new ?v= URLs,
+// while versioned CSS/JS is immutable and must be served cache-first. Avoid
+// no-store so GitHub Pages ETags can answer 304, but keep revalidating.
+if (sw.includes('no-store')) {
+  failures.push('sw.js: no-store is not allowed; use no-cache so ETags can return 304');
+}
+if (!/cache\s*:\s*['"]no-cache['"]/.test(sw)) {
+  failures.push('sw.js: network-first requests must revalidate with cache: no-cache');
+}
+// Probe the real routing predicate instead of relying on regexes that drift
+// from behaviour. The function is pure, so it can run in an empty context.
+const freshFirstMatch = /\nfunction isFreshFirst\(request, url\) \{[\s\S]*?\n\}/.exec(sw);
+if (!freshFirstMatch) {
+  failures.push('sw.js: cannot parse isFreshFirst() for cache-contract checks');
+} else {
+  let freshFirst;
+  try {
+    freshFirst = vm.runInNewContext(`${freshFirstMatch[0]}\nisFreshFirst;`, {}, { filename: 'sw.js:isFreshFirst' });
+  } catch (e) {
+    failures.push(`sw.js: cannot evaluate isFreshFirst(): ${String(e.message || e).trim()}`);
+  }
+  if (typeof freshFirst === 'function') {
+    const fresh = (pathname, search = '', mode = 'no-cors') => freshFirst(
+      { mode }, new URL(`https://vittimoney.example${pathname}${search}`));
+    const cases = [
+      ['navigation', fresh('/dashboard/index.html', '', 'navigate'), true],
+      ['HTML', fresh('/dashboard/index.html'), true],
+      ['webmanifest', fresh('/manifest.webmanifest'), true],
+      [`versioned CSS (v${EXPECTED_VERSION})`, fresh('/assets/css/base.css', `?v=${EXPECTED_VERSION}`), false],
+      [`versioned JS (v${EXPECTED_VERSION})`, fresh('/assets/js/app.js', `?v=${EXPECTED_VERSION}`), false],
+      ['unversioned CSS', fresh('/assets/css/base.css'), true],
+      ['unversioned theme.js', fresh('/assets/js/theme.js'), true],
+      ['unversioned currency.js', fresh('/assets/js/currency.js'), true],
+      ['unversioned crypto.js', fresh('/assets/js/crypto.js'), true],
+      ['unversioned vendor JS', fresh('/assets/vendor/pdfjs/pdf.min.js'), true],
+      ['image', fresh('/assets/icon.svg'), false],
+    ];
+    for (const [label, actual, expected] of cases) {
+      if (actual !== expected) {
+        failures.push(`sw.js: ${label} must be ${expected ? 'network-first' : 'cache-first'}`);
+      }
+    }
+  }
+}
+// New workspace pages and their shared modules must actually be precached;
+// checking only that existing queries are current would miss an omitted entry.
+const REQUIRED_PRECACHE = [
+  'dashboard/accounts/index.html',
+  'dashboard/planner/index.html',
+  'assets/css/page-sections.css',
+  'assets/css/planner.css',
+  'assets/js/dashboard-sections.js',
+  'assets/js/dashboard-sections-init.js',
+  'assets/js/embed-mode.js',
+  'assets/js/planner-tabs.js',
+  'assets/js/document-reminders.js',
+  'assets/js/dashboard-document-vault.js',
+  'assets/js/decision-prompts.js',
+  'assets/js/dashboard-decisions.js',
+  'tests/document-reminders.test.html',
+  'tests/document-reminders.test.js',
+  'tests/decision-prompts.test.html',
+  'tests/decision-prompts.test.js'
+];
+for (const entry of REQUIRED_PRECACHE) {
+  if (!sw.includes(`'./${entry}?v=${EXPECTED_VERSION}'`)) {
+    failures.push(`sw.js: missing precache entry ./${entry}?v=${EXPECTED_VERSION}`);
+  }
 }
 
 try {

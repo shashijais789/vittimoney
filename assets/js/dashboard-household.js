@@ -51,6 +51,7 @@
   }
 
   function formatMoney(value) {
+    if (window.VittiCurrency) return window.VittiCurrency.formatINR(safeNumber(value));
     return '\u20B9' + new Intl.NumberFormat('en-IN', {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2

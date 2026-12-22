@@ -87,8 +87,11 @@ const empSalaried = document.getElementById('empSalaried');
     return Math.max(0, Math.round(Math.min(h, Math.max(0, r - 0.1 * b), pct * b)));
   }
 
+  let restoring = false;
   function liveHRA() {
+    if (restoring) return;
     if (document.activeElement === hraExempt) return;
+    if (hraExempt.dataset.userSet === '1') return;
     hraExempt.value = autoHRA();
   }
 
@@ -99,6 +102,7 @@ const empSalaried = document.getElementById('empSalaried');
     hra.value = Math.round(g * 0.20 / 12);
     allow.value = Math.round(g * 0.35 / 12);
     lta.value = Math.round(g * 0.05);
+    delete hraExempt.dataset.userSet;
     liveHRA();
   }
 
@@ -124,6 +128,11 @@ const empSalaried = document.getElementById('empSalaried');
   }
 
   function runCalculation() {
+    // A new run starts clean: on a validation error the previous figures must
+    // not stay on screen next to the message.
+    resultsDiv.classList.remove('show');
+    const staleSchedule = document.getElementById('scheduleSection');
+    if (staleSchedule) staleSchedule.classList.remove('show');
     errorDiv.textContent = '';
     [basic, other].forEach(function (el) { el.removeAttribute('aria-invalid'); });
     recNote.textContent = '';
@@ -357,6 +366,7 @@ const empSalaried = document.getElementById('empSalaried');
     const raw = localStorage.getItem('incomeTaxCalc');
     if (!raw) return false;
     try {
+      restoring = true;
       const d = JSON.parse(raw);
       if (d.employment === 'self') empSelf.checked = true; else empSalaried.checked = true;
       if (d.city === 'nonmetro') cityNonmetro.checked = true; else cityMetro.checked = true;
@@ -368,7 +378,7 @@ const empSalaried = document.getElementById('empSalaried');
       if (d.bonus) bonus.value = d.bonus;
       if (d.other) other.value = d.other;
       if (d.rent) rent.value = d.rent;
-      if (d.hraExempt !== undefined) hraExempt.value = d.hraExempt;
+      if (d.hraExempt !== undefined) { hraExempt.value = d.hraExempt; hraExempt.dataset.userSet = '1'; }
       if (d.d80c) d80c.value = d.d80c;
       if (d.nps) nps.value = d.nps;
       if (d.health) health.value = d.health;
@@ -378,8 +388,10 @@ const empSalaried = document.getElementById('empSalaried');
       if (d.savingsInt) savingsInt.value = d.savingsInt;
       if (d.otherDed) otherDed.value = d.otherDed;
       syncEmployment();
+      restoring = false;
       return true;
     } catch (e) {
+      restoring = false;
       return false;
     }
   }
@@ -388,6 +400,7 @@ const empSalaried = document.getElementById('empSalaried');
     if (resultsDiv.classList.contains('show')) runCalculation();
   }
 
+  hraExempt.addEventListener('input', function () { hraExempt.dataset.userSet = '1'; });
   [basic, hra, rent, cityMetro, cityNonmetro].forEach(function (el) {
     el.addEventListener('change', function () { liveHRA(); });
   });
@@ -426,6 +439,13 @@ const empSalaried = document.getElementById('empSalaried');
   if (!loadFromStorage()) {
     liveHRA();
   }
+
+  // Show a result for the pre-filled (or restored) inputs straight away, so
+  // the first visit is never an empty card. Invalid inputs simply show their
+  // inline error, exactly as a Calculate click would.
+  resultsDiv.dataset.vmAuto = '1';
+  runCalculation();
+  setTimeout(() => { delete resultsDiv.dataset.vmAuto; }, 0);
 
   document.getElementById('downloadPdf').addEventListener('click', function () {
     const existing = document.querySelector('.print-only');

@@ -4,15 +4,17 @@
 (function () {
   'use strict';
 
-  const TOOLS = {
+  const TOOLS = Object.freeze({
     'fire-number': { label: 'FIRE number', canApply: true },
     'income-tax': { label: 'Income tax', canApply: true },
     'sip-goal': { label: 'SIP goal planner', canApply: true },
     'home-loan': { label: 'Home loan', canApply: false },
     'other-loan': { label: 'Other loan', canApply: false },
     ppf: { label: 'PPF', canApply: false }
-  };
-  const CAN_APPLY = new Set(['fire-number', 'income-tax', 'sip-goal']);
+  });
+  // Imported runs are encrypted data, not trusted route input. Only exact
+  // matches may become links; unknown tools get an inert, generic row.
+  const ALLOWED_TOOLS = new Set(Object.keys(TOOLS));
 
   const ready = (async function () {
     if (window.AppReady) return await window.AppReady;
@@ -47,7 +49,10 @@
   }
 
   function toolMeta(tool) {
-    return TOOLS[tool] || { label: tool || 'Calculator', canApply: false };
+    if (typeof tool !== 'string' || !ALLOWED_TOOLS.has(tool)) {
+      return { label: 'Calculator', canApply: false, known: false };
+    }
+    return { ...TOOLS[tool], known: true };
   }
 
   function headline(run) {
@@ -95,18 +100,23 @@
       container.innerHTML = shown.map((run) => {
         const meta = toolMeta(run.tool);
         const id = escapeHtml(run.id);
-        const href = escapeHtml(openBase + run.tool + '/index.html?run=' + encodeURIComponent(run.id));
-        const applyAction = CAN_APPLY.has(run.tool)
-          ? `<button class="outline sm" type="button" data-apply-run="${id}">Apply</button>`
-          : `<a class="outline sm" href="${href}">Open to apply</a>`;
+        const runUrl = meta.known
+          ? openBase + run.tool + '/index.html?run=' + encodeURIComponent(run.id)
+          : '';
+        const href = escapeHtml(runUrl);
+        const actions = meta.known
+          ? `<a class="outline sm" href="${href}">Open</a>
+             ${meta.canApply
+               ? `<button class="outline sm" type="button" data-apply-run="${id}">Apply</button>`
+               : `<a class="outline sm" href="${href}">Open to apply</a>`}`
+          : '<span class="outline sm">Unavailable</span>';
         return `<div class="runs-row" data-run-id="${id}">
           <div>
             <strong>${escapeHtml(meta.label)}</strong>
             <span>${escapeHtml(prettyDate(run.createdAt))} · ${escapeHtml(headline(run))}</span>
           </div>
           <div class="run-actions">
-            <a class="outline sm" href="${href}">Open</a>
-            ${applyAction}
+            ${actions}
             <button class="danger sm" type="button" data-delete-run="${id}" aria-label="Delete saved ${escapeHtml(meta.label)} run">Delete</button>
           </div>
           <div class="run-confirm" hidden>
@@ -124,7 +134,10 @@
     if (applyBtn) {
       const run = runsById.get(applyBtn.dataset.applyRun);
       if (!run || !window.VMCalcShare) return;
-      if (!window.confirm('Apply this saved calculation to your dashboard plan?')) return;
+      const ok = window.VMModal
+        ? await window.VMModal.confirm({ title: 'Apply to plan', message: 'Apply this saved calculation to your dashboard plan?', confirmLabel: 'Apply', danger: false })
+        : window.confirm('Apply this saved calculation to your dashboard plan?');
+      if (!ok) return;
       applyBtn.disabled = true;
       applyBtn.textContent = 'Applying…';
       try {
@@ -268,7 +281,19 @@
   }
 
   addAccountBanner();
-  document.addEventListener('vm:runs-changed', () => { renderRuns().catch(() => {}); });
+  window.addEventListener('vm:runs-changed', () => { renderRuns().catch(() => {}); });
+  // An embedded calculator saves inside its own frame; refresh the list here
+  // only for a same-origin message from the Planner's calculator frame.
+  window.addEventListener('message', (event) => {
+    const sameOrigin = event.origin === window.location.origin ||
+      (window.location.protocol === 'file:' && event.origin === 'null');
+    if (!sameOrigin) return;
+    if (!event.data || event.data.type !== 'vm:runs-changed' ||
+        event.data.source !== 'vittimoney-calculator') return;
+    const frame = document.getElementById('plannerFrame');
+    if (!frame || event.source !== frame.contentWindow) return;
+    renderRuns().catch(() => {});
+  });
   renderRuns().catch((e) => setStatus(e.message || 'Could not load saved runs.'));
   initPrefill();
 })();

@@ -248,7 +248,10 @@
   async function deleteRule(id) {
     const found = cachedRules.find((rule) => rule && String(rule.id) === String(id));
     if (!found) return;
-    if (!window.confirm(DELETE_CONFIRM)) return; // Cancelled is a no-op.
+    const ok = window.VMModal
+      ? await window.VMModal.confirm({ title: 'Delete rule', message: DELETE_CONFIRM, confirmLabel: 'Delete', danger: true })
+      : window.confirm(DELETE_CONFIRM);
+    if (!ok) return; // Cancelled is a no-op.
     const seq = supersedeRefresh();
     const button = document.getElementById('ruleSaveBtn');
     if (button) button.disabled = true;

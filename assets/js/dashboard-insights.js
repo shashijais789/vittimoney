@@ -204,7 +204,13 @@
         change.className = 'dash-mini-val';
       } else {
         const rising = info.changePct > 0;
-        change.textContent = (rising ? '+' : '') + info.changePct + '% vs last month';
+        // The current month is still running: say the comparison is partial
+        // (this month so far vs the whole of last month).
+        const now = new Date();
+        const thisMonth = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+        const partial = month === thisMonth;
+        change.textContent = (rising ? '+' : '') + info.changePct + '% vs last month' + (partial ? ' (so far)' : '');
+        change.title = partial ? 'This month so far compared with the whole of last month.' : '';
         change.className = 'dash-mini-val ' + (rising ? 'negative' : 'positive');
       }
 

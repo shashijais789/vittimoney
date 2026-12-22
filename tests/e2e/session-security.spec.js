@@ -1,7 +1,7 @@
 // Session hardening — idle expiry and cross-tab lock must clear the stored
 // session key, while a brand-new tab still starts locked. The approved
-// Shashi / 12345678 profile is created through the shared helper (including
-// the mandatory recovery confirmation).
+// Shashi / 12345678 profile is created through the shared helper, which now
+// goes straight from the create form to onboarding.
 
 const { test, expect } = require('@playwright/test');
 const {

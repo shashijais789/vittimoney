@@ -22,41 +22,6 @@ const DATA_KEYS = [
 // their row keys safely without ever reading stored values.
 const STORE_KEYS = DATA_KEYS.concat('settings');
 
-// Mirrors helpers.createProfile but keeps the one-time phrase for the recovery
-// decode test. The shared helper cannot return it, and helpers.js is untouched.
-async function createProfileWithPhrase(page) {
-  await stubExternal(page);
-  await page.goto('/login/index.html');
-  await expect(page.locator('#unlockPass')).toBeVisible();
-  await page.click('#showCreate');
-  await expect(page.locator('#createForm')).toBeVisible();
-  await page.fill('#newName', PROFILE.name);
-  await page.fill('#newPass', PROFILE.passphrase);
-  await page.fill('#newPass2', PROFILE.passphrase);
-  await page.click('#createBtn');
-
-  await expect(page.locator('#recoveryPhrase')).toBeVisible();
-  const phrase = (await page.locator('#recoveryPhrase').inputValue()).trim();
-  const words = phrase.split(/\s+/);
-  for (let i = 1; i <= 3; i += 1) {
-    const label = await page.locator(`label[for="verifyWord${i}"]`).textContent();
-    const match = /Word\s+(\d+)/.exec(label || '');
-    if (!match) throw new Error(`Recovery field ${i} has no labelled word position.`);
-    await page.fill(`#verifyWord${i}`, words[Number(match[1]) - 1]);
-  }
-  await page.check('#savedAck');
-  await page.click('#recoveryContinueBtn');
-
-  await expect(page.locator('#onboardingForm')).toBeVisible();
-  await page.fill('#onIncome', '100000');
-  await page.fill('#onDob', '1990-01-01');
-  await page.fill('#onExpenses', '40000');
-  await page.click('#onboardingBtn');
-  await page.waitForURL(/\/dashboard\/index\.html/);
-  await expect(page.locator('#welcomeTitle')).toHaveText('Hi, ' + PROFILE.name);
-  return phrase;
-}
-
 async function seedData(page) {
   return page.evaluate(async ({ accountData, txnData }) => {
     const account = await DataProvider.saveAccount(Object.assign({}, accountData));
@@ -195,7 +160,7 @@ test('a tampered envelope rejects and writes nothing', async ({ page }) => {
 
 test('the recovery phrase decodes the same backup and writes nothing', async ({ page }) => {
   const errors = attachDiagnostics(page);
-  const phrase = await createProfileWithPhrase(page);
+  const phrase = await createProfile(page, { capturePhrase: true });
   const seeded = await seedData(page);
   const backup = await page.evaluate(() => DataProvider.exportEncryptedBackup());
 

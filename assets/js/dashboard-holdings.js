@@ -88,9 +88,10 @@
 
     let holdings = [];
     let editingId = null;
+    let typedAddKey = null;
 
     function $(id) { return document.getElementById(id); }
-    function symbol() { return window.VittiCurrency ? window.VittiCurrency.symbol : '₹'; }
+    function symbol() { return '₹'; }
     function escapeHtml(value) {
       return String(value == null ? '' : value).replace(/[&<>"']/g, (c) => (
         { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
@@ -111,13 +112,13 @@
       return (n > 0 ? '+' : '') + money(n);
     }
 
-    function setFormVisible(show) {
-      $('addHoldingBtn').setAttribute('aria-expanded', String(show));
+    function setFormVisible(show, returnFocus) {
       if (show) {
         window.VMModal.open({
           title: $('holdingFormTitle').textContent,
           element: $('holdingForm'),
           focus: '#holdingName',
+          returnFocus: returnFocus,
           onClose: hideForm
         });
       } else if (window.VMModal.isOpen()) {
@@ -149,9 +150,13 @@
         if (aFunded) return totals[b.key].value - totals[a.key].value;
         return TYPES.indexOf(a) - TYPES.indexOf(b);
       });
+      // Once something is funded, empty types stay listed (each keeps its +)
+      // but render compact and muted so real holdings lead the list.
+      const anyFunded = TYPES.some((type) => totals[type.key].count > 0);
       el.innerHTML = ordered.map((type) => {
         const total = totals[type.key];
-        return `<div class="investment-type-row">
+        const compact = anyFunded && !total.count;
+        return `<div class="investment-type-row${compact ? ' is-empty' : ''}">
           <span class="investment-type-dot" style="background:${type.color}" aria-hidden="true"></span>
           <div class="investment-type-main">
             <strong>${escapeHtml(type.label)}</strong>
@@ -165,7 +170,7 @@
             <span class="investment-type-label">Current</span>
             <strong>${escapeHtml(money(total.value))}</strong>
           </div>
-          <a class="investment-type-add" href="add/index.html?type=${encodeURIComponent(type.key)}" aria-label="Add ${escapeHtml(type.label)}">+</a>
+          <button type="button" class="investment-type-add" data-add-holding="${escapeHtml(type.key)}" aria-label="Add ${escapeHtml(type.label)}" title="Add ${escapeHtml(type.label)}" aria-haspopup="dialog">+</button>
         </div>`;
       }).join('');
     }
@@ -228,22 +233,55 @@
       }).join('');
     }
 
-    function showForm(holding) {
+    function showForm(holding, typeKey, trigger) {
       editingId = holding ? holding.id : null;
-      $('holdingFormTitle').textContent = holding ? 'Edit holding' : 'New holding';
+      typedAddKey = (!holding && typeKey && META[typeKey]) ? typeKey : null;
+      if (holding) {
+        $('holdingFormTitle').textContent = 'Edit holding';
+      } else if (typedAddKey) {
+        $('holdingFormTitle').textContent = 'Add ' + META[typedAddKey].label;
+      } else {
+        $('holdingFormTitle').textContent = 'New holding';
+      }
       $('saveHoldingBtn').textContent = holding ? 'Save changes' : 'Save';
       $('deleteHoldingBtn').style.display = holding ? '' : 'none';
       $('holdingName').value = holding ? holding.name || '' : '';
-      $('holdingType').value = holding && META[holding.type] ? holding.type : 'equity';
+      if (holding && META[holding.type]) {
+        $('holdingType').value = holding.type;
+      } else if (typedAddKey) {
+        $('holdingType').value = typedAddKey;
+      } else {
+        $('holdingType').value = 'equity';
+      }
       $('holdingInvestedInput').value = holding && number(holding.invested) ? number(holding.invested) : '';
       $('holdingCurrent').value = holding && number(holding.currentValue) ? number(holding.currentValue) : '';
       $('holdingNote').value = holding ? holding.note || '' : '';
       $('holdingError').textContent = '';
-      setFormVisible(true);
+      let returnFocus = null;
+      if (typedAddKey) {
+        const k = typedAddKey;
+        returnFocus = function () {
+          const list = $('investmentTypeList');
+          if (!list) return $('addHoldingBtn');
+          return Array.from(list.querySelectorAll('[data-add-holding]')).find(function (el) { return el.dataset.addHolding === k; }) || $('addHoldingBtn');
+        };
+      } else if (holding && editingId) {
+        const eid = editingId;
+        returnFocus = function () {
+          const el = Array.from(document.querySelectorAll('[data-edit-holding]')).find(function (n) { return n.dataset.editHolding === eid; });
+          return el || $('addHoldingBtn');
+        };
+      } else if (trigger && trigger.nodeType === 1) {
+        returnFocus = trigger;
+      } else {
+        returnFocus = $('addHoldingBtn');
+      }
+      setFormVisible(true, returnFocus);
     }
 
     function hideForm() {
       editingId = null;
+      typedAddKey = null;
       $('holdingForm').reset();
       $('holdingFormTitle').textContent = 'New holding';
       $('saveHoldingBtn').textContent = 'Save';
@@ -255,16 +293,29 @@
     listActions();
 
     function listActions() {
+      const typeList = $('investmentTypeList');
+      if (typeList) {
+        typeList.addEventListener('click', (event) => {
+          const add = event.target.closest('[data-add-holding]');
+          if (!add) return;
+          const typeKey = add.dataset.addHolding;
+          if (typeKey && META[typeKey]) showForm(null, typeKey, add);
+        });
+      }
       $('holdingList').addEventListener('click', async (event) => {
         const edit = event.target.closest('[data-edit-holding]');
         if (edit) {
-          showForm(holdings.find((h) => h.id === edit.dataset.editHolding));
+          showForm(holdings.find((h) => h.id === edit.dataset.editHolding), undefined, edit);
           return;
         }
         const del = event.target.closest('[data-del-holding]');
         if (!del) return;
         const holding = holdings.find((h) => h.id === del.dataset.delHolding);
-        if (!holding || !confirm('Delete ' + holding.name + '?')) return;
+        if (!holding) return;
+        const ok = window.VMModal
+          ? await window.VMModal.confirm({ title: 'Delete holding', message: 'Delete ' + holding.name + '?', confirmLabel: 'Delete', danger: true })
+          : window.confirm('Delete ' + holding.name + '?');
+        if (!ok) return;
         await DataProvider.deleteHolding(holding.id);
         if (editingId === holding.id) hideForm();
         await load();
@@ -272,9 +323,20 @@
       });
     }
 
-    $('addHoldingBtn').addEventListener('click', () => showForm(null));
-    $('addHoldingPencil').addEventListener('click', () => showForm(null));
+    $('addHoldingBtn').addEventListener('click', function () { showForm(null, undefined, $('addHoldingBtn')); });
+    $('addHoldingPencil').addEventListener('click', function () { showForm(null, undefined, $('addHoldingPencil')); });
     $('cancelHoldingBtn').addEventListener('click', hideForm);
+
+    $('holdingType').addEventListener('change', function () {
+      if (!typedAddKey) return;
+      const v = $('holdingType').value;
+      if (META[v]) {
+        var t = 'Add ' + META[v].label;
+        $('holdingFormTitle').textContent = t;
+        var mt = document.getElementById('vmModalTitle');
+        if (mt) mt.textContent = t;
+      }
+    });
 
     $('holdingForm').addEventListener('submit', async (event) => {
       event.preventDefault();
@@ -301,8 +363,8 @@
       button.textContent = 'Saving...';
       try {
         await DataProvider.saveHolding(record);
-        hideForm();
         await load();
+        hideForm();
         document.dispatchEvent(new Event('vm:holdings-changed'));
       } catch (e) {
         err.textContent = e.message || 'Could not save holding.';
@@ -314,7 +376,11 @@
 
     $('deleteHoldingBtn').addEventListener('click', async () => {
       const holding = editingId ? holdings.find((h) => h.id === editingId) : null;
-      if (!holding || !confirm('Delete ' + holding.name + '?')) return;
+      if (!holding) return;
+      const ok = window.VMModal
+        ? await window.VMModal.confirm({ title: 'Delete holding', message: 'Delete ' + holding.name + '?', confirmLabel: 'Delete', danger: true })
+        : window.confirm('Delete ' + holding.name + '?');
+      if (!ok) return;
       await DataProvider.deleteHolding(holding.id);
       hideForm();
       await load();

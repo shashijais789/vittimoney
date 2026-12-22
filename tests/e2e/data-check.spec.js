@@ -204,7 +204,7 @@ async function refreshVia(page, eventName, onWindow = false) {
 async function auditDataCheck(page, label) {
   await page.addScriptTag({ content: AXE_SOURCE });
   const results = await page.evaluate(async () => window.axe.run({
-    include: [['#dataCheckSection'], ['#dataCheckSection + .dash-card']]
+    include: [['#dataCheckSection'], ['.data-health-card']]
   }, {
     runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] }
   }));
@@ -237,7 +237,7 @@ test('renders exact findings, safe links and no private record details', async (
   await page.reload();
   await waitRendered(page);
 
-  const card = page.locator('#dataCheckSection + .dash-card');
+  const card = page.locator('.data-health-card');
   const built = await expectedSnapshot(page);
   expect(built.findings.map((finding) => [
     finding.key, finding.reason, finding.count, finding.target
@@ -249,8 +249,9 @@ test('renders exact findings, safe links and no private record details', async (
   expect(built.checked).toBe(await expectedChecked(page));
   expect(built.truncated).toBe(false);
   const shown = built.findings.slice(0, 5);
-  expect(await page.locator('#dataCheckSection .section-label')).toHaveText('Data check');
-  expect(await page.locator('#dataCheckSection .dash-card-sub')).toHaveText('On-device record review');
+  expect(await page.locator('#dataHealthSection .section-label')).toHaveText('Data health');
+  expect(await page.locator('#dataHealthSection .dash-card-sub')).toContainText('Record review and backup readiness');
+  expect(await page.locator('#dataCheckTitle')).toHaveText('Data check');
   await expect(page.locator('#dataCheckStatus')).toHaveText(built.message);
   await expect(page.locator('#dataCheckError')).toHaveText('');
   await expect(page.locator('#dataCheckNote')).toContainText('Checked ' + built.checked + ' records.');
@@ -279,7 +280,7 @@ test('renders exact findings, safe links and no private record details', async (
   await expect(disclosure).toContainText('Why am I seeing this?');
   await expect(disclosure).toContainText('only on this device');
   await expect(disclosure).toContainText('encrypted records');
-  await expect(disclosure).toContainText('review prompts, not advice');
+  await expect(disclosure).toContainText('review prompts');
   await expect(disclosure).toContainText('Nothing is uploaded');
   await expect(disclosure).toContainText('No notes, account names, raw ids, filenames or categories');
 
@@ -301,13 +302,15 @@ test('a fresh profile shows the engine message and no fabricated findings', asyn
   expect(built.findings.map((finding) => [
     finding.key, finding.reason, finding.count, finding.target
   ])).toEqual([
-    ['thin-snapshots', 'Fewer than two complete months of snapshots', 0, 'overview']
+    ['thin-snapshots', 'Net-worth history still building (fewer than two complete months; fills in on its own)', 0, 'overview']
   ]);
   expect(built.checked).toBe(await expectedChecked(page));
   await expect(page.locator('#dataCheckStatus')).toHaveText(built.message);
   await expect(page.locator('#dataCheckFindings > li.data-check-finding'))
     .toHaveCount(Math.min(built.findings.length, 5));
-  await expect(page.locator('#dataCheckNote')).toContainText('Checked ' + built.checked + ' records.');
+  await expect(page.locator('#dataCheckNote')).toContainText(
+    'Checked ' + built.checked + (built.checked === 1 ? ' record.' : ' records.')
+  );
   await expect(page.locator('#dataCheckError')).toHaveText('');
 
   await instrument(page);
@@ -330,7 +333,7 @@ test('ignores unsafe targets, escapes values and caps the list at five', async (
   await waitRendered(page);
   const built = await expectedSnapshot(page);
   const reason = built.findings[0].reason;
-  const card = page.locator('#dataCheckSection + .dash-card');
+  const card = page.locator('.data-health-card');
 
   await page.evaluate((safeReason) => {
     window.__dcOriginalEngine = window.VMDataCheck;
@@ -502,7 +505,7 @@ test('fits a 390px viewport without horizontal overflow', async ({ page }) => {
   await waitRendered(page);
 
   const fit = await page.evaluate(() => {
-    const card = document.querySelector('#dataCheckSection + .dash-card');
+    const card = document.querySelector('.data-health-card');
     const box = card.getBoundingClientRect();
     return {
       documentWidth: document.documentElement.scrollWidth,

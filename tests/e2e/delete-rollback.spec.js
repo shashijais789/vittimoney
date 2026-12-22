@@ -6,14 +6,15 @@
 const { test, expect } = require('@playwright/test');
 const {
   attachDiagnostics, createProfile, addAccount, addTransaction, stubExternal,
+  answerConfirm,
 } = require('./helpers');
 
 const NOTE = 'Rollback probe';
 const DATE = '2026-11-26';
 const OPENING_BALANCE = '10000';
 const EXPENSE = '1500';
-const AFTER_EXPENSE = '8,500.00';
-const OPENING_DISPLAY = '10,000.00';
+const AFTER_EXPENSE = '8,500';
+const OPENING_DISPLAY = '10,000';
 
 test.beforeEach(async ({ page }) => {
   await stubExternal(page);
@@ -36,8 +37,9 @@ function expectNoExternalRequests(requests, page) {
 async function deleteTransactionInUi(page, note) {
   const row = page.locator('.tx-row').filter({ hasText: note });
   await expect(row).toBeVisible();
-  // attachDiagnostics accepts the confirm() dialog for this flow.
+  // v103: the destructive step asks inside the shared dialog, not a native one.
   await row.locator('[data-del-tx]').click();
+  await answerConfirm(page);
 }
 
 // Stub exactly the provider calls the delete handler uses. Originals are kept

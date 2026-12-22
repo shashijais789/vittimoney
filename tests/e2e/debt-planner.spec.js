@@ -87,7 +87,7 @@ test('debt planner compares avalanche and snowball locally', async ({ page }) =>
 
   expect(errors).toEqual([]);
   await audit(page, 'active debt planner');
-  await page.click('#btn-light');
+  await page.evaluate(() => window.VMTheme.set('light'));
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await page.waitForTimeout(250); // let theme colour transitions settle before sampling contrast
   await audit(page, 'active debt planner in light mode');

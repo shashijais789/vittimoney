@@ -155,7 +155,7 @@
     categories.sort((a, b) => a.localeCompare(b));
     populateSelect('reportAccount', accounts, 'All accounts');
     populateSelect('reportCategory', categories.map((category) => ({
-      id: category, label: category
+      id: category, label: categoryName(category)
     })), 'All categories');
   }
 
@@ -177,6 +177,45 @@
     ].join('');
   }
 
+  // Display-only labels: stored keys (food, expense, 2026-11, 2026-11-04)
+  // stay unchanged in filters and CSV; the screen shows readable text.
+  function categoryName(key) {
+    const list = window.VMCategoryRules && window.VMCategoryRules.CATEGORIES;
+    const found = Array.isArray(list) ? list.find((entry) => entry.key === key) : null;
+    if (found) return found.label;
+    const text = String(key == null ? '' : key).replace(/[-_]/g, ' ');
+    return text ? text.charAt(0).toUpperCase() + text.slice(1) : text;
+  }
+
+  function typeName(type) {
+    if (type === 'income') return 'Income';
+    if (type === 'expense') return 'Expense';
+    return categoryName(type);
+  }
+
+  function dayName(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
+    if (!m) return String(iso || '');
+    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+
+  function monthName(ym) {
+    const m = /^(\d{4})-(\d{2})$/.exec(String(ym || ''));
+    if (!m) return String(ym || '');
+    return new Date(Number(m[1]), Number(m[2]) - 1, 1)
+      .toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
+  }
+
+  function groupName(label) {
+    const select = document.getElementById('reportGroup');
+    const by = select ? select.value : 'category';
+    if (by === 'category') return categoryName(label);
+    if (by === 'type') return typeName(label);
+    if (by === 'month') return monthName(label);
+    return label;
+  }
+
   function renderGroups(groups) {
     const root = document.getElementById('reportGroups');
     if (!root) return;
@@ -194,7 +233,7 @@
         escapeHtml(name) + '</span><span class="report-group-value">' +
         escapeHtml(value) + '</span></div>';
       return '<article class="report-group" data-report-group data-group-key="' +
-        escapeHtml(key) + '"><h3 class="report-group-title">' + escapeHtml(label) +
+        escapeHtml(key) + '"><h3 class="report-group-title">' + escapeHtml(groupName(label)) +
         '</h3>' + line('Income', money(item.income)) +
         line('Expense', money(item.expense)) + line('Net', money(item.net)) +
         line('Count', count(item.count)) + '</article>';
@@ -204,9 +243,9 @@
   function previewRow(row) {
     const item = row || {};
     const amount = item.signedAmount == null ? item.amount : item.signedAmount;
-    return '<tr data-report-row><td>' + escapeHtml(item.date) + '</td>' +
-      '<td>' + escapeHtml(item.type) + '</td>' +
-      '<td>' + escapeHtml(item.category) + '</td>' +
+    return '<tr data-report-row><td>' + escapeHtml(dayName(item.date)) + '</td>' +
+      '<td>' + escapeHtml(typeName(item.type)) + '</td>' +
+      '<td>' + escapeHtml(categoryName(item.category)) + '</td>' +
       '<td>' + escapeHtml(item.accountName) + '</td>' +
       '<td class="report-note">' + escapeHtml(item.note) + '</td>' +
       '<td class="num">' + escapeHtml(money(amount)) + '</td></tr>';
@@ -276,7 +315,7 @@
       renderTotals(summary);
       renderGroups(summary.groups);
       renderPreview(rows);
-      setStatus(count(rows.length) + ' matching transactions · local only');
+      setStatus(count(rows.length) + (rows.length === 1 ? ' matching transaction' : ' matching transactions') + ' · local only');
       setError('');
     } catch (failure) {
       setError(FAILURE);
@@ -365,8 +404,34 @@
     setStatus('Loaded saved view · local only');
   }
 
+  // Presets fill the same filter fields a user would, then apply. They never
+  // save anything; the user can still adjust and Save view afterwards.
+  async function applyPreset(name) {
+    const first = new Date();
+    first.setDate(1);
+    const from = localIso(first);
+    const to = localToday();
+    const values = {
+      'month-spend': { reportFrom: from, reportTo: to, reportType: 'expense', reportGroup: 'category' },
+      'category-trend': { reportFrom: localDaysAgo(90), reportTo: to, reportGroup: 'category' },
+      'account-statement': { reportFrom: localDaysAgo(90), reportTo: to, reportGroup: 'month' }
+    }[name];
+    if (!values) return;
+    Object.keys(values).forEach((id) => {
+      const element = document.getElementById(id);
+      if (!element) return;
+      element.value = values[id];
+      if (DATE_IDS.indexOf(id) !== -1) touchedDates.add(id);
+    });
+    await refresh();
+    setStatus('Preset applied · local only · adjust the filters or save the view');
+  }
+
   async function deleteView(id) {
-    if (!window.confirm(DELETE_CONFIRM)) return;
+    const ok = window.VMModal
+      ? await window.VMModal.confirm({ title: 'Delete report view', message: DELETE_CONFIRM, confirmLabel: 'Delete', danger: true })
+      : window.confirm(DELETE_CONFIRM);
+    if (!ok) return;
     const seq = supersedeRefresh();
     const button = document.querySelector('[data-report-delete="' +
       String(id).replace(/["\\]/g, '\\$&') + '"]');
@@ -416,8 +481,11 @@
     }
   }
 
-  function exportCsv() {
-    if (!window.confirm(CSV_CONFIRM)) return;
+  async function exportCsv() {
+    const ok = window.VMModal
+      ? await window.VMModal.confirm({ title: 'Download CSV', message: CSV_CONFIRM, confirmLabel: 'Download CSV', danger: false })
+      : window.confirm(CSV_CONFIRM);
+    if (!ok) return;
     downloadCsv();
   }
 
@@ -458,6 +526,15 @@
 
     const applyBtn = document.getElementById('reportApplyBtn');
     if (applyBtn) applyBtn.addEventListener('click', refresh);
+    const presetsRoot = document.getElementById('reportPresets');
+    if (presetsRoot) {
+      presetsRoot.addEventListener('click', (event) => {
+        const target = event.target;
+        const button = target && target.closest ? target.closest('[data-report-preset]') : null;
+        if (!button || !presetsRoot.contains(button)) return;
+        applyPreset(button.getAttribute('data-report-preset'));
+      });
+    }
     const saveBtn = document.getElementById('reportSaveBtn');
     if (saveBtn) saveBtn.addEventListener('click', saveView);
     const exportBtn = document.getElementById('reportExportBtn');

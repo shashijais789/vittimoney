@@ -352,7 +352,7 @@ test.describe('rules in statement import', () => {
     }));
     expect(saved).toEqual({ balance: 149750, transactions: 2 });
     await page.click('#cancelImportBtn');
-    await expect(page.locator('#accountsList')).toContainText('1,49,750.00');
+    await expect(page.locator('#accountsList')).toContainText('1,49,750');
 
     expect(dialogs).toEqual([]);
     expect(errors).toEqual([]);

@@ -52,6 +52,7 @@
 .form-top{ display:flex; justify-content:flex-end; align-items:flex-start; margin-bottom:18px; }
 .form-top.split{ justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px; }
 .form-actions{ display:flex; align-items:center; gap:12px; position:relative; flex-wrap:wrap; }
+.form-actions #calculate{ font-size:14px; padding:11px 24px; }
 
 .currency-select{
   width:auto;
@@ -125,6 +126,9 @@
 .segmented label{
   margin:0;
   padding:8px 16px;
+  min-height:36px;
+  display:inline-flex;
+  align-items:center;
   font-size:13px;
   font-weight:600;
   color:var(--text-muted);
@@ -136,7 +140,11 @@
 .segmented label:hover{ color:var(--accent-text); }
 .segmented input:checked + label{ background:var(--accent-soft); color:var(--accent-text); }
 .segmented input:focus-visible + label{ outline:2px solid var(--accent); outline-offset:2px; }
-.segmented.sm label{ padding:6px 12px; font-size:12px; }
+.segmented.sm label{ padding:6px 12px; font-size:12px; min-height:32px; }
+@media (max-width:768px){
+  .segmented label, .segmented.sm label, .save-btn, #downloadPdf, .calc-btn.inline{ min-height:44px; }
+  .segmented label, .segmented.sm label{ padding-top:10px; padding-bottom:10px; }
+}
 
 /* ---------- EVENTS LAYOUT ---------- */
 .events-layout{ display:flex; gap:24px; align-items:stretch; }
@@ -184,6 +192,11 @@
   margin-top:14px;
 }
 .results.show{ opacity:1; }
+.field-hint{ margin:6px 0 0; font-size:12px; line-height:1.4; color:var(--text-muted); }
+/* Before the first Calculate the placeholder rows (₹0 …) are removed from
+   layout and from the accessibility tree: no blank gap in the card and no
+   screen reader announcing zero figures that were never calculated. */
+.results:not(.show){ display:none; }
 .result-row{ display:flex; justify-content:space-between; align-items:baseline; padding:7px 0; }
 .result-label{ color:var(--text-muted); font-size:13px; }
 .result-value{ font-weight:700; color:var(--text); font-size:15px; font-variant-numeric:tabular-nums; font-family:var(--font-mono); }
@@ -191,7 +204,8 @@
 .result-value.result-date{ font-weight:600; color:var(--text-muted); font-size:14px; }
 
 /* ---------- STATUS ---------- */
-.note{ color:var(--live-dot); font-size:13px; margin-top:10px; }
+.note{ color:var(--text-muted); font-size:13px; margin-top:10px; }
+.note a{ color:var(--text-muted); text-decoration:underline; text-underline-offset:2px; }
 .saved{ color:var(--live-dot); }
 .cost{ color:var(--negative); }
 
@@ -235,7 +249,7 @@
 }
 .summary-row{ display:flex; justify-content:space-between; align-items:center; gap:10px; padding:4px 0; min-width:0; }
 .summary-label{ font-size:13px; color:var(--text-muted); white-space:nowrap; }
-.summary-value{ font-size:14px; font-weight:700; color:var(--text); font-variant-numeric:tabular-nums; white-space:nowrap; overflow-wrap:normal; }
+.summary-value{ font-size:14px; font-weight:700; color:var(--text); font-family:var(--font-mono); font-variant-numeric:tabular-nums; white-space:nowrap; overflow-wrap:normal; }
 .summary-total{ border-top:1px solid var(--border); padding-top:10px; margin-top:6px; }
 .summary-total .summary-label{ font-weight:600; color:var(--text); }
 #sumEmisLeft{ white-space:normal; text-align:right; }

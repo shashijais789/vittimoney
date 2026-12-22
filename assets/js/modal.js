@@ -117,12 +117,15 @@
 
     lastFocus = document.activeElement;
     const element = opts.element;
+    const returnFocusOpt = Object.prototype.hasOwnProperty.call(opts, 'returnFocus') ? opts.returnFocus : undefined;
     current = {
       element,
       parent: element.parentNode,
       next: element.nextSibling,
       marker: document.createComment('vm-modal-slot'),
-      onClose: typeof opts.onClose === 'function' ? opts.onClose : null
+      onClose: typeof opts.onClose === 'function' ? opts.onClose : null,
+      scrollY: window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0,
+      returnFocus: returnFocusOpt
     };
 
     if (current.parent) current.parent.insertBefore(current.marker, element);
@@ -150,6 +153,8 @@
   function close(silent) {
     if (!current) return;
     const active = current;
+    const scrollY = typeof active.scrollY === 'number' ? active.scrollY : (window.scrollY || window.pageYOffset || 0);
+    const returnFocusOpt = Object.prototype.hasOwnProperty.call(active, 'returnFocus') ? active.returnFocus : undefined;
     current = null;
 
     if (active.element.parentNode === bodyEl && active.parent) {
@@ -165,14 +170,139 @@
     // Restore focusability before returning focus to the trigger.
     restoreBackground();
 
-    if (lastFocus && document.contains(lastFocus) && typeof lastFocus.focus === 'function') {
-      lastFocus.focus();
+    if (!silent && active.onClose) active.onClose();
+
+    // Resolve focus target after onClose.
+    let focusTarget = null;
+    if (typeof returnFocusOpt === 'function') {
+      try { focusTarget = returnFocusOpt(); } catch (e) { focusTarget = null; }
+    } else if (returnFocusOpt && typeof returnFocusOpt === 'object' && returnFocusOpt.nodeType === 1) {
+      focusTarget = returnFocusOpt;
+    } else if (lastFocus && document.contains(lastFocus)) {
+      focusTarget = lastFocus;
+    }
+    if (focusTarget && document.contains(focusTarget) && typeof focusTarget.focus === 'function') {
+      try {
+        focusTarget.focus({ preventScroll: true });
+      } catch (e) {
+        try { focusTarget.focus(); } catch (e2) { /* ignore */ }
+      }
     }
     lastFocus = null;
-    if (!silent && active.onClose) active.onClose();
+    window.scrollTo(0, scrollY);
   }
 
   function isOpen() { return !!(current && !overlay.hidden); }
 
-  window.VMModal = { open, close, isOpen };
+  // Promise-based confirmation on the shared dialog, so destructive actions
+  // never fall back to a native confirm() with unstyled, non-themeable UI.
+  // Resolves true only on the explicit accept button. Cancel, Escape, the
+  // close button and a backdrop click all resolve false. Focus starts on the
+  // safe action unless the caller marks the prompt non-destructive.
+  // `requireText: { label, value }` adds a typed gate (used for account
+  // deletion, which also removes that account's transactions); accept stays
+  // disabled until the text matches exactly.
+  function confirmAction(options) {
+    const opts = options || {};
+    return new Promise((resolve) => {
+      let settled = false;
+      const settle = (value) => {
+        if (settled) return;
+        settled = true;
+        resolve(value);
+      };
+
+      build();
+      const panel = document.createElement('div');
+      panel.className = 'vm-confirm';
+
+      const message = document.createElement('p');
+      message.className = 'vm-confirm-message';
+      message.textContent = String(opts.message || 'Are you sure?');
+
+      const actions = document.createElement('div');
+      actions.className = 'vm-confirm-actions';
+
+      const cancel = document.createElement('button');
+      cancel.type = 'button';
+      cancel.className = 'outline vm-confirm-cancel';
+      cancel.textContent = opts.cancelLabel || 'Cancel';
+      cancel.addEventListener('click', () => { settle(false); close(); });
+
+      const accept = document.createElement('button');
+      accept.type = 'button';
+      accept.className = 'vm-confirm-accept' + (opts.danger === false ? '' : ' vm-confirm-danger');
+      accept.textContent = opts.confirmLabel || 'Confirm';
+      accept.addEventListener('click', () => { settle(true); close(); });
+
+      actions.appendChild(cancel);
+      actions.appendChild(accept);
+
+      const gate = opts.requireText && typeof opts.requireText === 'object'
+        ? opts.requireText : null;
+      const requiredValue = gate ? String(gate.value == null ? '' : gate.value) : '';
+      if (requiredValue) {
+        const field = document.createElement('div');
+        field.className = 'vm-confirm-field';
+
+        const label = document.createElement('label');
+        label.className = 'vm-confirm-label';
+        label.setAttribute('for', 'vmConfirmText');
+        label.textContent = gate.label || 'Type to confirm';
+
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.id = 'vmConfirmText';
+        input.className = 'vm-confirm-input';
+        input.autocomplete = 'off';
+        input.spellcheck = false;
+        input.setAttribute('aria-describedby', 'vmConfirmHint');
+
+        const hint = document.createElement('p');
+        hint.className = 'vm-confirm-hint';
+        hint.id = 'vmConfirmHint';
+        hint.textContent = 'Type ' + requiredValue + ' exactly. Cancel is safe.';
+
+        accept.disabled = true;
+        input.addEventListener('input', () => {
+          accept.disabled = input.value.trim() !== requiredValue;
+        });
+
+        field.appendChild(label);
+        field.appendChild(input);
+        field.appendChild(hint);
+        panel.appendChild(message);
+        panel.appendChild(field);
+        panel.appendChild(actions);
+        document.body.appendChild(panel);
+
+        open({
+          title: opts.title || 'Are you sure?',
+          element: panel,
+          focus: '#vmConfirmText',
+          onClose: () => {
+            settle(false);
+            if (panel.parentNode) panel.parentNode.removeChild(panel);
+          }
+        });
+        return;
+      }
+
+      panel.appendChild(message);
+      panel.appendChild(actions);
+      document.body.appendChild(panel);
+
+      open({
+        title: opts.title || 'Are you sure?',
+        element: panel,
+        focus: opts.danger === false ? '.vm-confirm-accept' : '.vm-confirm-cancel',
+        onClose: () => {
+          settle(false);
+          if (panel.parentNode) panel.parentNode.removeChild(panel);
+        }
+      });
+    });
+  }
+
+  window.VMModal = { open, close, isOpen, confirm: confirmAction };
 })();

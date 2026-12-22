@@ -2,7 +2,6 @@
 // duplicates, batch audit/undo, redaction and text PDFs. Files are generated
 // in memory; no real account or browser profile data is used.
 
-const fs = require('fs/promises');
 const { test, expect } = require('@playwright/test');
 const {
   attachDiagnostics, createProfile, addAccount,
@@ -125,7 +124,7 @@ test.describe('statement import', () => {
 
     await expect(page.locator('#txList')).toContainText('Coffee shop');
     await expect(page.locator('#txCount')).toHaveText('Showing 3 of 3 transactions');
-    await expect(page.locator('#accountsList')).toContainText('1,48,750.00');
+    await expect(page.locator('#accountsList')).toContainText('1,48,750');
     expect(errors).toEqual([]);
   });
 
@@ -164,7 +163,7 @@ test.describe('statement import', () => {
     await expect(page.locator('#importStatusMsg')).toContainText('Imported loan summary');
     await page.click('#cancelImportBtn');
     await expect(page.locator('#loanList')).toContainText('Imported Home Loan');
-    await expect(page.locator('#loanTotalOutstanding')).toContainText('29,67,500.00');
+    await expect(page.locator('#loanTotalOutstanding')).toContainText('29,67,500');
 
     await page.click('#importHoldingsBtn');
     await upload(page, 'ppf.csv', PPF_CSV);
@@ -198,7 +197,7 @@ test.describe('statement import', () => {
     await page.click('#cancelImportBtn');
 
     await expect(page.locator('#txList')).toContainText('No transactions yet.');
-    await expect(page.locator('#accountsList')).toContainText('5,000.00');
+    await expect(page.locator('#accountsList')).toContainText('5,000');
     expect(errors).toEqual([]);
   });
 
@@ -227,7 +226,7 @@ test.describe('statement import', () => {
     await page.click('#cancelImportBtn');
 
     await expect(page.locator('#txList')).toContainText('Coffee shop');
-    await expect(page.locator('#accountsList')).toContainText('1,48,750.00');
+    await expect(page.locator('#accountsList')).toContainText('1,48,750');
     expect(errors).toEqual([]);
   });
 
@@ -317,7 +316,7 @@ test.describe('statement import', () => {
     // Statement rows never call adjustBalance; only the opt-in closing-balance
     // update (covered separately) may change an account balance.
     await expect(page.locator('.account-row').filter({ hasText: 'Second Account' }))
-      .toContainText('20,000.00');
+      .toContainText('20,000');
     const coffee = page.locator('.tx-row').filter({ hasText: 'Coffee shop' });
     await expect(coffee).toContainText('Bills & utilities');
     expect(errors).toEqual([]);
@@ -335,11 +334,11 @@ test.describe('statement import', () => {
     await expect(page.locator('#importStatusMsg')).toContainText('Undo Bank account · 3 reviewed rows · 2026-11');
     await expect(page.locator('#undoImportBtn')).toHaveText('Confirm undo');
     await page.click('#undoImportBtn');
-    await expect(page.locator('#importStatusMsg')).toContainText('Undid last import. Restored 4 record(s).');
+    await expect(page.locator('#importStatusMsg')).toContainText('Undid last import. Restored 4 records.');
     await page.click('#cancelImportBtn');
 
     await expect(page.locator('#txList')).toContainText('No transactions yet.');
-    await expect(page.locator('#accountsList')).toContainText('1,00,000.00');
+    await expect(page.locator('#accountsList')).toContainText('1,00,000');
     const statuses = await page.evaluate(() => window.DataProvider.listImportBatches().then((b) => b.map((x) => x.status)));
     expect(statuses).toEqual(['rolled-back']);
   });
@@ -375,13 +374,8 @@ test.describe('statement import', () => {
     await expect(page.locator('#importStatusMsg')).toContainText('Imported 1 transaction(s)');
     await page.click('#cancelImportBtn');
 
-    // Plaintext export now has an explicit confirmation gate.
-    page.once('dialog', (dialog) => dialog.accept());
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.click('#exportBtn'),
-    ]);
-    const json = await fs.readFile(await download.path(), 'utf8');
+    // Plaintext export is no longer a UI option; check the data layer directly.
+    const json = await page.evaluate(() => DataProvider.exportAll());
     expect(json).not.toContain('sensitive.csv');
     expect(json).not.toContain('987654321012');
     expect(json).toContain('"kind": "statement-import"');
@@ -450,7 +444,7 @@ test.describe('statement import', () => {
     await page.click('#cancelImportBtn');
 
     await expect(page.locator('#accountsList')).toContainText('HDFC Bank ••1234');
-    await expect(page.locator('#accountsList')).toContainText('99,750.00');
+    await expect(page.locator('#accountsList')).toContainText('99,750');
     await expect(page.locator('#txCount')).toHaveText('No transactions yet.');
     expect(errors).toEqual([]);
   });
@@ -505,7 +499,7 @@ test.describe('statement import', () => {
     await expect(page.locator('.account-row').filter({ hasText: 'Second Account' }))
       .toContainText('1,23,456.78');
     await expect(page.locator('.account-row').filter({ hasText: 'Primary Account' }))
-      .toContainText('1,00,000.00');
+      .toContainText('1,00,000');
   });
 
   test('detected type is authoritative and mismatched sections are rejected', async ({ page }) => {

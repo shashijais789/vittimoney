@@ -5,7 +5,9 @@
 
 const fs = require('fs');
 const { test, expect } = require('@playwright/test');
-const { attachDiagnostics, createProfile, stubExternal } = require('./helpers');
+const {
+  attachDiagnostics, createProfile, stubExternal, confirmMessage, answerConfirm,
+} = require('./helpers');
 
 const AXE_SOURCE = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -97,11 +99,11 @@ test('A — stamped spend appears in current-month insights and budget actuals',
   await page.evaluate(() => document.dispatchEvent(new Event('vm:transactions-changed')));
 
   await expect(page.locator('#insightMonthLabel')).toBeVisible();
-  await expect(page.locator('#insightTotal')).toContainText('1,500.00');
+  await expect(page.locator('#insightTotal')).toContainText('1,500');
   await expect(page.locator('#insightTop')).toHaveText('Food & dining');
   const legend = page.locator('#insightLegend .legend-row').filter({ hasText: 'Food & dining' });
-  await expect(legend.locator('.legend-amount')).toContainText('1,500.00');
-  await expect(page.locator('#budgetTotalActual')).toContainText('1,500.00');
+  await expect(legend.locator('.legend-amount')).toContainText('1,500');
+  await expect(page.locator('#budgetTotalActual')).toContainText('1,500');
   await expect(page.locator('#budgetMonthLabel')).toBeVisible();
   const body = await page.locator('body').innerText();
   expect(body, 'no false numeric result').not.toContain('NaN');
@@ -152,8 +154,11 @@ test('B — a stamped goal target paces as a real future month', async ({ page }
   const monthsText = await card
     .locator('.pace-metric[data-pace-metric="months"] .pace-metric-value').innerText();
   expect(Number(monthsText.trim()), 'stamped future goal must have months').toBeGreaterThan(0);
+  // The card shows the canonical day in readable form (e.g. 15 Mar 2027).
+  const prettyTarget = await page.evaluate((d) => new Date(d + 'T00:00:00')
+    .toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }), target.day);
   await expect(card.locator('.pace-card-note').first())
-    .toContainText('Target date: ' + target.day);
+    .toContainText('Target date: ' + prettyTarget);
   expect(await page.locator('body').innerText()).not.toContain('NaN');
 
   expect(errors, 'console/page errors').toEqual([]);
@@ -182,14 +187,22 @@ test('C — a stamped report row exports its canonical CSV date', async ({ page 
   });
 
   await page.reload();
-  await expect(page.locator('#reportStatus')).toContainText('1 matching transactions');
+  await expect(page.locator('#reportStatus')).toContainText('1 matching transaction ');
   await expect(page.locator('[data-report-row]')).toHaveCount(1);
-  await expect(page.locator('[data-report-row]').first()).toContainText(day);
+  // On screen the canonical day is readable; the CSV below keeps YYYY-MM-DD.
+  const prettyDay = await page.evaluate((d) => new Date(d + 'T00:00:00')
+    .toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }), day);
+  await expect(page.locator('[data-report-row]').first()).toContainText(prettyDay);
 
   const downloads = watchDownloads(page);
   const [download] = await Promise.all([
     page.waitForEvent('download', { timeout: 10000 }),
-    page.click('#reportExportBtn')
+    (async () => {
+      await page.click('#reportExportBtn');
+      // v103: the plaintext CSV export asks inside the shared dialog first.
+      expect(await confirmMessage(page)).toContain('plaintext');
+      await answerConfirm(page);
+    })()
   ]);
   const csv = fs.readFileSync(await download.path(), 'utf8').replace(/^\uFEFF/, '');
   const row = csv.split(/\r\n/).find((line) => line.includes('Stamped export row'));
@@ -234,8 +247,8 @@ test('D — stamped data stays accessible and local-only at 390px', async ({ pag
   });
 
   await page.reload();
-  await expect(page.locator('#insightTotal')).toContainText('2,000.00');
-  await expect(page.locator('#budgetTotalActual')).toContainText('2,000.00');
+  await expect(page.locator('#insightTotal')).toContainText('2,000');
+  await expect(page.locator('#budgetTotalActual')).toContainText('2,000');
   expect(await page.locator('body').innerText()).not.toContain('NaN');
 
   await audit(page, '390px stamped dashboard');

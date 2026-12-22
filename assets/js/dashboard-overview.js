@@ -49,6 +49,49 @@
     return { assets, liabilities, value: assets - liabilities };
   }
 
+  // Holding value used in net worth: the current value, or the amount invested
+  // while the current value has not been filled in yet (the add form allows ₹0).
+  function holdingValue(holding) {
+    const current = Number(holding && holding.currentValue) || 0;
+    if (current > 0) return current;
+    return Math.max(0, Number(holding && holding.invested) || 0);
+  }
+
+  // Net worth as the headline promises: every asset recorded (accounts and
+  // investments) minus every liability recorded (credit cards and loans).
+  // `netWorth(accounts)` stays accounts-only for liquid-cash consumers.
+  function fullNetWorth(accounts, holdings, loans) {
+    const base = netWorth(accounts);
+    const investments = (Array.isArray(holdings) ? holdings : [])
+      .reduce((sum, h) => sum + holdingValue(h), 0);
+    const loanTotal = (Array.isArray(loans) ? loans : [])
+      .reduce((sum, loan) => sum + Math.max(0, Number(loan && loan.principal) || 0), 0);
+    const assets = base.assets + investments;
+    const liabilities = base.liabilities + loanTotal;
+    return {
+      assets,
+      liabilities,
+      value: assets - liabilities,
+      cash: base.assets,
+      investments,
+      cards: base.liabilities,
+      loans: loanTotal,
+      basis: 'all'
+    };
+  }
+
+  // Month records saved before net worth included investments and loans hold
+  // an accounts-only value. When the person has neither, both definitions
+  // agree and the old months stay usable; otherwise they would draw a false
+  // jump, so only records saved on the full basis are kept.
+  function comparableHistory(history, holdings, loans) {
+    const rows = Array.isArray(history) ? history : [];
+    const hasExtras = (Array.isArray(holdings) && holdings.some((h) => holdingValue(h) > 0))
+      || (Array.isArray(loans) && loans.some((l) => (Number(l && l.principal) || 0) > 0));
+    if (!hasExtras) return rows;
+    return rows.filter((record) => record && record.basis === 'all');
+  }
+
   function flowByMonth(transactions, count, now) {
     const months = lastMonths(count || MONTHS, monthKey(now));
     const totals = Object.fromEntries(months.map((m) => [m, { income: 0, expense: 0 }]));
@@ -93,12 +136,12 @@
   // fewer than two saved months there is no history to draw: carrying today's
   // value backwards would fabricate a flat six-month line. In that case only
   // the live point is returned and the series is flagged as partial.
-  function netWorthSeries(history, accounts, count, now) {
+  function netWorthSeries(history, accounts, count, now, liveWorth) {
     const months = lastMonths(count || MONTHS, monthKey(now));
     const values = netWorthHistoryMap(history);
     const live = {
       month: months[months.length - 1] || monthKey(now),
-      value: netWorth(accounts).value,
+      value: liveWorth && Number.isFinite(liveWorth.value) ? liveWorth.value : netWorth(accounts).value,
       estimated: false,
       live: true
     };
@@ -140,7 +183,8 @@
     const same = existing
       && Number(existing.assets) === worth.assets
       && Number(existing.liabilities) === worth.liabilities
-      && Number(existing.value) === worth.value;
+      && Number(existing.value) === worth.value
+      && (!worth.basis || existing.basis === worth.basis);
     if (same) return null;
     const record = {
       month,
@@ -149,6 +193,7 @@
       value: worth.value,
       recordedAt: new Date(now).toISOString()
     };
+    if (worth.basis) record.basis = worth.basis;
     if (existing && existing.id) record.id = existing.id;
     return record;
   }
@@ -169,9 +214,19 @@
     return principal * rate / (1 - Math.pow(1 + rate, -months));
   }
 
+  // Corpus counted toward FIRE: recorded investments when there are any,
+  // otherwise the corpus typed into the money snapshot. The larger wins so an
+  // older snapshot figure is not silently dropped while holdings are partial.
+  function fireCorpus(snapshot, holdings) {
+    const typed = Number(snapshot && snapshot.corpus) || 0;
+    const recorded = (Array.isArray(holdings) ? holdings : []).reduce((sum, h) => sum + holdingValue(h), 0);
+    return Math.max(typed, recorded);
+  }
+
   function summarize(data, now) {
     const input = data || {};
-    const worth = netWorth(input.accounts);
+    const worth = fullNetWorth(input.accounts, input.holdings, input.loans);
+    const history = comparableHistory(input.netWorthHistory, input.holdings, input.loans);
     const month = monthKey(now);
     const flows = flowByMonth(input.transactions, MONTHS, now);
     const thisFlow = flows.length ? flows[flows.length - 1] : { income: 0, expense: 0, net: 0 };
@@ -205,11 +260,83 @@
       .filter((loan) => (Number(loan && loan.principal) || 0) > 0);
     const emi = loans.reduce((sum, loan) => sum + loanEmi(loan), 0);
 
-    const trend = netWorthSeries(input.netWorthHistory, input.accounts, MONTHS, now);
-    const savedHistory = netWorthHistoryMap(input.netWorthHistory);
+    // The profile baseline holds gross income. Estimate what is actually left
+    // (after estimated tax and saved EMIs) so this matches the Income & tax
+    // card's savings capacity instead of overstating it.
+    if (usedBaseline && flows.length && window.VMFinance && thisFlow.income > 0) {
+      try {
+        const planInputs = (input.planSnapshot && input.planSnapshot.inputs) || {};
+        const tax = window.VMFinance.tax({
+          annualIncome: thisFlow.income * 12,
+          salaried: planInputs.salaried !== false,
+          deductions: planInputs.deductions || {},
+          regime: 'auto'
+        });
+        const netIncome = Number(tax && tax.netMonthly) > 0
+          ? Number(tax.netMonthly)
+          : thisFlow.income - (Number(tax && tax.tax) || 0) / 12;
+        thisFlow.income = netIncome;
+        thisFlow.net = netIncome - thisFlow.expense - emi;
+      } catch (e) { /* keep the simple baseline */ }
+    }
+
+    const trend = netWorthSeries(history, input.accounts, MONTHS, now, worth);
+    const savedHistory = netWorthHistoryMap(history);
     const priorMonth = Array.from(savedHistory.keys()).filter((key) => key < month).sort().pop();
     const hasHistoryBaseline = savedHistory.size >= 2 && Boolean(priorMonth);
     const netWorthDelta = hasHistoryBaseline ? pctChange(worth.value, savedHistory.get(priorMonth)) : null;
+
+    // Savings rate from recorded 3-month cashflow health (preferred), else fall back to this month.
+    let savingsRate = null;
+    let savingsRateLabel = 'From recorded cash flow';
+    if (window.VMCashflowHealth && Array.isArray(input.transactions)) {
+      try {
+        const health = window.VMCashflowHealth.build({ transactions: input.transactions, today: isoDay(now) });
+        if (health && health.savingsRate !== null && health.savingsRate !== undefined) {
+          savingsRate = health.savingsRate;
+          savingsRateLabel = health.complete ? 'Recorded · 3 complete months' : 'Building history';
+        }
+      } catch (e) { /* ignore cashflow health */ }
+    }
+    if (savingsRate === null && thisFlow.income > 0) {
+      savingsRate = Math.round((thisFlow.net / thisFlow.income) * 1000) / 10;
+      savingsRateLabel = usedBaseline ? 'From your profile baseline' : 'This month';
+    } else if (savingsRate === null && thisFlow.income <= 0) {
+      savingsRateLabel = 'Add income to see your rate';
+    }
+
+    // FIRE progress from plan snapshot + goal.
+    let fireProgress = null;
+    let fireYears = null;
+    const snapshot = input.planSnapshot && input.planSnapshot.inputs ? input.planSnapshot.inputs : null;
+    const goal = input.planGoal || {};
+    if (snapshot && window.VMFinance && window.VMPlan) {
+      try {
+        const monthlyIncome = window.VMPlan.savedMonthlyIncome(snapshot);
+        const tax = window.VMFinance.tax({
+          annualIncome: monthlyIncome * 12,
+          salaried: snapshot.salaried !== false,
+          deductions: snapshot.deductions || {},
+          regime: 'auto'
+        });
+        const derivedAge = snapshot.dob ? window.VMPlan.ageFromDob(snapshot.dob) : NaN;
+        const fire = window.VMFinance.fire({
+          currentAge: Number.isFinite(derivedAge) ? derivedAge : (Number(snapshot.age) || 30),
+          targetAge: Number(snapshot.targetAge || goal.targetAge) || 60,
+          monthlyExpenses: Number(snapshot.expenses) || 0,
+          currentCorpus: fireCorpus(snapshot, holdings),
+          inflation: Number(goal.inflation != null ? goal.inflation : 6),
+          expectedReturn: Number(goal.expectedReturn != null ? goal.expectedReturn : 8),
+          swr: Number(goal.swr != null ? goal.swr : 4),
+          lifestyle: goal.lifestyle || 'standard',
+          partTimeIncome: Number(goal.partTimeIncome) || 0
+        });
+        if (fire && fire.targetAtRetirement > 0) {
+          fireProgress = Math.min(999, Math.round((fire.currentCorpus / fire.targetAtRetirement) * 1000) / 10);
+        }
+        fireYears = fire && Number.isFinite(fire.years) ? fire.years : null;
+      } catch (e) { /* ignore fire */ }
+    }
 
     return {
       netWorth: worth,
@@ -226,7 +353,11 @@
       cost: invested,
       portfolioReturn: pctChange(currentValue, invested),
       emi,
-      emiCount: loans.length
+      emiCount: loans.length,
+      savingsRate,
+      savingsRateLabel,
+      fireProgress,
+      fireYears
     };
   }
 
@@ -254,7 +385,7 @@
 
   window.VMOverviewMath = {
     LIABILITY_TYPES, MONTHS, monthKey, shiftMonth, lastMonths,
-    netWorth, flowByMonth, netWorthHistoryMap, monthlyBaseline,
+    netWorth, fullNetWorth, holdingValue, comparableHistory, fireCorpus, flowByMonth, netWorthHistoryMap, monthlyBaseline,
     netWorthSeries, netWorthRecord, pctChange, loanEmi, summarize, sparkPath
   };
 
@@ -317,6 +448,38 @@
       }
     }
 
+    // W4: no trend can be drawn from a single month. Say so plainly, hide the
+    // chart and its period toggles, and do not show invented change figures.
+    function showHistoryStart(message) {
+      // One sentence, one place: the history-start paragraph carries the
+      // message and the trajectory note stays empty so nothing repeats.
+      const note = $('overviewTrajectoryNote');
+      if (note) note.textContent = '';
+      const spark = $('overviewSpark');
+      if (spark) spark.setAttribute('hidden', '');
+      const range = $('overviewTrajectoryRange');
+      if (range) range.hidden = true;
+      const historyStart = $('overviewHistoryStart');
+      if (historyStart) {
+        historyStart.textContent = (message || 'History starts this month.')
+          + ' Net worth is saved once a month on this device; the chart appears once there are two months to compare.';
+        historyStart.hidden = false;
+      }
+      const change = $('overviewChange');
+      if (change) change.hidden = true;
+    }
+
+    function showTrend() {
+      const spark = $('overviewSpark');
+      if (spark) spark.removeAttribute('hidden');
+      const range = $('overviewTrajectoryRange');
+      if (range) range.hidden = false;
+      const historyStart = $('overviewHistoryStart');
+      if (historyStart) historyStart.hidden = true;
+      const change = $('overviewChange');
+      if (change) change.hidden = false;
+    }
+
     function trajectoryAriaLabel(result) {
       const points = Array.isArray(result.points) ? result.points : [];
       const estimated = points.filter((point) => point && point.estimated).length;
@@ -343,6 +506,7 @@
         result = builder({
           history: trajectoryCache.history,
           accounts: trajectoryCache.accounts,
+          liveValue: trajectoryCache.liveValue,
           transactions: trajectoryCache.transactions,
           horizon: trajectoryHorizon
         }, window.VMOverviewMath.monthKey(now));
@@ -354,6 +518,11 @@
         setTrajectoryFallback();
         return;
       }
+      if (result.state === 'one-snapshot' || result.points.length < 2) {
+        showHistoryStart(typeof result.message === 'string' ? result.message.trim() : '');
+        return;
+      }
+      showTrend();
       const paths = sparkPath(result.points);
       $('overviewSparkLine').setAttribute('d', paths.line);
       $('overviewSparkArea').setAttribute('d', paths.area);
@@ -391,7 +560,7 @@
 
     // Deterministic, read-only cards. Uses only the arrays already fetched by
     // refresh(): no DataProvider call, no write, no clock read beyond `now`.
-    function renderNext(accounts, transactions, now) {
+    function renderNext(accounts, transactions, now, lastBackup) {
       const host = $('overviewNextCards');
       const api = window.VMOverviewNext;
       if (!host || !api || typeof api.select !== 'function' || !api.SAFE_HREFS) return;
@@ -405,7 +574,7 @@
         }
       }
       try {
-        const cards = api.select({ accounts, transactions, cashflow }, { today });
+        const cards = api.select({ accounts, transactions, cashflow, lastBackup }, { today });
         if (!Array.isArray(cards)) return;
         const html = [];
         let kept = 0;
@@ -431,18 +600,28 @@
 
     async function refresh() {
       const now = new Date();
-      const [accounts, transactions, holdings, loans, history, baseline] = await Promise.all([
+      const [accounts, transactions, holdings, loans, history, baseline, snapshots, goals] = await Promise.all([
         DataProvider.listAccounts(),
         DataProvider.listTransactions(),
         DataProvider.listHoldings(),
         DataProvider.listLoans(),
         DataProvider.listNetWorthHistory(),
-        DataProvider.getLatestSnapshot()
+        DataProvider.getLatestSnapshot(),
+        DataProvider.listBaselineSnapshots().catch(() => []),
+        DataProvider.listGoals().catch(() => [])
       ]);
-      trajectoryCache = { accounts, transactions, history, now };
+      const planSnapshot = (snapshots && snapshots[0]) || null;
+      const planGoal = (goals || []).find((g) => g.kind === 'fire') || null;
       const info = summarize({
-        accounts, transactions, holdings, loans, netWorthHistory: history, baseline
+        accounts, transactions, holdings, loans, netWorthHistory: history, baseline, planSnapshot, planGoal
       }, now);
+      trajectoryCache = {
+        accounts,
+        transactions,
+        history: comparableHistory(history, holdings, loans),
+        liveValue: info.netWorth.value,
+        now
+      };
 
       // Store one encrypted value per month; the live figure overwrites the
       // current month until the next month begins.
@@ -456,11 +635,27 @@
       }
 
       $('overviewNetWorth').textContent = money(info.netWorth.value);
+      const breakdown = $('overviewNetWorthBreakdown');
+      if (breakdown) {
+        const w = info.netWorth;
+        const hasAny = w.assets || w.liabilities;
+        // Always one line (never toggled hidden) so adding a first record
+        // does not shift everything below the hero.
+        breakdown.hidden = false;
+        breakdown.textContent = hasAny
+          ? 'Assets ' + money(w.assets) + ' (accounts ' + money(w.cash) + ' · investments ' + money(w.investments) + ')'
+            + ' − Liabilities ' + money(w.liabilities) + ' (loans ' + money(w.loans) + ' · cards ' + money(w.cards) + ')'
+          : 'Add accounts, investments or loans to see what makes up your net worth.';
+      }
       $('overviewSaved').textContent = money(info.saved);
+      const savedLabel = $('overviewSavedLabel');
+      if (savedLabel) {
+        savedLabel.textContent = 'Saved this month · ' + (info.usedBaseline ? 'Estimated' : 'Recorded');
+      }
       const savedNote = $('overviewSavedNote');
       if (savedNote) {
         savedNote.hidden = !info.usedBaseline;
-        savedNote.textContent = 'From your profile baseline until you add transactions';
+        savedNote.textContent = 'From your profile baseline (after estimated tax and EMIs) until you add transactions';
       }
       $('overviewInvested').textContent = money(info.invested);
       $('overviewEmi').textContent = money(info.emi);
@@ -476,16 +671,18 @@
         badge.title = 'Change from the previous recorded month';
       }
 
-      $('kpiNetWorth').textContent = money(info.netWorth.value);
-      $('kpiNetWorthDelta').textContent = escapeHtml(
-        'Assets ' + money(info.netWorth.assets) + ' − liabilities ' + money(info.netWorth.liabilities)
-      );
-      $('kpiSavings').textContent = money(info.saved);
-      setDelta(
-        $('kpiSavingsDelta'),
-        info.usedBaseline ? null : info.savingsDelta,
-        info.usedBaseline ? 'From your profile baseline' : 'Income − expenses'
-      );
+      // New W2 KPI strip
+      const kpiSavingsRateEl = $('kpiSavingsRate');
+      const kpiSavingsRateDeltaEl = $('kpiSavingsRateDelta');
+      if (kpiSavingsRateEl) {
+        if (info.savingsRate === null) {
+          kpiSavingsRateEl.textContent = '—';
+          kpiSavingsRateDeltaEl.textContent = info.savingsRateLabel || 'Add income to see your rate';
+        } else {
+          kpiSavingsRateEl.textContent = info.savingsRate + '%';
+          kpiSavingsRateDeltaEl.textContent = info.savingsRateLabel || 'From recorded cash flow';
+        }
+      }
       $('kpiEmiCount').textContent = String(info.emiCount);
       $('kpiEmiDelta').textContent = info.emiCount
         ? money(info.emi) + ' per month'
@@ -494,8 +691,65 @@
         ? '—'
         : (info.portfolioReturn > 0 ? '+' : '') + info.portfolioReturn + '%';
       $('kpiReturnDelta').textContent = info.invested
-        ? money(info.invested) + ' invested'
+        ? money(info.invested) + ' now · ' + money(info.cost) + ' invested'
         : 'No holdings yet';
+      const kpiFireEl = $('kpiFireProgress');
+      const kpiFireDeltaEl = $('kpiFireDelta');
+      if (kpiFireEl) {
+        if (info.fireProgress === null) {
+          kpiFireEl.textContent = '—';
+          kpiFireDeltaEl.textContent = 'Add a money snapshot';
+        } else {
+          kpiFireEl.textContent = info.fireProgress + '%';
+          kpiFireDeltaEl.textContent = info.fireYears != null ? 'Target in ~' + info.fireYears + ' years' : 'Of your FIRE target';
+        }
+      }
+      // Narrative line
+      const narrativeEl = $('overviewNarrative');
+      if (narrativeEl) {
+        const parts = [];
+        if (info.savingsRate !== null) parts.push('Saving ' + info.savingsRate + '%');
+        else parts.push('Savings rate not available yet');
+        if (info.fireProgress !== null && info.fireYears != null) parts.push('FIRE progress ' + info.fireProgress + '% · about ' + info.fireYears + ' years to target');
+        else if (info.fireProgress !== null) parts.push('FIRE progress ' + info.fireProgress + '% of target');
+        else parts.push('add a money snapshot to see FIRE progress');
+        narrativeEl.textContent = parts.join(' · ');
+      }
+
+      // Setup checklist (W3)
+      const setupEl = $('overviewSetup');
+      const nextEl = $('overviewNext');
+      if (setupEl) {
+        const hasAccount = (accounts || []).length > 0;
+        const hasTxn = (transactions || []).some((t) => t && (t.type === 'income' || t.type === 'expense') && Number(t.amount) > 0 && typeof t.date === 'string');
+        const hasSnapshot = !!(planSnapshot && planSnapshot.inputs && (planSnapshot.inputs.income != null || planSnapshot.inputs.expenses != null || planSnapshot.inputs.dob));
+        const hasGoal = !!(planGoal && planGoal.kind === 'fire');
+        const steps = [
+          { key: 'account', done: hasAccount },
+          { key: 'transaction', done: hasTxn },
+          { key: 'snapshot', done: hasSnapshot },
+          { key: 'goal', done: hasGoal }
+        ];
+        const doneCount = steps.filter((s) => s.done).length;
+        const allDone = doneCount === steps.length;
+        setupEl.hidden = allDone;
+        steps.forEach((s) => {
+          const li = setupEl.querySelector('[data-step="' + s.key + '"]');
+          if (!li) return;
+          li.classList.toggle('is-done', s.done);
+          const action = li.querySelector('.setup-step-action');
+          if (action) action.hidden = s.done;
+        });
+        const summary = $('overviewSetupSummary');
+        if (summary) summary.textContent = allDone ? 'All set.' : (doneCount + ' of 4 steps done.');
+      }
+      // "Next on your dashboard" stays useful after setup; it is dismissible
+      // with a local, per-tab preference instead of vanishing on completion.
+      if (nextEl) {
+        let nextDismissed = false;
+        try { nextDismissed = sessionStorage.getItem('vm_next_dismissed') === '1'; } catch (e) { nextDismissed = false; }
+        nextEl.hidden = nextDismissed;
+      }
 
       const paths = sparkPath(info.trend);
       $('overviewSparkLine').setAttribute('d', paths.line);
@@ -505,13 +759,29 @@
           .map((point) => point.month + ' ' + money(point.value)).join(', ')
         : 'Net worth tracking starts this month; monthly history is saved going forward.');
       renderTrajectory();
-      renderNext(accounts, transactions, now);
+      let lastBackup = null;
+      try {
+        const backups = await DataProvider.listSnapshots({ kind: 'backup' });
+        lastBackup = (Array.isArray(backups) ? backups : [])
+          .map((b) => String((b && b.exportedAt) || ''))
+          .filter(Boolean).sort().pop() || null;
+      } catch (e) { lastBackup = null; }
+      renderNext(accounts, transactions, now, lastBackup);
     }
 
     document.addEventListener('vm:transactions-changed', refresh);
     document.addEventListener('vm:holdings-changed', refresh);
+    document.addEventListener('vm:backup-recorded', refresh);
     document.addEventListener('vm:records-changed', refresh);
     if (window.VittiCurrency) window.VittiCurrency.onChange(refresh);
+    const nextDismiss = $('overviewNextDismiss');
+    if (nextDismiss) {
+      nextDismiss.addEventListener('click', () => {
+        try { sessionStorage.setItem('vm_next_dismissed', '1'); } catch (e) { /* file:// */ }
+        const nextEl = $('overviewNext');
+        if (nextEl) nextEl.hidden = true;
+      });
+    }
     await refresh();
   })();
 })();

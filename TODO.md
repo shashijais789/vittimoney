@@ -10,6 +10,15 @@ ACL lock blocked unlink/rename on old `index.html`, `calculators/home-loan/index
 - [ ] After deploy: verify `https://vittimoney.com/` serves the landing page and all pages resolve
 - [ ] Verify OG previews on WhatsApp/Twitter (og:image only works once live on the domain)
 
+## 🗺️ UX implementation plan (5 Dec 2026)
+- [ ] Master plan: `docs/implementation-plan-2026-12-05.md` — all 36 findings from `docs/ux-review-2026-12-03.md` and all 56 findings from `docs/ux-review-2026-12-05.md` mapped to v100–v103, with files, acceptance criteria and tests.
+- [ ] v100 focus: privacy/login copy truth, Overview summary (one net worth + real KPIs + narrative), guided setup progress, estimated vs recorded labels, promoted safe-to-spend, passphrase strength, save semantics (implemented in the working tree).
+- [ ] v101: Money-screen restructure, Planning dependency chain, Planner iframe auto-resize and record hand-off, alert badge, Vault/import cleanup, Records ergonomics.
+  W8 (Money restructure), W9 (Planning dependencies + one-home split for Planner/Planning), W10 (Planner iframe sizing, saved-run hand-off, opt-in snapshot prefill, canonical tool names), W11 (nav alert badge), W12 (imports on Records, one Data health card, vault shortcuts) and W13 (account filter, collapsed filters, 20-row default, rules nudge, report presets, INR-only suffixes, explained Apply redirect) are implemented in the working tree.
+- [ ] v102: one home per concern (Accounts/Records/Vault/Planner), menu grouping, one screen model. W15 (one global footer planning note, one expandable "Why am I seeing this?" per card, dismissible decision prompts) is implemented in the working tree; W14 awaits the B4 decision.
+- [ ] v103: interaction polish — home CTA and hero caption, goal ↔ transaction link, Add-page type chooser, one Settings entry with a dirty-close guard, shared `VMModal.confirm` instead of native dialogs (with a typed-name gate for account deletion), tools filtering above 8 tools. All implemented in the working tree; login profile naming awaits B5.
+- [ ] Owner decisions pending: recovery phrase (B1), change/delete passphrase UI (B2), privacy/login wording (B3), records/vault IA (B4), locked-profile naming (B5).
+
 ## 🔐 Web app — local-first MVP (login + dashboard) — ALL DONE
 - [x] Optional encrypted profile, dashboard, accounts/transactions, export/import, lock
 - [x] "Save to account" bridge from calculators into the dashboard
@@ -58,7 +67,7 @@ Decision details: `PLAN-mobile-sync.md`.
 - [x] Passphrase / recovery-phrase encrypted backup and restore
 - [x] Versioned PBKDF2 (600k new, 100k legacy) with authenticated backup metadata
 - [x] Recurring detection, 90-day forecast and on-device weekly briefing
-- [x] Local in-app alerts for budget pressure, low balance, category spikes and off-pace goals
+- [x] Local in-app alerts for budget pressure, low balance, median-based category spikes and off-pace goals
 - [x] Debt payoff planner with avalanche/snowball and extra-payment scenarios from saved loans
 - [x] Local scenario simulator with return-band fan chart and honest target disclosures
 - [x] India tax planner with old/new regime comparison, 80C/80D/NPS headroom and local what-if
@@ -231,6 +240,42 @@ Decision details: `PLAN-mobile-sync.md`.
       (encrypted) and estimates are for planning, not advice, replacing an overbroad “never leave your
       browser” claim. Copy only: no network, store-schema, pricing or auth change; the standing v64
       static-host/IP caveat still applies.
+
+## 🧭 Product direction (v79–v94 · shipped)
+- [x] Three-destination signed-in workspace (Dashboard, Accounts, Planner) with consistent nav, trust footer, Settings dialog, and Overview as the default landing.
+- [x] Public/default passphrase `00000000` and removal of in-app recovery/deletion UI (final product sign-off still pending).
+- [x] Trusted saved-run links, faster repeat visits via versioned cache-first assets, and trust-footer parity on every signed-in page.
+- [x] In-place Investments/Accounts/Loans `+` overlays with type preselection, exact hash/scroll preservation, and focus return after close or Save.
+- [x] Independent UX/security reviews: modal flow scored 10/10 in scope; security review of auth/session/crypto/backup/import found no concrete defects.
+
+## 🧭 Product direction (v95–v96 · shipped)
+- [x] Keyboard-only focus feedback polish and roadmap history synced through v94.
+- [x] Local encrypted document vault with expiry status, reminder window, encrypted reference/notes, and no file uploads or network calls.
+
+## 🧭 Product direction (v97 · shipped)
+- [x] Honest category-spike alerts: more than 2× the median of the trailing three complete months and at least ₹1,000 above it, with the rule stated in the card disclosure.
+- [x] Expanded transaction check-up disclosure for the 7-day duplicate window, recurring exclusion and 14-day stale rule. No new engine, schema change, upload or analytics event.
+
+## 🧭 Product direction (v98 · shipped)
+- [x] Decision prompts: up to two question-shaped review cards on Overview for a cash-buffer surplus or gap and unused 80C room, each with a Planner deep link and its exact input rows disclosed.
+- [x] Pure selection layer over existing runway and tax results. No duplicate math, schema change, upload, analytics event or advice language; names, notes and ids never reach a prompt.
+
+## 🧭 Product direction (v99 · shipped)
+- [x] Independent UX review triaged end to end in `docs/ux-triage-2026-12-04.md` — every one of 36 items has a fix, keep, defer or owner-sign-off decision.
+- [x] Sign-in redirect reasons, shared login footer, anonymous nav labelled Tools, per-screen dashboard headings, Record-transaction shortcut, Settings deep links that open the editor, Vault Calculators linking to Tools.
+- [x] FIRE Lifestyle/SWR labels and corpus note, Data Check record-count note, required marker on the home-loan First EMI field.
+- [x] Fixed the shared section filter hiding page-owned content, so the Accounts and Planner page headings stay visible inside the container.
+- [x] Full release gate green at v99: static checks, 355 Playwright tests.
+
+## 🧭 Product direction (v100 · in progress, uncommitted working tree)
+- [x] **Save semantics (#23)** — anonymous Save is labelled "Save inputs", signed-in Save "Save run"; a Reset control appears only when inputs are stored and clears them; a reload that restores inputs now says so. Shared in `assets/js/calculator-runs.js`, mirrored on all 12 calculator pages; gate `tests/e2e/calculator-save-semantics.spec.js`.
+- [x] **Privacy/login copy tells the truth (W1)** — removed every stale `00000000` prefill claim (privacy, disclaimer), dropped the unverified mobile-OTP and recovery-promise sentences, and both create and unlock now state that the passphrase encrypts the data and cannot be reset. Gate: `public-pages.spec.js` + `auth.spec.js` (36 passed).
+- [x] **Passphrase strength + consequence (W6)** — the create screen now shows a client-side length/character-class strength band with an `aria-live` text label (colour is never the only cue). Advisory only: it never blocks what the data layer accepts and never stores or sends the secret. Gate: `tests/e2e/passphrase-strength.spec.js` (2) + `auth.spec.js`.
+- [x] **Overview summary (W2)** — one net-worth figure in the hero; the KPI strip now shows four distinct signals (savings rate, active EMIs, portfolio return, FIRE progress) with an `aria-live` narrative line. Gate: `overview-summary.spec.js` + `dashboard-layout.spec.js` + `signed-in-pages.spec.js`.
+- [x] **Guided first run + setup progress (W3)** — the money snapshot opens inline when none exists; Overview shows a four-step checklist derived from real records; passive account/transaction/goal empty states now open the existing forms; "Next on your dashboard" is dismissible with a local preference. Gate: `setup-progress.spec.js`.
+- [x] **Estimated vs recorded, honest first-month history (W4)** — monthly figures are labelled Estimated or Recorded; a single month shows a "History starts this month" note instead of a fake chart and hides the period toggles. Gate: `overview-summary.spec.js` + `networth-trajectory.spec.js`.
+- [x] **Safe to spend this week (W5)** — Money opens with a compact "This week" card above alerts that reuses the 90-day outlook's safe-to-spend and recurring commitments. Gate: `money-screen.spec.js`.
+- [ ] Full v100 plan: `docs/implementation-plan-2026-12-05.md`.
 
 ## 🔜 Next tools (marked "Soon" on the site)
 - (none — all five tools live. Roadmap ideas welcome.)

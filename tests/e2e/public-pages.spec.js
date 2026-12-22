@@ -2,7 +2,9 @@
 // absence of inline scripts and a clean console on every release.
 
 const { test, expect } = require('@playwright/test');
-const { attachDiagnostics, stubExternal, createProfileFromLogin } = require('./helpers');
+const {
+  attachDiagnostics, stubExternal, createProfileFromLogin, confirmMessage, answerConfirm,
+} = require('./helpers');
 
 const PAGES = [
   '/index.html',
@@ -36,15 +38,15 @@ for (const url of PAGES) {
     expect(await page.locator('a[href^="/"], script[src^="/"], link[href^="/"]').count(), `${url} root-absolute links`).toBe(0);
     expect(await page.locator('meta[content^="/"]').count(), `${url} root-absolute meta content`).toBe(0);
 
-    await expect(page.locator('.plan-nav')).toHaveCount(1);
-    await expect(page.locator('.plan-nav .nav-dropdown-trigger')).toBeVisible();
-    const planAfterTools = await page.evaluate(() => {
-      const children = Array.from(document.querySelector('.nav-links').children);
-      const tools = children.find((el) => el.tagName === 'A' && el.textContent.trim() === 'Tools');
-      const plan = children.find((el) => el.classList.contains('plan-nav'));
-      return Boolean(tools && plan && children.indexOf(plan) === children.indexOf(tools) + 1);
-    });
-    expect(planAfterTools, `${url} Plan nav placement`).toBe(true);
+    // Public nav is deliberately small: Tools only, no account links and
+    // no duplicate Plan dropdown. About lives in the footer.
+    await expect(page.locator('.plan-nav')).toHaveCount(0);
+    const tools = page.locator('.nav-primary a[data-vm-nav="top"]').filter({ hasText: 'Tools' });
+    await expect(tools).toHaveCount(1);
+    await expect(tools).toBeVisible();
+    await expect(tools).toHaveAttribute('href', /tools\/index\.html$/);
+    await expect(page.locator('.nav-links a').filter({ hasText: 'About' })).toHaveCount(0);
+    await expect(page.locator('footer a').filter({ hasText: 'About' })).toHaveCount(1);
 
     expect(errors, `${url} console errors`).toEqual([]);
   });
@@ -105,6 +107,67 @@ test('public tools page has no horizontal overflow at 390px', async ({ page }) =
   expect(widths.scrollWidth, `document scrollWidth ${widths.scrollWidth} at 390px`).toBeLessThanOrEqual(widths.innerWidth + 1);
 });
 
+// 12-03 #35: search and category chips are a large-catalogue affordance. The
+// markup ships hidden, so a short list (and a JS-off browser) shows the plain
+// grid; tools-filter.js only reveals the controls past eight tools.
+test('tools filters appear only when the catalogue exceeds eight tools', async ({ page }) => {
+  const errors = attachDiagnostics(page);
+  await stubExternal(page);
+  await page.goto('/tools/index.html');
+
+  const panel = page.locator('[data-tools-filter]');
+  const catalogued = await page.locator('[data-tool-card]').count();
+  expect(catalogued, 'tools catalogue size').toBeGreaterThan(0);
+
+  if (catalogued <= 8) {
+    await expect(panel, 'small catalogue keeps controls hidden').toBeHidden();
+    await expect(page.locator('#toolsSearch')).toBeHidden();
+    await expect(page.locator('.tools-chips')).toBeHidden();
+    await expect(page.locator('[data-tool-card]:visible')).toHaveCount(catalogued);
+  } else {
+    await expect(panel).toBeVisible();
+    await expect(page.locator('#toolsSearch')).toBeVisible();
+  }
+
+  // Grow the catalogue past the threshold and re-run the same script: the
+  // visibility rule is the count, not the page.
+  await page.evaluate(() => {
+    const grid = document.querySelector('.grid');
+    const sample = grid.querySelector('[data-tool-card]');
+    for (let i = 0; i < 9; i += 1) {
+      grid.appendChild(sample.cloneNode(true));
+    }
+    const script = document.createElement('script');
+    script.src = '../assets/js/tools-filter.js';
+    document.head.appendChild(script);
+  });
+
+  await expect(panel).toBeVisible();
+  await expect(page.locator('#toolsSearch')).toBeVisible();
+  await expect(page.locator('#toolsSearch')).toHaveAccessibleName('Search tools');
+  await expect(page.locator('.filter-chip[data-filter="all"]')).toHaveAttribute('aria-pressed', 'true');
+
+  await page.locator('.filter-chip[data-filter="planner"]').click();
+  await expect(page.locator('.filter-chip[data-filter="planner"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.filter-chip[data-filter="all"]')).toHaveAttribute('aria-pressed', 'false');
+  const filtered = await page.locator('[data-tool-card]:visible').evaluateAll(
+    (cards) => cards.map((card) => card.getAttribute('data-cat')));
+  expect(filtered.length).toBeGreaterThan(0);
+  expect(filtered.every((category) => category === 'planner')).toBe(true);
+
+  await page.fill('#toolsSearch', 'fire');
+  await expect(page.locator('[data-tool-card]:visible')).toHaveCount(1);
+  await expect(page.locator('[data-tool-card]:visible h3')).toContainText('FIRE');
+  await expect(page.locator('.tools-filter-status')).toContainText('Showing 1 of');
+
+  await page.fill('#toolsSearch', 'no-tool-matches-this');
+  await expect(page.locator('[data-tool-card]:visible')).toHaveCount(0);
+  await expect(page.locator('.tools-filter-status')).toContainText('Showing 0 of');
+  await expect(page.locator('.group-head:visible')).toHaveCount(0);
+
+  expect(errors).toEqual([]);
+});
+
 test('shareable pages include complete social-preview metadata', async ({ page }) => {
   await stubExternal(page);
   for (const url of [
@@ -147,7 +210,7 @@ test('PWA manifest and home-screen icon are complete', async ({ page }) => {
 
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', 'manifest.webmanifest');
   await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute(
-    'href', 'assets/icon-180.png?v=78');
+    'href', 'assets/icon-180.png?v=99');
 
   const response = await page.request.get('/manifest.webmanifest');
   expect(response.ok(), 'manifest HTTP status').toBe(true);
@@ -173,12 +236,19 @@ test('landing page explains the private workspace and links into it', async ({ p
 
   const cta = page.locator('.hero-cta a');
   await expect(cta).toHaveCount(2);
-  await expect(cta.nth(0)).toContainText('Try a calculator');
-  await expect(cta.nth(0)).toHaveAttribute('href', 'tools/index.html');
-  await expect(cta.nth(1)).toContainText('Create a profile');
-  await expect(cta.nth(1)).toHaveAttribute('href', 'login/index.html');
+  await expect(cta.nth(0)).toContainText('See your money picture');
+  await expect(cta.nth(0)).toHaveAttribute('href', 'login/index.html?mode=create');
+  await expect(cta.nth(1)).toContainText('Try a calculator');
+  await expect(cta.nth(1)).toHaveAttribute('href', 'tools/index.html');
 
-  await expect(page.locator('.hero-sub')).toContainText('Estimates are for planning, not advice.');
+  // The hero mock's ₹ figure is labelled as a sample, not live data.
+  const caption = page.locator('.dash-caption');
+  await expect(caption).toHaveCount(1);
+  await expect(caption).toBeVisible();
+  await expect(caption).toContainText('not live data');
+  await expect(page.locator('.dash-value')).toContainText('₹1,24,500');
+
+  await expect(page.locator('.hero-sub')).toContainText('Estimates are for planning.');
   await expect(page.locator('body')).toContainText('Sample data · Monthly snapshot');
   await expect(page.locator('body')).toContainText('Sample portfolio return');
   await expect(page.locator('body')).toContainText('Illustrative example');
@@ -194,6 +264,31 @@ test('landing page explains the private workspace and links into it', async ({ p
   expect(errors).toEqual([]);
 });
 
+test('homepage primary CTA opens the create form, while direct login shows unlock', async ({ page }) => {
+  const errors = attachDiagnostics(page);
+  await stubExternal(page);
+  await page.goto('/index.html');
+
+  const cta = page.locator('.hero-cta a').filter({ hasText: 'See your money picture' });
+  await expect(cta).toHaveAttribute('href', 'login/index.html?mode=create');
+  await cta.click();
+  await page.waitForURL(/\/login\/index\.html\?mode=create$/);
+  await expect(page.locator('#authCard h1')).toHaveText('Create your profile');
+  await expect(page.locator('#createForm')).toBeVisible();
+  await expect(page.locator('#unlockPass')).toHaveCount(0);
+
+  await page.goto('/login/index.html');
+  await expect(page.locator('#authCard h1')).toHaveText('Welcome back');
+  await expect(page.locator('#unlockPass')).toBeVisible();
+  await expect(page.locator('#createForm')).toHaveCount(0);
+
+  // `mode` is read independently of other query params such as `redirect`.
+  await page.goto('/login/index.html?redirect=%2Ftools%2Findex.html&mode=create');
+  await expect(page.locator('#authCard h1')).toHaveText('Create your profile');
+  await expect(page.locator('#createForm')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('public Tools and About pages describe calculator entries honestly', async ({ page }) => {
   const errors = attachDiagnostics(page);
   await stubExternal(page);
@@ -204,6 +299,33 @@ test('public Tools and About pages describe calculator entries honestly', async 
     await expect(page.locator('body'), `${url} no zero-metadata claim`)
       .not.toContainText('Nothing you type is sent anywhere');
   }
+  expect(errors).toEqual([]);
+});
+
+test('privacy copy never claims a prefilled credential and states the encryption consequence', async ({ page }) => {
+  const errors = attachDiagnostics(page);
+  await stubExternal(page);
+
+  // The hardcoded 00000000 prefill and the mobile-OTP/recovery promises are
+  // gone from the product, so no trust page may still advertise them.
+  const FORBIDDEN = ['00000000', 'prefilled', 'default passphrase', 'mobile otp', 'recovery phrase option', 'recovery phrase mode'];
+  for (const url of ['/privacy.html', '/disclaimer.html']) {
+    await page.goto(url);
+    const copy = (await page.locator('body').textContent()).toLowerCase();
+    for (const phrase of FORBIDDEN) {
+      expect(copy, `${url} must not claim "${phrase}"`).not.toContain(phrase);
+    }
+    expect(copy, `${url} states the encryption consequence`).toContain('cannot reset');
+  }
+
+  // Create and unlock both warn that the passphrase cannot be reset.
+  await page.goto('/login/index.html');
+  await expect(page.locator('#authCard')).toContainText(/cannot reset/i);
+  await page.click('#showCreate');
+  await expect(page.locator('#createForm')).toBeVisible();
+  await expect(page.locator('#authCard')).toContainText(/cannot reset/i);
+  await expect(page.locator('#authCard')).not.toContainText(/default passphrase/i);
+
   expect(errors).toEqual([]);
 });
 
@@ -225,4 +347,28 @@ test('external redirect parameter cannot leave the site', async ({ page }) => {
   await createProfileFromLogin(page, { name: 'Redirect Test', passphrase: '12345678' });
   await page.waitForURL(/\/dashboard\/index\.html/);
   expect(new URL(page.url()).origin).toBe(new URL('/', page.url()).origin);
+});
+
+test('deleting local insights asks inside the shared dialog', async ({ page }) => {
+  const errors = attachDiagnostics(page);
+  await stubExternal(page);
+  await page.goto('/privacy.html');
+  const status = page.locator('#insightsStatus');
+  await expect(status).toContainText('Off.');
+
+  await page.click('#insightsToggleBtn');
+  await expect(status).toContainText('On.');
+
+  // Cancel keeps the local insights and their consent untouched.
+  await page.click('#clearInsightsBtn');
+  expect(await confirmMessage(page))
+    .toBe('Delete all anonymous insights stored on this device?');
+  await answerConfirm(page, { accept: false });
+  await expect(status).toContainText('On.');
+
+  // Accept deletes them and turns the local insight store back off.
+  await page.click('#clearInsightsBtn');
+  await answerConfirm(page);
+  await expect(status).toContainText('Off.');
+  expect(errors).toEqual([]);
 });

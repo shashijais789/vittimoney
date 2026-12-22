@@ -62,7 +62,8 @@ test('dashboard rail labels follow the new section order', async ({ page }) => {
   await createProfile(page);
 
   const links = await page.locator('#dashRail a').allTextContents();
-  expect(links.slice(0, 3)).toEqual(['Net worth', 'Monthly snapshots', 'Setup']);
-  expect(links).toContain('Net worth detail');
+  expect(links.slice(0, 3)).toEqual(['Net worth', 'Monthly snapshots', 'Money snapshot']);
+  expect(links).toContain('Monthly review');
+  expect(links).not.toContain('Net worth detail');
   expect(errors).toEqual([]);
 });

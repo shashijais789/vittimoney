@@ -181,7 +181,7 @@
     let message;
     if (noRecords) message = 'No recorded income or expenses in the last three complete months.';
     else if (!complete) message = 'Building history — ' + coverage + ' of 3 complete months.';
-    else message = 'Based on recorded transactions in three complete months — not advice or a benchmark.';
+    else message = 'Based on recorded transactions in three complete months — descriptive only.';
 
     const nudge = !complete || noRecords || savingsRate === null ? null
       : 'Recorded savings rate is ' + savingsRate + '% across the three complete months.';

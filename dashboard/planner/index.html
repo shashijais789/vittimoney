@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark" data-requires-auth="true">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Planner — VittiMoney</title>
+<meta name="description" content="Plan with the VittiMoney calculators and compare saved runs with your actual finances on this device.">
+<link rel="icon" type="image/svg+xml" href="../../assets/icon.svg">
+<link rel="apple-touch-icon" href="../../assets/icon-180.png?v=99">
+<link rel="stylesheet" href="../../assets/css/base.css?v=99">
+<link rel="stylesheet" href="../../assets/css/app.css?v=99">
+<link rel="stylesheet" href="../../assets/css/page-sections.css?v=99">
+<link rel="stylesheet" href="../../assets/css/planner.css?v=99">
+</head>
+<body data-requires-auth="true" data-page="planner" data-section-base="../">
+
+<nav>
+  <div class="container nav-inner">
+    <a href="../../index.html" class="brand"><span class="brand-mark">v</span>VittiMoney</a>
+    <div class="nav-links">
+      <div class="nav-primary">
+        <a href="../../tools/index.html">Tools</a>
+      </div>
+      <div class="nav-controls"></div>
+    </div>
+  </div>
+</nav>
+
+<main class="container">
+<section class="planner-workspace" data-page-fixed aria-label="Planner calculators">
+  <header class="page-head">
+    <p class="page-eyebrow">VittiMoney · Planner</p>
+    <h1>Planner</h1>
+    <p class="page-sub">Use the same calculators as the public page. Save stores a run on this device so you can compare plans with actuals later.</p>
+  </header>
+
+  <div class="planner-tabs" role="tablist" aria-label="Calculators">
+    <button type="button" role="tab" id="plannerTab-home-loan" aria-controls="plannerFrame" aria-selected="true" tabindex="0" data-tool="home-loan">Home Loan Calculator</button>
+    <button type="button" role="tab" id="plannerTab-other-loan" aria-controls="plannerFrame" aria-selected="false" tabindex="-1" data-tool="other-loan">Other Loan Calculator</button>
+    <button type="button" role="tab" id="plannerTab-income-tax" aria-controls="plannerFrame" aria-selected="false" tabindex="-1" data-tool="income-tax">Income Tax Calculator</button>
+    <button type="button" role="tab" id="plannerTab-sip-goal" aria-controls="plannerFrame" aria-selected="false" tabindex="-1" data-tool="sip-goal">SIP Goal Planner</button>
+    <button type="button" role="tab" id="plannerTab-ppf" aria-controls="plannerFrame" aria-selected="false" tabindex="-1" data-tool="ppf">PPF Calculator</button>
+    <button type="button" role="tab" id="plannerTab-fire-number" aria-controls="plannerFrame" aria-selected="false" tabindex="-1" data-tool="fire-number">FIRE Number Calculator</button>
+  </div>
+
+  <p id="plannerFrameError" class="planner-frame-error" role="alert" hidden>That calculator could not be opened. Please try again or choose another calculator.</p>
+
+  <iframe id="plannerFrame" title="Calculator" role="tabpanel" tabindex="0" aria-labelledby="plannerTab-home-loan"></iframe>
+
+  <div class="planner-handoff" id="plannerHandoff" hidden aria-live="polite">
+    <p class="planner-handoff-text" id="plannerHandoffText"></p>
+    <div class="planner-handoff-actions">
+      <a class="outline" id="plannerHandoffLink" href="#" hidden></a>
+      <button class="outline" id="plannerHandoffGoal" type="button" hidden></button>
+      <button class="planner-handoff-dismiss" id="plannerHandoffDismiss" type="button">Not now</button>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="container footer-inner">
+    <div class="footer-top">
+      <span class="foot-links"><a href="../../about/index.html">About</a> · <a href="../../disclaimer.html">Disclaimer</a> · <a href="../../privacy.html">Privacy</a> · <a href="../../terms.html">Terms</a></span>
+      <span>vittimoney.com · &copy; 2026 VittiMoney</span>
+    </div>
+    <p class="foot-note">Estimates are for planning, not financial advice.</p>
+  </div>
+</footer>
+
+<script src="../../assets/js/theme.js"></script>
+<script src="../../assets/js/currency.js"></script>
+<script src="../../assets/js/store.js?v=99"></script>
+<script src="../../assets/js/crypto.js"></script>
+<script src="../../assets/js/auth.js?v=99"></script>
+<script src="../../assets/js/analytics.js?v=99"></script>
+<script src="../../assets/js/data-provider.js?v=99"></script>
+<script src="../../assets/js/finance.js?v=99"></script>
+<script src="../../assets/js/allocation-check.js?v=99"></script>
+<script src="../../assets/js/dashboard-allocation.js?v=99"></script>
+<script src="../../assets/js/calendar-day.js?v=99"></script>
+<script src="../../assets/js/cashflow-forecast.js?v=99"></script>
+<script src="../../assets/js/dashboard-cashflow.js?v=99"></script>
+<script src="../../assets/js/plan.js?v=99"></script>
+<script src="../../assets/js/session-guard.js?v=99"></script>
+<script src="../../assets/js/app.js?v=99"></script>
+<script src="../../assets/js/sw-register.js?v=99"></script>
+<script src="../../assets/js/dashboard-sections.js?v=99"></script>
+<script src="../../assets/js/dashboard-sections-init.js?v=99"></script>
+<script src="../../assets/js/modal.js?v=99"></script>
+<script src="../../assets/js/net-worth-trajectory.js?v=99"></script>
+<script src="../../assets/js/cashflow-health.js?v=99"></script>
+<script src="../../assets/js/overview-next.js?v=99"></script>
+<script src="../../assets/js/dashboard-overview.js?v=99"></script>
+<script src="../../assets/js/budget-baseline.js?v=99"></script>
+<script src="../../assets/js/dashboard-budget.js?v=99"></script>
+<script src="../../assets/js/dashboard-budget-baseline.js?v=99"></script>
+<script src="../../assets/js/dashboard-insights.js?v=99"></script>
+<script src="../../assets/js/dashboard.js?v=99"></script>
+<script src="../../assets/js/dashboard-records.js?v=99"></script>
+<script src="../../assets/js/alerts.js?v=99"></script>
+<script src="../../assets/js/dashboard-alerts.js?v=99"></script>
+<script src="../../assets/js/transaction-checkup.js?v=99"></script>
+<script src="../../assets/js/dashboard-checkup.js?v=99"></script>
+<script src="../../assets/js/dashboard-cashflow-health.js?v=99"></script>
+<script src="../../assets/js/data-check.js?v=99"></script>
+<script src="../../assets/js/dashboard-data-check.js?v=99"></script>
+<script src="../../assets/js/document-reminders.js?v=99"></script>
+<script src="../../assets/js/dashboard-document-vault.js?v=99"></script>
+<script src="../../assets/js/backup-check.js?v=99"></script>
+<script src="../../assets/js/dashboard-backup-check.js?v=99"></script>
+<script src="../../assets/js/debt-planner.js?v=99"></script>
+<script src="../../assets/js/dashboard-debt.js?v=99"></script>
+<script src="../../assets/js/dashboard-holdings.js?v=99"></script>
+<script src="../../assets/js/statement-parsers.js?v=99"></script>
+<script src="../../assets/js/statement-pdf.js?v=99"></script>
+<script src="../../assets/js/category-rules.js?v=99"></script>
+<script src="../../assets/js/statement-import.js?v=99"></script>
+<script src="../../assets/js/dashboard-plan.js?v=99"></script>
+<script src="../../assets/js/calculator-runs.js?v=99"></script>
+<script src="../../assets/js/account-tools.js?v=99"></script>
+<script src="../../assets/js/scenario-simulator.js?v=99"></script>
+<script src="../../assets/js/dashboard-scenario.js?v=99"></script>
+<script src="../../assets/js/tax-planner.js?v=99"></script>
+<script src="../../assets/js/dashboard-tax.js?v=99"></script>
+<script src="../../assets/js/goal-pace.js?v=99"></script>
+<script src="../../assets/js/dashboard-pace.js?v=99"></script>
+<script src="../../assets/js/report-builder.js?v=99"></script>
+<script src="../../assets/js/dashboard-reports.js?v=99"></script>
+<script src="../../assets/js/dashboard-rules.js?v=99"></script>
+<script src="../../assets/js/household-merge.js?v=99"></script>
+<script src="../../assets/js/dashboard-household.js?v=99"></script>
+<script src="../../assets/js/planner-tabs.js?v=99"></script>
+</body>
+</html>

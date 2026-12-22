@@ -436,7 +436,8 @@ const amountInput = document.getElementById('amount');
         return;
       }
       if (!startDateVal) {
-        errorDiv.textContent = 'Please select a start date.';
+        errorDiv.textContent = 'Select your first EMI date.';
+        startDateInput.focus();
         return;
       }
 

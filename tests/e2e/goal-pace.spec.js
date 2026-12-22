@@ -173,7 +173,7 @@ test('seeded goals and cash accounts show pacing, runway and notes', async ({ pa
   await expect(disclosure).toContainText('Nothing is uploaded');
   await expect(disclosure).toContainText('not guarantees');
   await expect(disclosure).toContainText('not investment');
-  await expect(disclosure).toContainText('not financial advice');
+  await expect(disclosure).not.toContainText('not financial advice');
   await expect(page.locator('#paceResults')).not.toContainText(/PAN|Aadhaar/);
   await expect(page.locator('#paceError')).toBeEmpty();
   expect(errors).toEqual([]);
@@ -334,4 +334,81 @@ test('goal pace stays within the viewport at 390px', async ({ page }) => {
   expect(errors).toEqual([]);
 
   await audit(page, 'goal pace at 390px');
+});
+
+test('a transaction can be marked towards a goal, stored encrypted only', async ({ page }) => {
+  const errors = attachDiagnostics(page);
+  await createProfile(page);
+  const goalId = await page.evaluate(async () => {
+    await DataProvider.saveAccount({ name: 'Salary account', type: 'bank', balance: 100000 });
+    const goal = await DataProvider.saveGoal({
+      kind: 'target',
+      name: 'New laptop',
+      targetAmount: 120000,
+      saved: 0,
+      targetDate: '2027-12-31',
+      monthlyContribution: 5000
+    });
+    return goal.id;
+  });
+  await page.reload();
+
+  // The goals list feeds the optional "Towards goal" select on the form.
+  await page.click('#addTxBtn');
+  const option = page.locator('#txGoal option').filter({ hasText: 'New laptop' });
+  await expect(option).toHaveCount(1);
+  await expect(option).toHaveAttribute('value', goalId);
+  await page.fill('#txAmount', '5000');
+  await page.fill('#txNote', 'Laptop top-up');
+  await page.selectOption('#txGoal', goalId);
+  await page.click('#saveTxBtn');
+
+  const row = page.locator('.tx-row').filter({ hasText: 'Laptop top-up' });
+  await expect(row.locator('.tx-goal')).toHaveText('→ New laptop');
+
+  // The link is inside the encrypted blob: only envelope metadata is visible.
+  const raw = await page.evaluate(async () => {
+    const records = await Store.getAll('transactions');
+    return records.map((record) => ({
+      keys: Object.keys(record).sort(),
+      cipherBytes: Array.from(record.ct || []).length
+    }));
+  });
+  expect(raw).toHaveLength(1);
+  expect(raw[0].keys).toEqual(['ct', 'id', 'iv', 'profileId']);
+  expect(raw[0].cipherBytes).toBeGreaterThan(0);
+
+  // Reload and edit keep the link; the stored record carries it.
+  await page.reload();
+  await expect(page.locator('.tx-row').filter({ hasText: 'Laptop top-up' })
+    .locator('.tx-goal')).toHaveText('→ New laptop');
+  await page.locator('.tx-row').filter({ hasText: 'Laptop top-up' })
+    .getByRole('button', { name: /Edit transaction/ }).click();
+  await expect(page.locator('#txGoal')).toHaveValue(goalId);
+  await page.fill('#txAmount', '6000');
+  await page.click('#saveTxBtn');
+  // The save adjusts the account balance first, then writes the record; wait
+  // for the re-rendered row before reading storage.
+  await expect(page.locator('.tx-row').filter({ hasText: 'Laptop top-up' }))
+    .toContainText('6,000');
+  const linked = await page.evaluate(async () => {
+    const list = await DataProvider.listTransactions();
+    return list.map((txn) => ({ amount: txn.amount, linked: Boolean(txn.goalId) }));
+  });
+  expect(linked).toEqual([{ amount: 6000, linked: true }]);
+
+  // Editing to "None" removes the link instead of leaving a dangling id.
+  await page.locator('.tx-row').filter({ hasText: 'Laptop top-up' })
+    .getByRole('button', { name: /Edit transaction/ }).click();
+  await page.selectOption('#txGoal', '');
+  await page.click('#saveTxBtn');
+  await expect(page.locator('.tx-row').filter({ hasText: 'Laptop top-up' })
+    .locator('.tx-goal')).toHaveCount(0);
+  expect(await page.evaluate(async () => {
+    const list = await DataProvider.listTransactions();
+    return list.map((txn) => Boolean(txn.goalId));
+  })).toEqual([false]);
+
+  await audit(page, 'transaction goal link');
+  expect(errors).toEqual([]);
 });

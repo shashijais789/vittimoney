@@ -4,7 +4,9 @@
 
 const fs = require('fs');
 const { test, expect } = require('@playwright/test');
-const { attachDiagnostics, createProfile, stubExternal } = require('./helpers');
+const {
+  attachDiagnostics, createProfile, stubExternal, confirmMessage, answerConfirm,
+} = require('./helpers');
 
 const AXE_SOURCE = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 const EMPTY = 'No rules yet. Add a rule to suggest categories from statement text.';
@@ -29,30 +31,6 @@ async function audit(page, label) {
     )).join(' | ')
   )).join('\n');
   expect(summary, label + ' accessibility violations:\n' + summary).toBe('');
-}
-
-// attachDiagnostics() auto-accepts dialogs; these tests own their confirmations
-// so the cancel path can be exercised explicitly.
-function watchDialogs(page) {
-  const messages = [];
-  let accept = false;
-  let notify = null;
-  page.removeAllListeners('dialog');
-  page.on('dialog', async (dialog) => {
-    messages.push(dialog.message());
-    if (notify) {
-      const resolve = notify;
-      notify = null;
-      resolve();
-    }
-    if (accept) await dialog.accept();
-    else await dialog.dismiss();
-  });
-  return {
-    messages,
-    acceptNext() { accept = true; },
-    next() { return new Promise((resolve) => { notify = resolve; }); }
-  };
 }
 
 async function spyOnWrites(page) {
@@ -225,26 +203,21 @@ test('delete confirms first and cancelling writes nothing', async ({ page }) => 
   await saveRule(page, { pattern: 'Salary credit' });
   await expect(page.locator('.rule-item')).toHaveCount(1);
 
-  const dialogs = watchDialogs(page);
   await spyOnWrites(page);
 
-  const cancelled = dialogs.next();
   await page.locator('[data-rule-delete]').click();
-  await cancelled;
-  expect(dialogs.messages[0]).toContain('Delete this');
+  expect(await confirmMessage(page)).toContain('Delete this');
+  await answerConfirm(page, { accept: false });
   await expect(page.locator('.rule-item')).toHaveCount(1);
   expect(await page.evaluate(() => window.__ruleWriteCalls),
     'a cancelled delete must not write').toEqual([]);
 
-  dialogs.acceptNext();
-  const accepted = dialogs.next();
   await page.locator('[data-rule-delete]').click();
-  await accepted;
+  await answerConfirm(page);
   await expect(page.locator('.rule-item')).toHaveCount(0);
   await expect(page.locator('#ruleList .empty-state')).toHaveText(EMPTY);
   await expect(page.locator('#ruleStatus')).toHaveText('Rule deleted · local only');
   await expect(page.locator('#ruleError')).toBeEmpty();
-  expect(dialogs.messages).toHaveLength(2);
   expect(await page.evaluate(() => window.__ruleWriteCalls))
     .toEqual(['deleteCategoryRule']);
   expect(await savedRules(page)).toEqual([]);

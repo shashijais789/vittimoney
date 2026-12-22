@@ -1,12 +1,13 @@
 // Security regressions for marker-less profiles: a lost KDF marker must not
-// make recovery phrases or encrypted backups unusable, and a failed secret
-// must never write a marker. New profiles use VMCrypto.currentKdfParams()
+// make encrypted backups or the API-level recovery unlock unusable, and a
+// failed secret must never write a marker. The recovery UI is gone; these
+// tests call DataProvider directly. New profiles use VMCrypto.currentKdfParams()
 // (v2 / 600000), while genuinely old profiles still use legacy (v1 / 100000).
 
 const fs = require('fs');
 const { test, expect } = require('@playwright/test');
 const {
-  PROFILE, attachDiagnostics, stubExternal, createProfile, lockToLogin, showAllScreens,
+  PROFILE, attachDiagnostics, createProfile, lockToLogin,
 } = require('./helpers');
 
 const AXE_SOURCE = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
@@ -27,47 +28,6 @@ async function audit(page, label) {
     )).join(' | ')
   )).join('\n');
   expect(summary, label + ' accessibility violations:\n' + summary).toBe('');
-}
-
-// helpers.createProfile performs the mandatory recovery confirmation but does
-// not return the phrase. Recovery tests need the one-time words, so mirror the
-// same flow and return them.
-async function createProfileWithPhrase(page, opts = {}) {
-  const { name = PROFILE.name, passphrase = PROFILE.passphrase } = opts;
-  await stubExternal(page);
-  await page.goto('/login/index.html');
-  await expect(page.locator('#unlockPass')).toBeVisible();
-  await page.click('#showCreate');
-  await expect(page.locator('#createForm')).toBeVisible();
-  await page.fill('#newName', name);
-  await page.fill('#newPass', passphrase);
-  await page.fill('#newPass2', passphrase);
-  await page.click('#createBtn');
-  await expect(page.locator('#recoveryPhrase')).toBeVisible();
-  const phrase = (await page.locator('#recoveryPhrase').inputValue()).trim();
-  const words = phrase.split(/\s+/);
-  expect(words).toHaveLength(24);
-  for (let i = 1; i <= 3; i++) {
-    const label = await page.locator(`label[for="verifyWord${i}"]`).textContent();
-    const match = /Word\s+(\d+)/.exec(label || '');
-    expect(match, `word field ${i} must name a position`).not.toBeNull();
-    const position = Number(match[1]);
-    expect(position).toBeGreaterThanOrEqual(1);
-    expect(position).toBeLessThanOrEqual(words.length);
-    await page.fill(`#verifyWord${i}`, words[position - 1]);
-  }
-  await page.check('#savedAck');
-  await page.click('#recoveryContinueBtn');
-  await expect(page.locator('#onboardingForm')).toBeVisible();
-  await page.fill('#onIncome', '100000');
-  await page.fill('#onDob', '1990-01-01');
-  await page.fill('#onExpenses', '40000');
-  await page.click('#onboardingBtn');
-  await page.waitForURL(/\/dashboard\/index\.html/);
-  await expect(page.locator('#welcomeTitle')).toHaveText('Hi, ' + name);
-  // This local wrapper creates the phrase; legacy suites still need all views.
-  await showAllScreens(page);
-  return phrase;
 }
 
 async function stripKdfMarker(page) {
@@ -133,9 +93,9 @@ test('marker-less passphrase unlock repairs KDF and keeps encrypted backups rest
   expect(errors).toEqual([]);
 });
 
-test('marker-less recovery unlock repairs KDF with the winning params', async ({ page }) => {
+test('API recovery unlock on a marker-less profile repairs KDF with the winning params', async ({ page }) => {
   const errors = attachDiagnostics(page);
-  const phrase = await createProfileWithPhrase(page, { name: 'Recovery Repair' });
+  const phrase = await createProfile(page, { name: 'Recovery Repair', capturePhrase: true });
   const profileId = await page.evaluate(async () => {
     await DataProvider.saveAccount({ name: 'Recovery Repair Account', balance: '2222' });
     return DataProvider.getSession().id;
@@ -143,13 +103,20 @@ test('marker-less recovery unlock repairs KDF with the winning params', async ({
   await stripKdfMarker(page);
 
   await lockToLogin(page);
-  await page.click('#unlockModeToggle');
-  await expect(page.locator('#unlockRecovery')).toBeVisible();
-  await expect(page.locator('#unlockPassGroup')).toBeHidden();
-  await audit(page, 'login recovery mode');
-  await page.fill('#unlockRecovery', phrase.toUpperCase().replace(/\s+/g, '   '));
-  await page.click('#unlockBtn');
-  await page.waitForURL(/\/dashboard\/index\.html/);
+  await expect(page.locator('#unlockPass')).toBeVisible();
+  await expect(page.locator('#unlockModeToggle')).toHaveCount(0);
+  await audit(page, 'login unlock');
+  const result = await page.evaluate(async (secret) => {
+    const profiles = await DataProvider.listProfiles();
+    try {
+      await DataProvider.unlockWithRecovery(profiles[0], secret);
+      return 'ok';
+    } catch (e) {
+      return e.message;
+    }
+  }, phrase.toUpperCase().replace(/\s+/g, '   '));
+  expect(result).toBe('ok');
+  await page.goto('/dashboard/index.html');
   await expect(page.locator('#welcomeTitle')).toHaveText('Hi, Recovery Repair');
 
   const state = await page.evaluate(async (id) => ({
@@ -181,18 +148,24 @@ test('a wrong passphrase on a marker-less profile writes no KDF marker', async (
   expect(errors).toEqual([]);
 });
 
-test('a wrong recovery phrase on a marker-less profile writes no KDF marker', async ({ page }) => {
+test('a wrong API recovery phrase on a marker-less profile writes no KDF marker', async ({ page }) => {
   const errors = attachDiagnostics(page);
-  const phrase = await createProfileWithPhrase(page, { name: 'Wrong Recovery Repair' });
+  const phrase = await createProfile(page, { name: 'Wrong Recovery Repair', capturePhrase: true });
   const profileId = await stripKdfMarker(page);
 
   await lockToLogin(page);
-  await page.click('#unlockModeToggle');
   const words = phrase.split(/\s+/);
   words[0] = words[0] === 'able' ? 'acid' : 'able';
-  await page.fill('#unlockRecovery', words.join(' '));
-  await page.click('#unlockBtn');
-  await expect(page.locator('#unlockError')).toHaveText('Incorrect recovery phrase.');
+  const message = await page.evaluate(async (secret) => {
+    const profiles = await DataProvider.listProfiles();
+    try {
+      await DataProvider.unlockWithRecovery(profiles[0], secret);
+      return 'no error thrown';
+    } catch (e) {
+      return e.message;
+    }
+  }, words.join(' '));
+  expect(message).toBe('Incorrect recovery phrase.');
 
   const state = await profileState(page, profileId);
   expect(state.kdf).toBeUndefined();

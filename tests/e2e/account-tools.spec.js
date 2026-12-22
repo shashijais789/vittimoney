@@ -2,7 +2,9 @@
 // saved runs are actionable, and focused add pages write to the dashboard.
 
 const { test, expect } = require('@playwright/test');
-const { attachDiagnostics, createProfile, stubExternal } = require('./helpers');
+const {
+  attachDiagnostics, createProfile, stubExternal, answerConfirm,
+} = require('./helpers');
 
 async function saveFireRun(page, { age = '33', retire = '47', expenses = '72000' } = {}) {
   await page.goto('/calculators/fire-number/index.html');
@@ -20,7 +22,7 @@ test('public tools stay anonymous while account pages redirect to login', async 
 
   await page.goto('/tools/index.html');
   await expect(page.locator('h1')).toHaveText('Tools');
-  await expect(page.locator('.account-crosslink a').first()).toHaveAttribute('href', '../dashboard/tools/index.html');
+  await expect(page.locator('.account-crosslink a').first()).toHaveAttribute('href', '../dashboard/planner/index.html');
 
   await page.goto('/calculators/fire-number/index.html');
   await expect(page.locator('#calculate')).toBeVisible();
@@ -55,9 +57,11 @@ test('signed-in hub lists all six tools and the Plan menu links to My tools', as
     .toHaveText('Applies to plan');
   await expect(page.locator('.card .status-pill', { hasText: /^Saved$/ })).toHaveCount(0);
 
-  await page.click('.plan-nav .nav-dropdown-trigger');
-  await expect(page.locator('#planMenu')).toBeVisible();
-  await expect(page.locator('#planMenu a', { hasText: 'My tools' })).toHaveAttribute('href', /(?:^|\/)dashboard\/tools\/index\.html$/);
+  await expect(page.locator('.plan-nav')).toHaveCount(0);
+  await expect(page.locator('.nav-primary a[data-vm-nav="top"]').filter({ hasText: 'Dashboard' })).toBeVisible();
+  await expect(page.locator('.nav-primary a[data-vm-nav="top"]').filter({ hasText: 'Accounts' })).toBeVisible();
+  await expect(page.locator('.nav-primary a[data-vm-nav="top"]').filter({ hasText: 'Planner' }))
+    .toHaveAttribute('href', /dashboard\/planner\/index\.html$/);
   expect(errors).toEqual([]);
 });
 
@@ -82,6 +86,36 @@ test('saved runs open again with their inputs prefilled', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('unknown saved-run tools render inert without off-site links', async ({ page }) => {
+  const errors = attachDiagnostics(page);
+  await createProfile(page);
+  await page.evaluate(async () => {
+    await DataProvider.saveRun({
+      tool: '//evil.example',
+      createdAt: '2026-11-28T09:00:00.000Z',
+      inputs: {},
+      outputs: { total: 1000 }
+    });
+    await DataProvider.saveRun({
+      tool: 'https://evil.example',
+      createdAt: '2026-11-28T10:00:00.000Z',
+      inputs: {},
+      outputs: { total: 2000 }
+    });
+  });
+
+  await page.goto('/dashboard/tools/index.html');
+  await expect(page.locator('#hubRuns [data-run-id]')).toHaveCount(2);
+  for (const row of await page.locator('#hubRuns [data-run-id]').all()) {
+    await expect(row.locator('strong')).toHaveText('Calculator');
+    await expect(row.locator('a[href]')).toHaveCount(0);
+    await expect(row.locator('[data-apply-run]')).toHaveCount(0);
+    await expect(row).not.toContainText('evil.example');
+  }
+  await expect(page.locator('#hubRuns a[href*="evil.example"]')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test('saved runs can be applied and deleted without affecting other runs', async ({ page }) => {
   const errors = attachDiagnostics(page);
   await createProfile(page);
@@ -96,6 +130,7 @@ test('saved runs can be applied and deleted without affecting other runs', async
 
   const fireRow = page.locator('#planRuns [data-run-id]').filter({ hasText: 'FIRE number' });
   await fireRow.locator('[data-apply-run]').click();
+  await answerConfirm(page);
   await expect(page.locator('#runsStatus')).toContainText('FIRE number applied to your plan');
 
   await page.reload();
@@ -168,7 +203,7 @@ test('home loan add page writes a loan and returns to the dashboard', async ({ p
   const errors = attachDiagnostics(page);
   await createProfile(page);
 
-  await page.locator('a[aria-label="Add home loan on a focused page"]').click();
+  await page.goto('/dashboard/add/index.html?type=home-loan');
   await expect(page).toHaveURL(/\/dashboard\/add\/index\.html\?type=home-loan/);
   await expect(page.locator('#addTitle')).toHaveText('Add Home loan');
 

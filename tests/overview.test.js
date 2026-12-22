@@ -190,7 +190,9 @@
       holdings: [{ invested: 100000, currentValue: 125000 }],
       loans: [{ principal: 100000, annualRate: 0, monthsRemaining: 10 }]
     }, now);
-    eq(info.netWorth.value, 180000);
+    // 2026-12-22 review (B1): net worth = accounts 1,80,000 + holdings
+    // 1,25,000 − loan 1,00,000. Accounts-only was the headline bug.
+    eq(info.netWorth.value, 205000);
     eq(info.saved, 110000);
     eq(info.emiCount, 1);
     near(info.emi, 10000, 0.01);
@@ -238,6 +240,49 @@
     eq(two.trend[two.trend.length - 2].value, 100000);
     eq(two.hasHistoryBaseline, true);
     return eq(two.netWorthDelta, 20);
+  });
+
+  check('fullNetWorth adds investments and subtracts loans and cards', function () {
+    const w = M.fullNetWorth(
+      [{ type: 'bank', balance: 245000 }, { type: 'cash', balance: 4000 }, { type: 'credit', balance: -18000 }],
+      [{ invested: 300000, currentValue: 362000 }, { invested: 520000, currentValue: 0 }],
+      [{ principal: 4200000 }, { principal: 0 }]
+    );
+    eq(w.cash, 249000);
+    eq(w.investments, 882000);
+    eq(w.cards, 18000);
+    eq(w.loans, 4200000);
+    eq(w.basis, 'all');
+    return eq(w.value, 249000 + 882000 - 18000 - 4200000);
+  });
+
+  check('summarize headline net worth includes holdings and loans', function () {
+    const info = M.summarize({
+      accounts: [{ type: 'bank', balance: 100000 }],
+      holdings: [{ invested: 50000, currentValue: 60000 }],
+      loans: [{ principal: 30000, monthlyEmi: 1000 }]
+    }, now);
+    return eq(info.netWorth.value, 130000);
+  });
+
+  check('comparableHistory drops accounts-only months once holdings or loans exist', function () {
+    const history = [{ month: '2026-09', value: 1 }, { month: '2026-10', value: 2, basis: 'all' }];
+    eq(M.comparableHistory(history, [], []).length, 2);
+    eq(M.comparableHistory(history, [{ currentValue: 10 }], []).length, 1);
+    return eq(M.comparableHistory(history, [], [{ principal: 5 }])[0].month, '2026-10');
+  });
+
+  check('fireCorpus counts recorded investments, keeping a larger typed corpus', function () {
+    eq(M.fireCorpus({ corpus: 0 }, [{ currentValue: 882000 }]), 882000);
+    eq(M.fireCorpus({ corpus: 1000000 }, [{ currentValue: 882000 }]), 1000000);
+    return eq(M.fireCorpus(null, []), 0);
+  });
+
+  check('netWorthRecord rewrites a same-value month saved without the full basis', function () {
+    const worth = { assets: 10, liabilities: 0, value: 10, basis: 'all' };
+    const rec = M.netWorthRecord([{ month: '2026-11', id: 'x', assets: 10, liabilities: 0, value: 10 }], worth, now);
+    eq(rec.basis, 'all');
+    return eq(M.netWorthRecord([{ month: '2026-11', assets: 10, liabilities: 0, value: 10, basis: 'all' }], worth, now), null);
   });
 
   check('empty data produces no fabricated history', function () {

@@ -7,7 +7,7 @@ const { test, expect } = require('@playwright/test');
 const { attachDiagnostics, createProfile, stubExternal } = require('./helpers');
 
 const ASSUMED_NOTE = 'Assumed example — edit to your own rate. VittiMoney does not supply a current or official rate.';
-const RESULTS_NOTE = 'Based only on the rate you entered above; not a current-rate quote, not advice.';
+const RESULTS_NOTE = 'Based only on the rate you entered above; not a current-rate quote.';
 
 function watchRequests(page) {
   const requests = [];

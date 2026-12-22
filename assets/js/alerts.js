@@ -20,6 +20,19 @@
     return '₹' + Math.round(Number.isFinite(number) ? number : 0).toLocaleString('en-IN');
   }
 
+  // Median is robust to one unusually large historic month, unlike a mean.
+  function median(values) {
+    const sorted = (Array.isArray(values) ? values : [])
+      .map((value) => Number(value))
+      .filter((value) => Number.isFinite(value))
+      .sort((a, b) => a - b);
+    if (!sorted.length) return 0;
+    const middle = Math.floor(sorted.length / 2);
+    return sorted.length % 2 === 1
+      ? sorted[middle]
+      : (sorted[middle - 1] + sorted[middle]) / 2;
+  }
+
   // Invalid or hostile thresholds fall back rather than silently skewing advice.
   function optionNumber(options, key, fallback, min, max, integer) {
     const raw = options ? options[key] : undefined;
@@ -164,45 +177,46 @@
     for (const key of Object.keys(current)) {
       const now = Number(current[key]);
       if (!Number.isFinite(now) || now <= 0) continue;
-      let sum = 0;
-      let withSpend = 0;
-      for (const totals of previous) {
-        const value = Number(totals && totals[key]) || 0;
-        if (value > 0) withSpend += 1;
-        sum += Math.max(0, value);
-      }
-      // Compare against months that actually had spend. Averaging empty months
-      // in would manufacture a low baseline and flag a real decrease as a spike.
-      if (!withSpend) continue;
-      const average = sum / withSpend;
-      if (!(average > 0)) continue;
-      const ratio = now / average;
-      const delta = now - average;
-      if (!(ratio >= spikeRatio) || !(delta >= minSpikeAmount)) continue;
-      candidates.push({ key, label: String(labels[key] || key), current: now, average, ratio, delta });
+      // Zero-spend months stay in the window: a median over three complete
+      // months is robust to one outlier month and avoids claiming a spike when
+      // there is not enough history to establish a typical level.
+      const monthly = previous.map(function (totals) {
+        return Math.max(0, Number(totals && totals[key]) || 0);
+      });
+      const typical = median(monthly);
+      if (!(typical > 0)) continue;
+      const ratio = now / typical;
+      const delta = now - typical;
+      if (!(ratio > spikeRatio) || !(delta >= minSpikeAmount)) continue;
+      candidates.push({ key, label: String(labels[key] || key), current: now, median: typical, ratio, delta });
     }
     candidates.sort((a, b) => (
       b.delta - a.delta || (a.key < b.key ? -1 : (a.key > b.key ? 1 : 0))
     ));
     // More than three shocks overwhelms an action list; keep the largest deltas.
-    return candidates.slice(0, 3).map((candidate) => ({
-      id: 'spike:' + candidate.key,
-      type: 'spike',
-      severity: 'warn',
-      title: candidate.label + ' spending spike',
-      detail: candidate.label + ' spend is ' + formatMoney(candidate.current) + ' this month vs a typical ' +
-        formatMoney(candidate.average) + ' (' + Math.round((candidate.ratio - 1) * 100) + '% above average).',
-      href: '#spendingSection',
-      actionLabel: 'Review spending',
-      metrics: {
-        category: candidate.key,
-        label: candidate.label,
-        current: candidate.current,
-        average: candidate.average,
-        ratio: candidate.ratio,
-        delta: candidate.delta
-      }
-    }));
+    return candidates.slice(0, 3).map((candidate) => {
+      const months = lookbackMonths === 1 ? 'month' : 'months';
+      return {
+        id: 'spike:' + candidate.key,
+        type: 'spike',
+        severity: 'warn',
+        title: candidate.label + ' spending spike',
+        detail: candidate.label + ' spend is ' + formatMoney(candidate.current) +
+          ' so far this month vs a median ' + formatMoney(candidate.median) +
+          ' over the last ' + lookbackMonths + ' complete ' + months +
+          ' (' + Math.round((candidate.ratio - 1) * 100) + '% above the median).',
+        href: '#spendingSection',
+        actionLabel: 'Review spending',
+        metrics: {
+          category: candidate.key,
+          label: candidate.label,
+          current: candidate.current,
+          median: candidate.median,
+          ratio: candidate.ratio,
+          delta: candidate.delta
+        }
+      };
+    });
   }
 
   function goalAlerts(records, goals, today, cashflow, formatMoney) {
@@ -242,7 +256,7 @@
           id,
           severity: 'warn',
           title: name + ' is off pace',
-          detail: name + ' needs ' + formatMoney(metrics.needed) + '/month but the plan is ' +
+          detail: name + ' needs ' + formatMoney(metrics.needed) + '/month (before any investment growth) but the plan is ' +
             formatMoney(metrics.planned) + '/month.'
         }));
       } else if (daysLeft !== null && daysLeft >= 0 && daysLeft <= 30 &&
@@ -275,7 +289,7 @@
 
     // Thresholds are advisory, so clamp to ranges that cannot produce nonsense.
     const budgetPct = optionNumber(opts, 'budgetPct', 80, 1, 200, false);
-    const spikeRatio = optionNumber(opts, 'spikeRatio', 1.5, 1, 10, false);
+    const spikeRatio = optionNumber(opts, 'spikeRatio', 2, 1, 10, false);
     const minSpikeAmount = optionNumber(opts, 'minSpikeAmount', 1000, 0, 1000000000, false);
     const lookbackMonths = optionNumber(opts, 'lookbackMonths', 3, 1, 12, true);
     const lowBalanceDays = optionNumber(opts, 'lowBalanceDays', 14, 0, 365, true);

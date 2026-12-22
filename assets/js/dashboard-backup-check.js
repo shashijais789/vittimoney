@@ -100,8 +100,9 @@
     const stores = STORE_KEYS.map((key) => (
       STORE_LABELS[key] + ': ' + safeInteger(result.stores[key])
     )).join(' · ');
+    const checked = safeInteger(result.checked);
     let note = 'Schema ' + safeInteger(result.schemaVersion) +
-      ' · Checked ' + safeInteger(result.checked) + ' records. ' + stores + '.';
+      ' · Checked ' + checked + (checked === 1 ? ' record.' : ' records.') + ' ' + stores + '.';
     if (result.truncated === true) note += ' Showing the first ' + MAX_FINDINGS + ' findings.';
     note += ' ' + result.message;
     return escapeHtml(note);

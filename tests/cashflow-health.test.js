@@ -230,7 +230,7 @@
     eq(empty.message, 'No recorded income or expenses in the last three complete months.');
     eq(build([]).message, 'No recorded income or expenses in the last three complete months.');
     eq(build(across('income', 1000)).message,
-      'Based on recorded transactions in three complete months — not advice or a benchmark.');
+      'Based on recorded transactions in three complete months — descriptive only.');
     return 'no records disclosed · full history described';
   });
 

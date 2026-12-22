@@ -77,7 +77,9 @@
   }
 
   function noteHtml(result) {
-    let note = 'Checked ' + checkedCount(result.checked) + ' records.';
+    const checked = checkedCount(result.checked);
+    let note = 'Checked ' + checked + (checked === 1 ? ' record.' : ' records.')
+      + ' Counts accounts, transactions and snapshots.';
     if (result.truncated === true) note += ' Showing first ' + MAX_FINDINGS + '.';
     return escapeHtml(note);
   }

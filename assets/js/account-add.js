@@ -9,6 +9,10 @@
     'home-loan': { label: 'Home loan', kind: 'loan', loanType: 'home', anchor: 'loansSection' },
     'other-loan': { label: 'Other loan', kind: 'loan', loanType: 'personal', anchor: 'loansSection' },
     bank: { label: 'Bank account', kind: 'account', accountType: 'bank', anchor: 'accountsSection' },
+    // A cash wallet is an account (it counts toward runway and safe-to-spend).
+    // `cash` below stays a holding type for older links into Investments.
+    'cash-account': { label: 'Cash', kind: 'account', accountType: 'cash', anchor: 'accountsSection' },
+    credit: { label: 'Credit card', kind: 'account', accountType: 'credit', anchor: 'accountsSection' },
     equity: { label: 'Equity & funds', kind: 'holding', anchor: 'holdingsSection' },
     debt: { label: 'Debt & deposits', kind: 'holding', anchor: 'holdingsSection' },
     elss: { label: 'ELSS', kind: 'holding', anchor: 'holdingsSection' },
@@ -16,8 +20,8 @@
     ppf: { label: 'PPF', kind: 'holding', anchor: 'holdingsSection' },
     nps: { label: 'NPS', kind: 'holding', anchor: 'holdingsSection' },
     gold: { label: 'Gold', kind: 'holding', anchor: 'holdingsSection' },
-    cash: { label: 'Cash', kind: 'holding', anchor: 'holdingsSection' },
-    other: { label: 'Other', kind: 'holding', anchor: 'holdingsSection' }
+    cash: { label: 'Cash holding', kind: 'holding', anchor: 'holdingsSection' },
+    other: { label: 'Other asset', kind: 'holding', anchor: 'holdingsSection' }
   };
 
   const ready = (async function () {
@@ -43,7 +47,9 @@
   }
 
   function activeSymbol() {
-    return window.VittiCurrency ? window.VittiCurrency.symbol : '₹';
+    // Stored money is always INR, so the field suffix must not follow the
+    // display-currency selector (that only changes calculator inputs/outputs).
+    return '₹';
   }
 
   function setSuffixes() {
@@ -53,11 +59,44 @@
 
   function addSubText(config) {
     if (!config) return '';
+    if (config.prefilled) {
+      return 'Prefilled from your saved calculator run. Check the numbers, then save.';
+    }
     if (config.kind === 'loan') {
       return 'Track the outstanding amount and EMI in your encrypted dashboard.';
     }
     if (config.kind === 'account') return 'Add an account balance to your net worth.';
     return 'Record what you own. Current value can stay at ' + activeSymbol() + '0 until you update it.';
+  }
+
+  // A saved Planner run can fill this form, but it never saves on its own: the
+  // numbers are ordinary editable fields and the user still submits.
+  async function prefillFromRun(id, key, config) {
+    if (!id || config.kind !== 'loan' || !window.DataProvider) return false;
+    let run = null;
+    try {
+      run = await window.DataProvider.getRun(id);
+    } catch (e) {
+      return false;
+    }
+    if (!run || run.tool !== key) return false;
+    const inputs = run.inputs || {};
+    const outputs = run.outputs || {};
+    const principal = Number(inputs.principal);
+    const rate = Number(inputs.annualRate);
+    const months = key === 'home-loan'
+      ? Math.round((Number(inputs.years) || 0) * 12)
+      : Math.round(Number(inputs.months) || 0);
+    const emi = Number(outputs.monthlyEmi);
+    if (principal > 0) $('addPrincipal').value = Math.round(principal);
+    if (Number.isFinite(rate) && rate >= 0) $('addRate').value = rate;
+    if (months > 0) $('addMonths').value = months;
+    if (inputs.startDate) $('addStart').value = inputs.startDate;
+    if (emi > 0) $('addEmi').value = Math.round(emi);
+    if (!$('addName').value) $('addName').value = config.label;
+    config.prefilled = true;
+    $('addSub').textContent = addSubText(config);
+    return true;
   }
 
   (async function init() {
@@ -66,10 +105,13 @@
     const key = new URLSearchParams(window.location.search).get('type') || '';
     const config = TYPES[key];
     if (!config) {
-      $('addTitle').textContent = 'Unknown item';
-      $('addSub').textContent = 'This add link is not recognised. Return to your dashboard and choose an item again.';
+      // No type (or an unknown one) is a normal entry point, not an error:
+      // offer the item types instead of dead-ending on "Unknown item".
+      $('addTitle').textContent = 'What do you want to add?';
+      $('addSub').textContent = 'Choose an item to record it in your encrypted dashboard.';
       $('addForm').hidden = true;
-      showError('Unknown add type.');
+      $('addChooser').hidden = false;
+      $('addChooser').querySelector('a').focus();
       return;
     }
 
@@ -79,7 +121,7 @@
     $('addTitle').textContent = 'Add ' + config.label;
     $('addName').placeholder = config.kind === 'holding'
       ? 'e.g. Nifty 50 Index Fund'
-      : config.kind === 'loan' ? 'e.g. Home loan' : 'e.g. HDFC Savings';
+      : config.kind === 'loan' ? 'e.g. ' + config.label : 'e.g. HDFC Savings';
 
     ['loanFields', 'accountFields', 'holdingFields'].forEach((id) => { $(id).hidden = true; });
     if (config.kind === 'loan') $('loanFields').hidden = false;
@@ -87,6 +129,9 @@
     if (config.kind === 'holding') $('holdingFields').hidden = false;
 
     $('cancelBtn').href = '../index.html#' + config.anchor;
+
+    const runId = new URLSearchParams(window.location.search).get('run');
+    if (runId) await prefillFromRun(runId, key, config);
 
     $('addForm').addEventListener('submit', async (event) => {
       event.preventDefault();

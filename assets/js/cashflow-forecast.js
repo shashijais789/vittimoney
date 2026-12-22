@@ -289,6 +289,12 @@
 
   // Three-to-five factual observations plus one suggested action. Category
   // labels only: no merchant notes, amounts tied to a person, or profile data.
+  // Whole rupees with Indian digit grouping, e.g. ₹3,49,443.
+  function rupees(value) {
+    const n = Math.round(safeNumber(value));
+    return (n < 0 ? '-₹' : '₹') + Math.abs(n).toLocaleString('en-IN');
+  }
+
   function briefing(options) {
     const opts = options || {};
     const cards = [];
@@ -300,7 +306,7 @@
         id: 'savings-rate',
         tone: rate >= 20 ? 'good' : rate >= 0 ? 'info' : 'warn',
         title: 'Savings rate',
-        detail: rate + '% of income left after recorded expenses this month.'
+        detail: rate + '% of your usual monthly income is left after this month’s recorded expenses so far.'
       });
     }
     const recurring = opts.recurring || [];
@@ -310,7 +316,8 @@
         id: 'recurring',
         tone: annual > income * 3 ? 'warn' : 'info',
         title: 'Recurring commitments',
-        detail: Math.round(annual) + ' per year across ' + recurring.length + ' detected series. Review them once a quarter.'
+        detail: rupees(annual) + ' a year (' + rupees(annual / 12) + ' a month) across ' + recurring.length
+          + ' detected series. Review them once a quarter.'
       });
     }
     const top = opts.topCategory;

@@ -381,7 +381,7 @@
       'Runway counts bank and cash account balances only. Investments, loans and credit cards are excluded.');
     eq(p.notes[2],
       'Monthly outflow starts from saved expenses plus saved loan EMIs; editing it here is a local what-if and is not saved.');
-    eq(p.notes[3], 'Planning estimate, not financial advice.');
+    eq(p.notes[3], 'Planning estimate based on your saved data.');
     eq(P.plan(null).goals.length, 0);
     eq(P.plan(null).runway.targetMonths, 6);
     return '1 goal · ₹120000 runway · 4 notes';

@@ -186,6 +186,10 @@
         } else if (best && (savedInterest > 0 || savedMonths > 0)) {
           summary.textContent = 'Compared ' + compared + ' ' + loanLabel + ' · best: ' + TITLES[best] +
             ' · saves ' + formatMoney(savedInterest) + ' and ' + savedMonths + ' months · local only';
+        } else if (compared === 1) {
+          // Avalanche and snowball only differ in which loan gets extra money
+          // first; with one loan all three plans are the same by definition.
+          summary.textContent = 'Compared 1 loan · with one loan all three strategies match; add an extra monthly payment to see its effect · local only';
         } else {
           summary.textContent = 'Compared ' + compared + ' ' + loanLabel + ' · local only';
         }

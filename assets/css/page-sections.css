@@ -1,0 +1,3 @@
+/* Page filter: sections outside the current workspace are hidden by
+   dashboard-sections-init.js. Only direct children of <main> are filtered. */
+main > [hidden] { display: none !important; }

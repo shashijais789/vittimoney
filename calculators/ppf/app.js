@@ -18,7 +18,7 @@ const freqMonthly = document.getElementById('freqMonthly');
   let lastRun = null;
 
   function formatMoney(n) {
-    if (window.VittiCurrency) return window.VittiCurrency.format(n);
+    if (window.VittiCurrency) return window.VittiCurrency.format(n, { digits: 0 });
     if (n == null || isNaN(n)) n = 0;
     const [intPart, decPart] = n.toFixed(2).split('.');
     const last3 = intPart.slice(-3);
@@ -62,6 +62,11 @@ const freqMonthly = document.getElementById('freqMonthly');
   }
 
   function runCalculation() {
+    // A new run starts clean: on a validation error the previous figures must
+    // not stay on screen next to the message.
+    resultsDiv.classList.remove('show');
+    const staleSchedule = document.getElementById('scheduleSection');
+    if (staleSchedule) staleSchedule.classList.remove('show');
     errorDiv.textContent = '';
     lastRun = null;
     const frequency = freqMonthly.checked ? 'monthly' : 'yearly';
@@ -189,3 +194,10 @@ const freqMonthly = document.getElementById('freqMonthly');
   }
 
   if (!loadFromStorage()) updateFreq();
+
+  // Show a result for the pre-filled (or restored) inputs straight away, so
+  // the first visit is never an empty card. Invalid inputs simply show their
+  // inline error, exactly as a Calculate click would.
+  resultsDiv.dataset.vmAuto = '1';
+  runCalculation();
+  setTimeout(() => { delete resultsDiv.dataset.vmAuto; }, 0);

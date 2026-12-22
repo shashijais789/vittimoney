@@ -134,7 +134,7 @@ test('seeded snapshot shows both regimes, utilisation and local disclosures', as
   await expect(disclosure).toContainText('device');
   await expect(disclosure).toContainText('Nothing is uploaded');
   await expect(disclosure).toContainText('Capital gains');
-  await expect(disclosure).toContainText('not tax advice');
+  await expect(disclosure).not.toContainText('not tax advice');
   await expect(page.locator('#taxPlanResults')).not.toContainText(/PAN|Aadhaar/);
   expect(errors).toEqual([]);
 

@@ -68,7 +68,7 @@ test('a fresh profile offers the account card before the backup check', async ({
   const cards = page.locator('#overviewNextCards .overview-next-card');
   await expect(cards.nth(0)).toContainText('Add your first account');
   await expect(cards.nth(0).locator('a.card-link')).toHaveAttribute('href', '#accountsSection');
-  await expect(cards.nth(1)).toContainText('Verify an encrypted backup');
+  await expect(cards.nth(1)).toContainText('Make an encrypted backup');
   await expect(cards.nth(1).locator('a.card-link')).toHaveAttribute('href', '#backupCheckSection');
   const text = await cardText(page);
   expect(text).not.toMatch(/healthy/i);

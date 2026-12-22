@@ -113,6 +113,14 @@
       low.classList.remove('negative');
       $('forecastSpark').innerHTML = '';
       $('forecastAssumptions').textContent = 'Add at least one income and one expense record to see a 90-day projection.';
+      const thisWeekSafe = $('thisWeekSafe');
+      const thisWeekRecurring = $('thisWeekRecurring');
+      const thisWeekNote = $('thisWeekNote');
+      if (thisWeekSafe) thisWeekSafe.textContent = '—';
+      if (thisWeekRecurring) thisWeekRecurring.textContent = '—';
+      if (thisWeekNote) thisWeekNote.textContent = 'Add income and expense records to see this week. The 90-day detail stays below.';
+      const thisWeekUpdated = $('thisWeekUpdated');
+      if (thisWeekUpdated) thisWeekUpdated.textContent = 'Updated ' + today.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
       renderEmpty($('briefingCards'), 'Add transactions or goals to get a weekly briefing.');
       renderEmpty($('recurringList'), 'No recurring payments detected yet. Import a few months of statements to see subscriptions and bills here.');
       return;
@@ -161,6 +169,26 @@
       '/day average variable spend, ' + loans.length + ' loan EMI' + (loans.length === 1 ? '' : 's') +
       ' and ' + recurring.length + ' detected recurring series. Opening cash: ' + money(opening) + '.';
 
+    // W5: promote the same safe-to-spend figure to the top of Money. It is a
+    // read of the outlook above, not a second calculation.
+    const thisWeekSafe = $('thisWeekSafe');
+    const thisWeekRecurring = $('thisWeekRecurring');
+    if (thisWeekSafe) thisWeekSafe.textContent = money(forecast.safeToSpend);
+    if (thisWeekRecurring) {
+      const monthlyRecurring = recurring.reduce((sum, item) => sum + (Number(item.annual) || 0), 0) / 12;
+      thisWeekRecurring.textContent = recurring.length
+        ? money(monthlyRecurring) + '/mo'
+        : 'None detected';
+    }
+    const thisWeekNote = $('thisWeekNote');
+    if (thisWeekNote) {
+      thisWeekNote.textContent = recurring.length
+        ? recurring.length + ' recurring series detected · same figure as the 90-day outlook below.'
+        : 'No recurring payments detected yet · same figure as the 90-day outlook below.';
+    }
+    const thisWeekUpdated = $('thisWeekUpdated');
+    if (thisWeekUpdated) thisWeekUpdated.textContent = 'Updated ' + today.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+
     const briefHost = $('briefingCards');
     if (!briefing.cards.length) {
       renderEmpty(briefHost, 'Add transactions or goals to get a weekly briefing.');
@@ -173,21 +201,27 @@
         '</div>'
       )).join('');
     }
-    const action = $('briefingAction');
-    action.href = briefing.action.href.indexOf('sip-goal') > -1
-      ? 'tools/sip-goal/index.html'
-      : briefing.action.href;
-    action.textContent = briefing.action.label;
-
     const list = $('recurringList');
     if (!recurring.length) {
       renderEmpty(list, 'No recurring payments detected yet. Import a few months of statements to see subscriptions and bills here.');
     } else {
       list.innerHTML = '<ul class="recurring-rows">' + recurring.slice(0, 8).map((item) => (
-        '<li><span>' + escapeHtml(item.category) + (item.note ? ' · ' + escapeHtml(item.note) : '') + '</span>' +
+        '<li><span>' + escapeHtml(categoryName(item.category)) + (item.note ? ' · ' + escapeHtml(sentenceCase(item.note)) : '') + '</span>' +
         '<span>' + money(item.amount) + ' / ' + escapeHtml(item.cadence) + '</span></li>'
       )).join('') + '</ul>';
     }
+  }
+
+  function categoryName(key) {
+    const list = window.VMCategoryRules && window.VMCategoryRules.CATEGORIES;
+    const found = Array.isArray(list) ? list.find((entry) => entry.key === key) : null;
+    if (found) return found.label;
+    return sentenceCase(String(key || 'Other').replace(/[-_]/g, ' '));
+  }
+
+  function sentenceCase(text) {
+    const value = String(text || '');
+    return value ? value.charAt(0).toUpperCase() + value.slice(1) : value;
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

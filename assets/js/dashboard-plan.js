@@ -10,7 +10,7 @@
   if (ready !== true) return;
 
   const $ = (id) => document.getElementById(id);
-  const symbol = () => (window.VittiCurrency ? window.VittiCurrency.symbol : '₹');
+  const symbol = () => '₹';
 
   function money(n) {
     if (window.VittiCurrency) return window.VittiCurrency.formatINR(n, { digits: 0 });
@@ -134,10 +134,20 @@
         + (Number.isFinite(age) ? ' · ' + age + ' yrs' : '');
       $('planSetupHint').hidden = true;
       $('planSetupSummary').hidden = false;
+      // "Left over" uses the same engine as Savings capacity (after estimated
+      // tax and saved loan EMIs), so the two never disagree on one screen.
+      let leftOver = monthly - expenses;
+      let leftLabel = 'Left over / month';
+      try {
+        if (window.VMFinance) {
+          leftOver = derive().cash.actualSavings;
+          leftLabel = 'Left after tax & EMIs';
+        }
+      } catch (e) { /* keep the simple figure */ }
       $('planSetupSummary').innerHTML = [
-        snapshotRow('Income / month', money(monthly)),
+        snapshotRow('Income / month', money(monthly) + ' <small class="snapshot-note">gross</small>'),
         snapshotRow('Expenses / month', money(expenses)),
-        snapshotRow('Surplus / month', money(monthly - expenses), monthly - expenses >= 0 ? 'positive' : 'negative'),
+        snapshotRow(leftLabel, money(leftOver), leftOver >= 0 ? 'positive' : 'negative'),
         snapshotRow('Date of birth', dobValue)
       ].join('');
     } else {
@@ -151,10 +161,21 @@
     // Do not yank the form out from under an open overlay (e.g. a holdings
     // change firing while the user is editing).
     const inOverlay = state.editing || (window.VMModal && window.VMModal.isOpen());
-    if (!inOverlay) setSetupBodyVisible(false);
+    if (!inOverlay) setSetupBodyVisible(!state.snapshot);
 
     render();
     scrollToHash();
+  }
+
+  // Recorded investments count toward the FIRE corpus; a larger corpus typed
+  // into the money snapshot is kept. Mirrors VMOverviewMath.fireCorpus.
+  function fireCorpus(inputs, holdings) {
+    const typed = Number(inputs && inputs.corpus) || 0;
+    const recorded = (Array.isArray(holdings) ? holdings : []).reduce((sum, h) => {
+      const current = Number(h && h.currentValue) || 0;
+      return sum + (current > 0 ? current : Math.max(0, Number(h && h.invested) || 0));
+    }, 0);
+    return Math.max(typed, recorded);
   }
 
   function derive() {
@@ -178,7 +199,7 @@
       currentAge: Number.isFinite(derivedAge) ? derivedAge : (Number(inputs.age) || 30),
       targetAge: Number(inputs.targetAge || goal.targetAge) || 60,
       monthlyExpenses: Number(inputs.expenses) || 0,
-      currentCorpus: Number(inputs.corpus) || 0,
+      currentCorpus: fireCorpus(inputs, state.holdings),
       inflation: Number(goal.inflation != null ? goal.inflation : 6),
       expectedReturn: Number(goal.expectedReturn != null ? goal.expectedReturn : 8),
       swr: Number(goal.swr != null ? goal.swr : 4),
@@ -202,6 +223,10 @@
   function render() {
     updateSuffixes();
     $('planSummary').style.display = '';
+    // Planning dependency card: only useful until a snapshot exists. Use an
+    // inline display so the screen filter's `hidden` toggle cannot re-show it.
+    const dependency = $('planDependency');
+    if (dependency) dependency.style.display = state.snapshot ? 'none' : '';
     if (!state.snapshot) {
       $('planRuleset').textContent = 'No snapshot yet';
       ['planNetMonthly', 'planTax', 'planSavings', 'planFireTarget', 'planFireGap', 'planFireSip'].forEach((id) => {
@@ -253,6 +278,7 @@
         </div>
         <span class="ladder-value">${money(fire.gap)} to go</span>
       </div>
+      <p class="dash-card-sub">Current corpus is your recorded investments (or the corpus in your money snapshot, if larger). Bank and cash balances are kept aside as your emergency fund.</p>
       ${plannedSip ? `
       <div class="runs-row">
         <div>
@@ -269,17 +295,22 @@
 
   function setSetupBodyVisible(show) {
     const body = $('planSetupBody');
+    // show = true means the form body is visible inline (expanded).
+    body.hidden = !show;
     body.style.display = show ? 'block' : 'none';
     const editBtn = $('editSnapshotBtn');
-    // The assumptions card is always collapsed on the page; editing happens
-    // in a modal, including the first-run case. Keep the trigger available so
-    // a new profile can still create its snapshot.
-    editBtn.hidden = show;
+    if (state.snapshot) {
+      // Snapshot exists: keep collapsed inline, edit in modal.
+      editBtn.hidden = false;
+      const label = editBtn.querySelector('.pencil-label');
+      if (label) label.textContent = 'Edit';
+      editBtn.setAttribute('aria-label', 'Edit money snapshot');
+      editBtn.setAttribute('title', 'Edit money snapshot');
+    } else {
+      // No snapshot: expanded inline, no modal needed for first setup.
+      editBtn.hidden = true;
+    }
     editBtn.setAttribute('aria-expanded', String(show));
-    const label = editBtn.querySelector('.pencil-label');
-    if (label) label.textContent = state.snapshot ? 'Edit' : 'Set up';
-    editBtn.setAttribute('aria-label', state.snapshot ? 'Edit money snapshot' : 'Set up money snapshot');
-    editBtn.setAttribute('title', state.snapshot ? 'Edit money snapshot' : 'Set up money snapshot');
     $('cancelSnapshotBtn').hidden = !show;
   }
 
@@ -305,6 +336,10 @@
     $('setupExpenses').value = inputs.expenses || '';
     $('planSetupError').textContent = '';
     state.editing = true;
+    // The overlay reuses the inline body, so re-show the controls a previous
+    // close collapsed. Without this a second open (from a dependent tool's
+    // empty state) would render a form with no Cancel button.
+    $('cancelSnapshotBtn').hidden = false;
     window.VMModal.open({
       title: state.snapshot ? 'Edit money snapshot' : 'Set up money snapshot',
       element: $('planSetupBody'),
@@ -349,9 +384,28 @@
   $('editSnapshotBtn').addEventListener('click', showEdit);
   $('editFireBtn').addEventListener('click', showEdit);
   $('cancelSnapshotBtn').addEventListener('click', () => window.VMModal.close());
+  // Settings links here with #planSetup. Open the editor after the shared
+  // sections and screen filter have settled, instead of leaving the user at
+  // a collapsed section behind a closed modal.
+  function openFromHash() {
+    if (location.hash === '#planSetup' && window.AppReady !== 'error') showEdit();
+  }
+  window.addEventListener('hashchange', openFromHash);
   // Holdings, loans and goals all feed the plan figures, so refresh on change.
   document.addEventListener('vm:holdings-changed', load);
+  // Any dependent tool's empty state can open the one snapshot editor instead
+  // of leaving the user at a dead end.
+  document.addEventListener('click', (event) => {
+    const trigger = event.target && event.target.closest
+      ? event.target.closest('[data-open-plan-setup]')
+      : null;
+    if (!trigger) return;
+    event.preventDefault();
+    showEdit();
+  });
+  window.VMPlanSetup = Object.freeze({ open: showEdit, hasSnapshot: () => !!state.snapshot });
   window.VMPlanRender = render;
 
   await load();
+  openFromHash();
 })();

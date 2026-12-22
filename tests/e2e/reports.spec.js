@@ -4,7 +4,9 @@
 
 const fs = require('fs');
 const { test, expect } = require('@playwright/test');
-const { attachDiagnostics, createProfile, stubExternal } = require('./helpers');
+const {
+  attachDiagnostics, createProfile, stubExternal, confirmMessage, answerConfirm,
+} = require('./helpers');
 
 const AXE_SOURCE = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 const FIXED_NOW = new Date(2026, 5, 15, 12, 0, 0);
@@ -109,30 +111,6 @@ async function spyOnWrites(page) {
   });
 }
 
-// attachDiagnostics() auto-accepts dialogs for delete flows; these tests own
-// their confirmations so cancel can be exercised explicitly.
-function watchDialogs(page) {
-  const messages = [];
-  let accept = false;
-  let notify = null;
-  page.removeAllListeners('dialog');
-  page.on('dialog', async (dialog) => {
-    messages.push(dialog.message());
-    if (notify) {
-      const resolve = notify;
-      notify = null;
-      resolve();
-    }
-    if (accept) await dialog.accept();
-    else await dialog.dismiss();
-  });
-  return {
-    messages,
-    acceptNext() { accept = true; },
-    next() { return new Promise((resolve) => { notify = resolve; }); }
-  };
-}
-
 function watchDownloads(page) {
   const downloads = [];
   page.on('download', (download) => downloads.push(download));
@@ -210,7 +188,7 @@ test('filters narrow results and call no write method', async ({ page }) => {
 
   await refreshAfter(page, () =>
     page.selectOption('#reportAccount', { label: 'Cash wallet' }));
-  await expect(page.locator('#reportStatus')).toContainText('1 matching transactions');
+  await expect(page.locator('#reportStatus')).toContainText('1 matching transaction ');
 
   await refreshAfter(page, () => page.selectOption('#reportType', 'expense'));
   await refreshAfter(page, () => page.selectOption('#reportCategory', 'food'));
@@ -231,7 +209,6 @@ test('saved view survives reload, loads and deletes with a controlled confirm', 
   await seedRecords(page);
   await page.reload();
 
-  const dialogs = watchDialogs(page);
   const before = await recordsJson(page);
   await page.selectOption('#reportCategory', 'food');
   await page.fill('#reportName', 'Food report');
@@ -248,21 +225,17 @@ test('saved view survives reload, loads and deletes with a controlled confirm', 
   await expect(page.locator('[data-report-row]')).toHaveCount(1);
   await expect(page.locator('#reportStatus')).toContainText('local only');
 
-  const cancelDialog = dialogs.next();
   await page.locator('.report-view').filter({ hasText: 'Food report' })
     .locator('.report-delete').click();
-  await cancelDialog;
-  expect(dialogs.messages[0]).toBe('Delete this saved report view?');
+  expect(await confirmMessage(page)).toBe('Delete this saved report view?');
+  await answerConfirm(page, { accept: false });
   await expect(page.locator('.report-view').filter({ hasText: 'Food report' })).toHaveCount(1);
 
-  dialogs.acceptNext();
-  const acceptDialog = dialogs.next();
   await page.locator('.report-view').filter({ hasText: 'Food report' })
     .locator('.report-delete').click();
-  await acceptDialog;
+  await answerConfirm(page);
   await expect(page.locator('.report-view').filter({ hasText: 'Food report' })).toHaveCount(0);
   await expect(page.locator('#reportError')).toBeEmpty();
-  expect(dialogs.messages).toHaveLength(2);
   expect(await recordsJson(page), 'view writes must not change accounts or transactions')
     .toBe(before);
   expect(errors).toEqual([]);
@@ -332,21 +305,20 @@ test('CSV escapes formula notes, uses a safe filename and confirms first', async
   });
   await page.reload();
 
-  const dialogs = watchDialogs(page);
-  dialogs.acceptNext();
   const downloads = watchDownloads(page);
   await page.fill('#reportName', 'Secret View Name');
-  const sawDialog = dialogs.next();
   const [download] = await Promise.all([
     page.waitForEvent('download', { timeout: 10000 }),
-    page.click('#reportExportBtn'),
+    (async () => {
+      await page.click('#reportExportBtn');
+      const message = await confirmMessage(page);
+      expect(message).toContain('plaintext');
+      expect(message).toContain('notes');
+      expect(message).toContain('never uploaded');
+      expect(message).toContain('Continue?');
+      await answerConfirm(page);
+    })(),
   ]);
-  await sawDialog;
-
-  expect(dialogs.messages[0]).toContain('plaintext');
-  expect(dialogs.messages[0]).toContain('notes');
-  expect(dialogs.messages[0]).toContain('never uploaded');
-  expect(dialogs.messages[0]).toContain('Continue?');
   const filename = download.suggestedFilename();
   expect(filename, 'filename cannot contain the typed view name').not.toContain('Secret');
   expect(filename).toMatch(/^vittimoney-report-\d{4}-\d{2}-\d{2}\.csv$/);
@@ -374,7 +346,6 @@ test('Enter applies filters without navigation and cancelling CSV downloads noth
   });
   await page.reload();
 
-  const dialogs = watchDialogs(page);
   const downloads = watchDownloads(page);
   const url = page.url();
   const before = await recordsJson(page);
@@ -383,21 +354,19 @@ test('Enter applies filters without navigation and cancelling CSV downloads noth
     await page.fill('#reportTo', isoDaysFromNow(-2));
     await page.press('#reportTo', 'Enter');
   });
-  await expect(page.locator('#reportStatus')).toContainText('1 matching transactions');
+  await expect(page.locator('#reportStatus')).toContainText('1 matching transaction ');
   await refreshAfter(page, () => page.press('#reportName', 'Enter'));
   expect(page.url(), 'Enter must not submit or navigate').toBe(url);
   expect(await recordsJson(page), 'keyboard filtering must not change records').toBe(before);
 
   const sawDownload = page.waitForEvent('download', { timeout: 1500 })
     .then(() => true, () => false);
-  const sawDialog = dialogs.next();
   await page.click('#reportExportBtn');
-  await sawDialog;
+  expect(await confirmMessage(page)).toContain('plaintext');
+  await answerConfirm(page, { accept: false });
 
   expect(await sawDownload, 'a cancelled CSV must never download').toBe(false);
   expect(downloads).toHaveLength(0);
-  expect(dialogs.messages).toHaveLength(1);
-  expect(dialogs.messages[0]).toContain('plaintext');
   await expect(page.locator('#reportError')).toBeEmpty();
   expect(errors).toEqual([]);
 

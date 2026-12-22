@@ -7,7 +7,7 @@
   const OUTPUT_KEYS = 'buckets,classifiedTotal,hasClassifiedAssets,loanContext,message,nudge,profileFromSnapshot,riskProfile,unscored';
   const BUCKET_KEYS = 'amount,key,label,pct,status,targetMax,targetMin';
   const EMPTY_MESSAGE = 'No classified assets yet. Add accounts or holdings to see an illustrative mix.';
-  const MIX_MESSAGE = 'Illustrative ranges only — review, not advice.';
+  const MIX_MESSAGE = 'Illustrative ranges only — use them as a review guide.';
   const ORDER = 'emergency,taxSavings,debtFunds,equity';
   const LABELS = 'Emergency fund | Tax-saving | Debt funds | Equity';
 

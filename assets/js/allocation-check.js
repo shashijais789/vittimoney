@@ -15,7 +15,7 @@
   };
   const EMPTY_MESSAGE =
     'No classified assets yet. Add accounts or holdings to see an illustrative mix.';
-  const MIX_MESSAGE = 'Illustrative ranges only — review, not advice.';
+  const MIX_MESSAGE = 'Illustrative ranges only — use them as a review guide.';
 
   // Every read from caller-owned data goes through safeProp: hostile getters
   // and proxies must be treated as absent fields, never as thrown errors.

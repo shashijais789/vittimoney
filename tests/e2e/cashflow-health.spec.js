@@ -46,8 +46,10 @@ const CURRENT_DATE = isoOnMonthDay(0, 10);
 function inr(value) {
   const number = Number(value);
   const safe = Number.isFinite(number) ? Math.abs(number) : 0;
+  // Same rule as VittiCurrency: whole rupees drop ".00".
+  const digits = Math.round(safe * 100) % 100 === 0 ? 0 : 2;
   return (number < 0 ? '−' : '') + '₹' + new Intl.NumberFormat('en-IN', {
-    minimumFractionDigits: 2, maximumFractionDigits: 2
+    minimumFractionDigits: digits, maximumFractionDigits: digits
   }).format(safe);
 }
 
@@ -190,8 +192,8 @@ test('renders exactly three complete months with allowlisted values and safe lin
   const card = page.locator('#cashflowHealthSection + .dash-card');
   const months = page.locator('#cashflowHealthMonths > li.cashflow-health-month');
   await expect(months).toHaveCount(3);
-  await expect(page.locator('#dashRail a[href="#cashflowHealthSection"]'))
-    .toHaveText('Cash-flow health');
+  await expect(page.locator('#dashRail a[href="#monthlyReviewSection"]'))
+    .toHaveText('Monthly review');
 
   const built = await expectedSnapshot(page);
   expect(built.months).toHaveLength(3);
@@ -244,7 +246,7 @@ test('renders exactly three complete months with allowlisted values and safe lin
   await expect(disclosure).toContainText('Why am I seeing this?');
   await expect(disclosure).toContainText('recorded encrypted transactions');
   await expect(disclosure).toContainText('three complete months only');
-  await expect(disclosure).toContainText('not advice or a benchmark');
+  await expect(disclosure).toContainText('descriptive, based on your recorded encrypted transactions');
   await expect(disclosure).toContainText('Nothing is uploaded');
 
   await instrument(page);

@@ -30,8 +30,10 @@
   }
 
   let currencySymbol = '₹';
+  // Record amounts are stored in INR; the suffix on those fields stays ₹ even
+  // when the display currency for calculators changes.
   function symbol() {
-    return window.VittiCurrency ? window.VittiCurrency.symbol : currencySymbol;
+    return '₹';
   }
 
   function todayString() {
@@ -123,11 +125,16 @@
       home: 'Home', car: 'Car', education: 'Education', personal: 'Personal',
       credit: 'Credit card', other: 'Other'
     };
+    const TYPED_LOAN_TITLES = {
+      home: 'Add home loan', car: 'Add car loan', education: 'Add education loan',
+      personal: 'Add personal loan', credit: 'Add credit card loan', other: 'Add other loan'
+    };
 
     let goals = [];
     let loans = [];
     let editingGoalId = null;
     let editingLoanId = null;
+    let typedLoanKey = null;
 
     function updateSuffixes() {
       document.querySelectorAll('#goalForm [data-suffix], #loanForm [data-suffix]').forEach((el) => {
@@ -149,13 +156,13 @@
       }
     }
 
-    function setLoanFormVisible(show) {
-      $('addLoanBtn').setAttribute('aria-expanded', String(show));
+    function setLoanFormVisible(show, returnFocus) {
       if (show) {
         window.VMModal.open({
           title: $('loanFormTitle').textContent,
           element: $('loanForm'),
           focus: '#loanName',
+          returnFocus: returnFocus,
           onClose: hideLoanForm
         });
       } else if (window.VMModal.isOpen()) {
@@ -190,14 +197,14 @@
       }
 
       if (targets.length === 0 && !fireGoal) {
-        html = '<p class="empty-state">No goals yet. Add a savings target to track your progress.</p>';
+        html = '<p class="empty-state">No goals yet. <button type="button" class="empty-state-action" data-add-goal>Add a savings target</button> to track your progress.</p>';
       } else {
         html += targets.map((goal) => {
           const metrics = goalMetrics(goal);
           const name = escapeHtml(goal.name || 'Goal');
           const needText = metrics.needed == null
             ? (metrics.remaining > 0 ? 'Target date passed' : 'Fully funded')
-            : (metrics.needed > 0 ? money(metrics.needed) + '/mo needed' : 'Fully funded');
+            : (metrics.needed > 0 ? money(metrics.needed) + '/mo needed (no growth)' : 'Fully funded');
           const plannedText = metrics.planned > 0 ? ' · planned ' + money(metrics.planned) + '/mo' : '';
           return `<div class="goal-row">
             <div class="goal-main">
@@ -226,7 +233,11 @@
       list.querySelectorAll('[data-del-goal]').forEach((btn) => {
         btn.addEventListener('click', async () => {
           const goal = goals.find((g) => g.id === btn.dataset.delGoal && g.kind !== 'fire');
-          if (!goal || !confirm('Delete this goal?')) return;
+          if (!goal) return;
+          const ok = window.VMModal
+            ? await window.VMModal.confirm({ title: 'Delete goal', message: 'Delete this goal?', confirmLabel: 'Delete', danger: true })
+            : window.confirm('Delete this goal?');
+          if (!ok) return;
           await DataProvider.deleteGoal(goal.id);
           await load();
         });
@@ -274,13 +285,17 @@
       list.querySelectorAll('[data-edit-loan]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const loan = loans.find((l) => l.id === btn.dataset.editLoan);
-          if (loan) showLoanForm(loan);
+          if (loan) showLoanForm(loan, undefined, btn);
         });
       });
       list.querySelectorAll('[data-del-loan]').forEach((btn) => {
         btn.addEventListener('click', async () => {
           const loan = loans.find((l) => l.id === btn.dataset.delLoan);
-          if (!loan || !confirm('Delete this loan?')) return;
+          if (!loan) return;
+          const ok = window.VMModal
+            ? await window.VMModal.confirm({ title: 'Delete loan', message: 'Delete this loan?', confirmLabel: 'Delete', danger: true })
+            : window.confirm('Delete this loan?');
+          if (!ok) return;
           await DataProvider.deleteLoan(loan.id);
           await load();
         });
@@ -319,24 +334,69 @@
       setGoalFormVisible(false);
     }
 
-    function showLoanForm(loan) {
+    // A Planner run can hand a goal over through sessionStorage. This only
+    // opens the ordinary form with editable values; the profile is unchanged
+    // until the user presses Save.
+    function applyGoalPrefill() {
+      let raw = null;
+      try { raw = sessionStorage.getItem('vm_goal_prefill'); } catch (e) { return false; }
+      if (!raw) return false;
+      try { sessionStorage.removeItem('vm_goal_prefill'); } catch (e) { /* storage blocked */ }
+      let prefill = null;
+      try { prefill = JSON.parse(raw); } catch (e) { return false; }
+      if (!prefill || typeof prefill !== 'object' || Array.isArray(prefill)) return false;
+      showGoalForm(null);
+      $('goalFormTitle').textContent = 'New goal · prefilled from your run';
+      if (prefill.name) $('goalName').value = prefill.name;
+      if (prefill.targetAmount != null) $('goalTarget').value = prefill.targetAmount;
+      if (prefill.saved != null) $('goalSaved').value = prefill.saved;
+      if (prefill.targetDate) $('goalDate').value = prefill.targetDate;
+      if (prefill.monthlyContribution != null) $('goalMonthly').value = prefill.monthlyContribution;
+      $('goalError').textContent = '';
+      return true;
+    }
+
+    function showLoanForm(loan, typeKey, trigger) {
       editingLoanId = loan ? loan.id : null;
-      $('loanFormTitle').textContent = loan ? 'Edit loan' : 'New loan';
+      typedLoanKey = !loan && Object.prototype.hasOwnProperty.call(TYPED_LOAN_TITLES, typeKey) ? typeKey : null;
+      $('loanFormTitle').textContent = loan
+        ? 'Edit loan'
+        : (typedLoanKey ? TYPED_LOAN_TITLES[typedLoanKey] : 'New loan');
       $('saveLoanBtn').textContent = loan ? 'Save changes' : 'Save';
       $('loanName').value = loan ? (loan.name || '') : '';
       if (loan) ensureOption($('loanType'), loan.loanType, LOAN_TYPES[loan.loanType] || loan.loanType);
-      $('loanType').value = loan ? (loan.loanType || 'home') : 'home';
+      $('loanType').value = typedLoanKey ? typedLoanKey : (loan ? (loan.loanType || 'home') : 'home');
       $('loanPrincipal').value = loan ? (loan.principal || '') : '';
       $('loanRate').value = loan ? (loan.annualRate || 0) : '';
       $('loanMonths').value = loan ? (loan.monthsRemaining || '') : '';
       $('loanEmi').value = loan && loan.monthlyEmi ? loan.monthlyEmi : '';
       $('loanStart').value = loan ? (loan.startDate || '') : '';
       $('loanError').textContent = '';
-      setLoanFormVisible(true);
+
+      let returnFocus = null;
+      if (typedLoanKey) {
+        const key = typedLoanKey;
+        returnFocus = function () {
+          const add = Array.from(document.querySelectorAll('[data-add-loan]'))
+            .find((el) => el.dataset.addLoan === key);
+          return add || $('addLoanBtn');
+        };
+      } else if (loan && editingLoanId) {
+        const id = editingLoanId;
+        returnFocus = function () {
+          const edit = Array.from(document.querySelectorAll('[data-edit-loan]'))
+            .find((el) => el.dataset.editLoan === id);
+          return edit || $('addLoanBtn');
+        };
+      } else {
+        returnFocus = (trigger && trigger.nodeType === 1) ? trigger : $('addLoanBtn');
+      }
+      setLoanFormVisible(true, returnFocus);
     }
 
     function hideLoanForm() {
       editingLoanId = null;
+      typedLoanKey = null;
       $('loanFormTitle').textContent = 'New loan';
       $('saveLoanBtn').textContent = 'Save';
       $('loanName').value = '';
@@ -358,6 +418,12 @@
 
     $('addGoalBtn').addEventListener('click', () => showGoalForm(null));
     $('addGoalPencil').addEventListener('click', () => showGoalForm(null));
+    const addGoalEmptyLink = $('addGoalEmptyLink');
+    if (addGoalEmptyLink) addGoalEmptyLink.addEventListener('click', (e) => { e.preventDefault(); showGoalForm(null); });
+    document.addEventListener('click', (event) => {
+      const add = event.target.closest && event.target.closest('[data-add-goal]');
+      if (add) showGoalForm(null);
+    });
     $('cancelGoalBtn').addEventListener('click', hideGoalForm);
     $('goalForm').addEventListener('submit', async (event) => {
       event.preventDefault();
@@ -394,9 +460,23 @@
       }
     });
 
-    $('addLoanBtn').addEventListener('click', () => showLoanForm(null));
-    $('addLoanPencil').addEventListener('click', () => showLoanForm(null));
+    document.addEventListener('click', (event) => {
+      const add = event.target.closest && event.target.closest('[data-add-loan]');
+      if (!add) return;
+      const key = add.dataset.addLoan;
+      if (Object.prototype.hasOwnProperty.call(TYPED_LOAN_TITLES, key)) showLoanForm(null, key, add);
+    });
+    $('addLoanBtn').addEventListener('click', function () { showLoanForm(null, undefined, $('addLoanBtn')); });
+    $('addLoanPencil').addEventListener('click', function () { showLoanForm(null, undefined, $('addLoanPencil')); });
     $('cancelLoanBtn').addEventListener('click', hideLoanForm);
+    $('loanType').addEventListener('change', function () {
+      if (!typedLoanKey) return;
+      const title = TYPED_LOAN_TITLES[$('loanType').value];
+      if (!title) return;
+      $('loanFormTitle').textContent = title;
+      const modalTitle = $('vmModalTitle');
+      if (modalTitle) modalTitle.textContent = title;
+    });
     $('loanForm').addEventListener('submit', async (event) => {
       event.preventDefault();
       const name = $('loanName').value.trim();
@@ -425,9 +505,11 @@
       btn.disabled = true;
       btn.textContent = 'Saving...';
       try {
+        const scrollYBeforeSave = window.scrollY;
         await DataProvider.saveLoan(record);
-        hideLoanForm();
         await load();
+        hideLoanForm();
+        window.requestAnimationFrame(() => window.scrollTo(0, scrollYBeforeSave));
       } catch (e) {
         err.textContent = e.message || 'Could not save loan.';
       } finally {
@@ -443,5 +525,6 @@
     document.addEventListener('vm:external-change', () => { load().catch(() => {}); });
 
     await load();
+    applyGoalPrefill();
   })();
 })();

@@ -500,8 +500,9 @@
   }
 
   function money(value) {
-    const n = Number(value) || 0;
-    return '₹' + Math.abs(n).toFixed(2);
+    const n = Math.abs(Number(value) || 0);
+    if (window.VittiCurrency) return window.VittiCurrency.formatINR(n);
+    return '₹' + n.toFixed(2);
   }
 
   function renderSummary() {
@@ -984,7 +985,7 @@
       refreshUndoButton();
       notifySections();
       const count = Object.values(undone.writtenIds || {}).reduce((sum, list) => sum + list.length, 0);
-      showStatus('Undid last import. Restored ' + count + ' record(s).', false);
+      showStatus('Undid last import. Restored ' + count + (count === 1 ? ' record.' : ' records.'), false);
     } catch (error) {
       showStatus(error && error.message ? error.message : 'Could not undo import.', true);
     } finally {
@@ -1015,6 +1016,7 @@
 
     const buttons = [
       ['importAccountsBtn', 'accounts'], ['importTxBtn', 'transactions'],
+      ['importStatementBtn', 'transactions'],
       ['importLoansBtn', 'loans'], ['importHoldingsBtn', 'investments']
     ];
     for (const [id, section] of buttons) {

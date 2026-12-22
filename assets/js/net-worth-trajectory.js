@@ -152,7 +152,10 @@
 
     const requested = finiteNumber(source.horizon);
     const horizon = requested === 24 ? 24 : 6;
-    const live = netWorth(source.accounts);
+    // Callers may pass the full live net worth (accounts, investments and
+    // loans); without it the accounts-only figure is used.
+    const liveOverride = finiteNumber(source.liveValue);
+    const live = liveOverride === null ? netWorth(source.accounts) : round2(liveOverride);
     const livePoint = function (month, recorded) {
       return {
         month,

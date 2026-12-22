@@ -24,7 +24,10 @@
   });
 
   clearBtn.addEventListener('click', async () => {
-    if (!confirm('Delete all anonymous insights stored on this device?')) return;
+    const ok = window.VMModal
+      ? await window.VMModal.confirm({ title: 'Delete insights', message: 'Delete all anonymous insights stored on this device?', confirmLabel: 'Delete', danger: true })
+      : window.confirm('Delete all anonymous insights stored on this device?');
+    if (!ok) return;
     try {
       await Analytics.clear();
       await render();

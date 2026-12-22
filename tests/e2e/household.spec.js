@@ -39,8 +39,8 @@ test.use({ bypassCSP: true });
 async function ready(page) {
   await stubExternal(page);
   const errors = attachDiagnostics(page);
-  // createProfile completes the mandatory 24-word recovery confirmation and
-  // onboarding with the approved Shashi / 12345678 credentials.
+  // createProfile completes onboarding with the approved Shashi / 12345678
+  // credentials; there is no recovery screen any more.
   await createProfile(page);
   return errors;
 }
@@ -138,7 +138,10 @@ async function pinUiClock(page) {
 
 function expectedMetric(summary, key) {
   return MONEY_KEYS.has(key)
-    ? Number(summary[key]).toFixed(2)
+    // Whole rupees display without ".00" (VittiCurrency rule).
+    ? (Number.isInteger(Math.round(Number(summary[key]) * 100) / 100)
+      ? String(Math.round(Number(summary[key])))
+      : Number(summary[key]).toFixed(2))
     : String(summary[key]);
 }
 

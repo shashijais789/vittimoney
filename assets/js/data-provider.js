@@ -3,6 +3,10 @@
 // implementing CloudProvider with the same interface and calling
 // DataProvider.setProvider(new CloudProvider(...)).
 
+const CALCULATOR_RUN_TOOLS = new Set([
+  'fire-number', 'income-tax', 'sip-goal', 'home-loan', 'other-loan', 'ppf'
+]);
+
 const DataProvider = {
   _impl: null,
   setProvider(impl) { this._impl = impl; },
@@ -829,7 +833,8 @@ class LocalProvider {
       ['transactions', (x) => x && x.amount != null && x.accountId, (x) => this.saveTransaction(x)],
       ['loans', (x) => x && x.principal != null, (x) => this.saveLoan(x)],
       ['goals', (x) => x && (x.name || x.kind), (x) => this.saveGoal(x)],
-      ['calculatorRuns', (x) => x && x.tool, (x) => this.saveRun(x)],
+      ['calculatorRuns', (x) => x && typeof x.tool === 'string' &&
+        CALCULATOR_RUN_TOOLS.has(x.tool), (x) => this.saveRun(x)],
       ['sips', (x) => x && x.amount != null, (x) => this.saveSip(x)],
       ['budgets', (x) => x && x.month, (x) => this.saveBudget(x)],
       ['holdings', (x) => x && x.type && (x.currentValue != null || x.value != null), (x) => this.saveHolding(x)],

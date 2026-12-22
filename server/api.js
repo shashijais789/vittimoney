@@ -361,7 +361,7 @@ async function handler(req, res, deps) {
     throw httpError(404, 'not_found', 'Unknown endpoint');
   } catch (err) {
     const status = err && Number.isInteger(err.status) ? err.status : 500;
-    if (status !== 400) console.error('API error:', JSON.stringify(redactedError(err, status)));
+    if (status >= 500) console.error('API error:', JSON.stringify(redactedError(err, status)));
     if (status === 413 && typeof res.setHeader === 'function') {
       res.setHeader('Connection', 'close');
     }

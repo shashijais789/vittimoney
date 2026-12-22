@@ -54,6 +54,10 @@ h1 .accent{ color:var(--accent); font-style:italic; }
    gradient and the section spacing remain here. */
 .spark-area{ fill:url(#sparkFill); }
 .hero .kpis{ margin-top:84px; }
+/* The sample KPI strip now sits after the hero: give its label room so it
+   does not butt against the CTA buttons. */
+#tools > .section-label:first-child{ margin-top:72px; }
+@media (max-width:560px){ #tools > .section-label:first-child{ margin-top:48px; } }
 
 /* ---------- SECTION LABEL ---------- */
 .section-head{
@@ -127,6 +131,7 @@ h1 .accent{ color:var(--accent); font-style:italic; }
   font-size:13px; font-weight:600; color:var(--text);
   text-decoration:none; display:flex; align-items:center; gap:6px;
 }
+.card-link::after{ content:""; position:absolute; inset:0; border-radius:var(--radius); }
 .card.soon .card-link{ color:var(--text-faint); }
 .card-link svg{ width:13px; height:13px; transition:transform 0.15s ease; }
 .card.live:hover .card-link svg{ transform:translate(2px,-2px); }
