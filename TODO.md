@@ -297,6 +297,9 @@ Decision details: `PLAN-mobile-sync.md`.
 - [x] Dialogs now close back to the trigger's on-screen position (content added above while a dialog is open, such as a new alert, no longer leaves the person 250px off). The overlay specs assert that visual invariant on the screen that owns each section: 70/70 under 8 workers.
 - [x] v105: "All sections" view too — the account/loan save handlers pinned the old pixel offset after close and `scroll-behavior:smooth` animated the restore over the correction. Those pins are gone; `VMModal` restores instantly and holds the trigger's on-screen place for up to 1.5 s while the save re-renders (released on any wheel/touch/key/mouse input). 170/170 dialog runs under 8 workers.
 
+## 📱 Phone pass (v106)
+- [x] Audit of every dashboard screen at 390/320px: no horizontal overflow, clean console; standalone small targets (brand at 320px, account menu, setup-step "Add", empty-state and data-check actions) raised to the WCAG 2.5.8 24px minimum.
+
 ## 🔐 Sign-in (deferred by owner decision, 22 Dec 2026)
 - [ ] Owner plans to replace the passphrase with Google login. Recovery-phrase display, change-passphrase and delete-profile UI (B1/B2) wait for that design. Design chosen 22 Dec 2026, build later: **Google + device passkey** — Google is identity only; a passkey (Face ID / fingerprint / device PIN, WebAuthn PRF) unwraps the on-device data key; a recovery phrase shown once at signup is the backup. Keeps strategy §7 (Google is never the data key) and nothing leaves the browser.
 
