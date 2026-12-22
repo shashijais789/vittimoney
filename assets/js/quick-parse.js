@@ -442,7 +442,7 @@
     return '';
   }
 
-  function parseSmsMessage(msg, index, ctx, today) {
+  function parseSmsMessage(msg, index, ctx, today, fallbackDate) {
     const lower = msg.toLowerCase();
     if (/\botp\b|one[- ]time password|verification code|\bcode is\b/.test(lower)) {
       return { skip: { index, reason: 'otp' } };
@@ -455,7 +455,10 @@
     if (!type || !Number.isFinite(amount)) {
       return { skip: { index, reason: /\b(bal|balance)\b/.test(lower) ? 'balance' : 'no-transaction' } };
     }
-    const when = smsDate(msg, today);
+    let when = smsDate(msg, today);
+    // A backup file carries each message's received day; use it when the
+    // text itself has no date.
+    if (!when.found && fallbackDate && canonicalDay(fallbackDate)) when = { date: fallbackDate, found: true };
     const last4 = smsLast4(msg);
     const acct = accountByLast4(last4, /\bcard\b/.test(lower), ctx);
     const merchant = smsMerchant(msg, type);
@@ -487,6 +490,29 @@
       const r = parseSmsMessage(msg, i + 1, c, today);
       if (r.draft) out.drafts.push(r.draft);
       else out.skipped.push(r.skip);
+    });
+    return out;
+  }
+
+  // Messages already split by the caller (for example from a phone's SMS
+  // backup file), each with an optional received day. Results are capped;
+  // skipped messages are reported as counts by reason only.
+  const MAX_LIST = 5000;
+  function parseMessages(list, ctx) {
+    const c = ctx || {};
+    const today = canonicalDay(c.today);
+    const out = { drafts: [], skippedByReason: {}, considered: 0, truncated: false };
+    if (!today || !Array.isArray(list)) return out;
+    const items = list.slice(0, MAX_LIST);
+    out.truncated = list.length > MAX_LIST;
+    items.forEach((item, i) => {
+      const text = cleanText(item && typeof item === 'object' ? item.text : item).slice(0, 2000);
+      if (!text.trim()) return;
+      out.considered += 1;
+      const day = item && typeof item === 'object' ? canonicalDay(item.date) : '';
+      const r = parseSmsMessage(text, i + 1, c, today, day && day <= today ? day : '');
+      if (r.draft) out.drafts.push(r.draft);
+      else out.skippedByReason[r.skip.reason] = (out.skippedByReason[r.skip.reason] || 0) + 1;
     });
     return out;
   }
@@ -544,6 +570,7 @@
   window.VMQuickParse = Object.freeze({
     parseLine,
     parseSms,
+    parseMessages,
     markDuplicates,
     repeats,
     indexHistory,

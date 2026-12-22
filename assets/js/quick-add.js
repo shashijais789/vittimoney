@@ -24,6 +24,12 @@
     balance: 'only reports a balance',
     'no-transaction': 'has no debit or credit amount'
   };
+  const SKIP_COUNT = {
+    otp: 'OTP or security',
+    pending: 'reminder or request',
+    balance: 'balance-only',
+    'no-transaction': 'non-transaction'
+  };
 
   let root = null;
   let ctx = null;
@@ -162,7 +168,12 @@
             placeholder="Rs.250.00 debited from a/c **1234 on 12-12-26 to VPA swiggy@icici…"></textarea>
           <p class="opt-label" id="qaSmsHint">Read on this device only. The message text is never saved — only the amount, date, merchant, category and account of the rows you tick. OTPs and reminders are skipped.</p>
         </div>
-        <button type="button" class="outline" id="qaSmsRead">Read messages</button>
+        <div class="qa-sms-buttons">
+          <button type="button" class="outline" id="qaSmsRead">Read messages</button>
+          <input type="file" id="qaSmsFile" class="visually-hidden" accept=".xml,text/xml,application/xml" aria-describedby="qaSmsFileHint">
+          <label class="qa-file outline" for="qaSmsFile">Or open an SMS backup (.xml)</label>
+        </div>
+        <p class="opt-label" id="qaSmsFileHint">An export from an Android SMS backup app. Read on this device; the file is not uploaded or kept.</p>
         <div id="qaSmsResult" class="qa-sms-result" aria-live="polite"></div>
         <div class="error" id="qaSmsError" role="alert"></div>
         <div class="qa-actions" id="qaSmsActions" hidden>
@@ -190,6 +201,12 @@
     });
     $('qaPanelType').addEventListener('submit', (e) => { e.preventDefault(); saveTyped(); });
     $('qaSmsRead').addEventListener('click', readSms);
+    $('qaSmsFile').addEventListener('change', () => {
+      const input = $('qaSmsFile');
+      const file = input.files && input.files[0];
+      lastSms = []; $('qaSmsUndo').hidden = true;
+      readBackup(file).finally(() => { input.value = ''; });
+    });
     $('qaSmsSave').addEventListener('click', saveSms);
     $('qaUndo').addEventListener('click', () => undoLast('type'));
     $('qaSmsUndo').addEventListener('click', () => undoLast('sms'));
@@ -345,7 +362,54 @@
       return;
     }
     const parsed = Q.parseSms(text, ctx);
-    smsDrafts = Q.markDuplicates(parsed.drafts, ctx.transactions);
+    const skipped = parsed.skipped.map((s) => (
+      `<li>Message ${s.index} skipped: it ${esc(SKIP_REASON[s.reason] || 'could not be read')}.</li>`
+    )).join('');
+    renderSms(parsed.drafts, skipped, 'No completed transactions found in what you pasted.');
+    // The pasted text has been read; clear it so it is not kept on screen.
+    $('qaSms').value = '';
+  }
+
+  // A phone SMS backup (the common <sms body=".." date="ms" type="1"/> XML).
+  // Only received messages are read; the file content is dropped afterwards.
+  const MAX_BACKUP_BYTES = 25 * 1024 * 1024;
+  function localDay(ms) {
+    const d = new Date(Number(ms));
+    if (!Number.isFinite(d.getTime())) return '';
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  async function readBackup(file) {
+    $('qaSmsError').textContent = '';
+    if (!file) return;
+    if (file.size > MAX_BACKUP_BYTES) {
+      $('qaSmsError').textContent = 'That file is larger than 25 MB. Export a shorter date range and try again.';
+      return;
+    }
+    let messages = [];
+    try {
+      const xml = new DOMParser().parseFromString(await file.text(), 'application/xml');
+      if (xml.getElementsByTagName('parsererror').length) throw new Error('bad xml');
+      messages = Array.from(xml.getElementsByTagName('sms'))
+        .filter((node) => (node.getAttribute('type') || '1') === '1')
+        .map((node) => ({ text: node.getAttribute('body') || '', date: localDay(node.getAttribute('date')) }));
+    } catch (e) {
+      $('qaSmsError').textContent = 'That file could not be read as an SMS backup. Choose the .xml file your backup app exported.';
+      return;
+    }
+    const parsed = Q.parseMessages(messages, ctx);
+    const counts = Object.keys(parsed.skippedByReason);
+    const skipped = counts.length
+      ? '<li>' + esc(counts.map((r) => parsed.skippedByReason[r] + ' ' + (SKIP_COUNT[r] || 'other')).join(', ')) + ' skipped.</li>'
+      : '';
+    renderSms(parsed.drafts, skipped,
+      parsed.considered ? 'No completed bank or UPI transactions found in ' + parsed.considered + ' messages.' : 'That backup has no received messages.',
+      parsed.truncated ? 'Only the first 5,000 messages were read.' : '');
+  }
+
+  function renderSms(drafts, skipped, emptyText, extraNote) {
+    const out = $('qaSmsResult');
+    smsDrafts = Q.markDuplicates(drafts, ctx.transactions);
     const rows = smsDrafts.map((d, i) => {
       const dupNote = d.duplicate === 'existing'
         ? '<span class="qa-flag">Already recorded?</span>'
@@ -368,12 +432,9 @@
           </span>
         </li>`;
     }).join('');
-    const skipped = parsed.skipped.map((s) => (
-      `<li>Message ${s.index} skipped: it ${esc(SKIP_REASON[s.reason] || 'could not be read')}.</li>`
-    )).join('');
-    const summary = smsDrafts.length
+    const summary = (smsDrafts.length
       ? `Found ${smsDrafts.length} transaction${smsDrafts.length === 1 ? '' : 's'}. Untick any you do not want.`
-      : 'No completed transactions found in what you pasted.';
+      : emptyText) + (extraNote ? ' ' + extraNote : '');
     out.innerHTML = `<p class="qa-sms-summary">${esc(summary)}</p>`
       + (rows ? `<ul class="qa-sms-list">${rows}</ul>` : '')
       + (skipped ? `<ul class="qa-sms-skipped">${skipped}</ul>` : '');
@@ -384,8 +445,6 @@
       });
     });
     out.querySelectorAll('input[type="checkbox"]').forEach((box) => box.addEventListener('change', updateSmsButton));
-    // The pasted text has been read; clear it so it is not kept on screen.
-    $('qaSms').value = '';
     updateSmsButton();
   }
 

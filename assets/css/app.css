@@ -2968,3 +2968,6 @@ button.danger.sm:hover { color: var(--negative); border-color: var(--negative); 
 .qa-undo{ all:unset; cursor:pointer; font-size:13px; color:var(--accent-text); text-decoration:underline; text-underline-offset:3px; padding:4px 2px; }
 .qa-undo[hidden]{ display:none; }
 .qa-undo:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; border-radius:4px; }
+.qa-sms-buttons{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.qa-file{ cursor:pointer; display:inline-flex; align-items:center; }
+#qaSmsFile:focus-visible + .qa-file{ outline:2px solid var(--accent); outline-offset:2px; }

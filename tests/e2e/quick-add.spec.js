@@ -265,3 +265,36 @@ test('Quick add undo removes the record and restores the balance', async ({ page
   await expect(page.locator('.qa-sms-summary')).toHaveText('Removed 2 transactions and restored balances.');
   expect(await storedBalance(page, 'Wallet')).toBe(1000);
 });
+
+test('an SMS backup file is read on the device and its received days are kept', async ({ page }) => {
+  const errors = attachDiagnostics(page);
+  await createProfile(page);
+  await addAccount(page, { name: 'HDFC Savings 1234', type: 'bank', balance: '10000' });
+  const nov3 = new Date(2026, 10, 3, 10, 0).getTime();
+  const dec1 = new Date(2026, 11, 1, 9, 0).getTime();
+  const xml = `<?xml version="1.0" encoding="UTF-8"?><smses count="4">
+    <sms address="AD-HDFCBK" date="${nov3}" type="1" body="Rs.300.00 debited from a/c **1234 to VPA zomato@hdfc (UPI Ref No 1)." />
+    <sms address="AD-HDFCBK" date="${dec1}" type="1" body="Your OTP is 448812. Do not share." />
+    <sms address="Mom" date="${dec1}" type="1" body="Call me" />
+    <sms address="Me" date="${dec1}" type="2" body="Rs 999 debited from a/c 1234 sent by me" />
+  </smses>`;
+  await page.click('#vmQuickAddBtn');
+  await page.click('#qaTabSms');
+  let uploaded = false;
+  page.on('request', (req) => { if (req.method() !== 'GET') uploaded = true; });
+  await page.setInputFiles('#qaSmsFile', { name: 'sms.xml', mimeType: 'text/xml', buffer: Buffer.from(xml) });
+  await expect(page.locator('.qa-sms-row')).toHaveCount(1);
+  await expect(page.locator('.qa-sms-row')).toContainText('zomato');
+  await expect(page.locator('.qa-sms-row')).toContainText('3 Nov');
+  await expect(page.locator('.qa-sms-skipped')).toHaveText('1 OTP or security, 1 non-transaction skipped.');
+  await page.click('#qaSmsSave');
+  await expect(page.locator('.qa-sms-summary')).toHaveText('Added 1 transaction.');
+  const tx = await page.evaluate(async () => (await DataProvider.listTransactions())[0]);
+  expect(tx.date).toBe('2026-11-03');
+  expect(JSON.stringify(tx)).not.toContain('UPI Ref');
+  expect(uploaded).toBe(false);
+
+  await page.setInputFiles('#qaSmsFile', { name: 'bad.xml', mimeType: 'text/xml', buffer: Buffer.from('<not xml') });
+  await expect(page.locator('#qaSmsError')).toContainText('could not be read as an SMS backup');
+  expect(errors).toEqual([]);
+});

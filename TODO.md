@@ -282,6 +282,7 @@ Decision details: `PLAN-mobile-sync.md`.
 - [x] **Paste bank / card / UPI SMS** — on-device parsing of common Indian formats; OTPs, reminders, failed payments and balance-only messages are skipped with a reason; likely duplicates start unticked; message text is cleared after reading and never stored (only amount, date, merchant, category, account).
 - [x] One write path (`VMTxWriter`) for the dashboard form and Quick add. Entry points: nav `+`, floating `+` on phones, `n`, Ctrl/Cmd+K, `#quick-add`, Add page, Transactions header, PWA shortcut. Gate: `quick-parse` unit suite + `tests/e2e/quick-add.spec.js`.
 - [x] v103: Android/installed-app **share target** — shared SMS text is POSTed to a path only the service worker answers, held in its memory under a random one-time token (10 min) and claimed by Quick add over a message channel; it never reaches the network, a URL or storage. Through a login detour the token waits in this tab's sessionStorage, never in `?redirect=`.
+- [x] v104: **SMS backup file** in Quick add → Paste SMS: an Android SMS-backup `.xml` export is read on the device (received messages only, up to 5,000 / 25 MB); each message's received day is used when the text has none; skipped messages are shown as counts only; the file is not uploaded or kept (`VMQuickParse.parseMessages`).
 - [x] v103: **Undo** after a typed save or an SMS batch (reverses balances, then deletes).
 - [x] v103: more SMS formats — card "thank you for using … ending", merchant after "on", ATM `Info:`, wallet "Paid … to X from", card refunds, VPA senders.
 

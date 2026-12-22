@@ -4,7 +4,7 @@
   'use strict';
 
   const results = [];
-  const EXPECTED_CHECKS = 36;
+  const EXPECTED_CHECKS = 38;
 
   function check(name, fn) {
     try {
@@ -306,6 +306,31 @@
     const r = Q.repeats(tx, TODAY, 5);
     eq(r.length, 2); eq(r[0].note, 'chai'); eq(r[0].amount, 25); eq(r[0].count, 3); eq(r[1].note, 'Metro');
     return 'chai, metro';
+  });
+
+  check('message lists use the received day when the text has none', function () {
+    const r = Q.parseMessages([
+      { text: 'Paid Rs.120 to Chai Point from Paytm Balance.', date: '2026-11-03' },
+      { text: 'Rs.250.00 debited from a/c **1234 on 12-12-26 to VPA swiggy@icici.', date: '2026-12-13' },
+      { text: 'Your OTP is 123456', date: '2026-12-01' },
+      { text: 'Hi, are we meeting today?', date: '2026-12-01' },
+      { text: 'Paid Rs.50 to Tea from Paytm Balance.', date: '2027-05-01' }
+    ], CTX);
+    eq(r.considered, 5); eq(r.drafts.length, 3);
+    eq(r.drafts[0].date, '2026-11-03'); eq(r.drafts[0].dateGuessed, false);
+    eq(r.drafts[1].date, '2026-12-12');
+    eq(r.drafts[2].date, TODAY);
+    eq(JSON.stringify(r.skippedByReason), JSON.stringify({ otp: 1, 'no-transaction': 1 }));
+    return '3 of 5';
+  });
+
+  check('message lists are capped and never throw', function () {
+    const many = []; for (let i = 0; i < 5005; i += 1) many.push({ text: 'hello' });
+    const r = Q.parseMessages(many, CTX);
+    eq(r.truncated, true); eq(r.considered, 5000);
+    eq(Q.parseMessages(null, CTX).drafts.length, 0);
+    eq(Q.parseMessages([null, 1, {}, { text: 'hi' }], CTX).considered, 1);
+    return 'capped';
   });
 
   check('hostile input never throws', function () {
