@@ -25,12 +25,11 @@ function isoDaysFromNow(days) {
   return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
 }
 
-// Check the label row and its card together: the id sits on the label row,
-// while the rendered prompts live in the adjacent dash-card.
+// The check-up card carries the #checkupSection id itself.
 async function auditCheckup(page, label) {
   await page.addScriptTag({ content: AXE_SOURCE });
   const results = await page.evaluate(async () => window.axe.run({
-    include: [['#checkupSection'], ['#checkupSection + .dash-card']]
+    include: [['#checkupSection']]
   }, {
     runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] }
   }));
@@ -254,14 +253,14 @@ test('check-up renders allowlisted prompts from a duplicate pair and a stale ser
     expect(status).toContain('truncated');
   }
 
-  const cardHtml = await page.locator('#checkupSection + .dash-card').evaluate(
+  const cardHtml = await page.locator('#checkupSection').evaluate(
     (card) => card.outerHTML);
   expect(cardHtml).not.toContain(SECRET_NOTE);
   expect(cardHtml).not.toContain(SECRET_ACCOUNT);
   ids.forEach((id) => expect(cardHtml).not.toContain(id));
   await expect(page.locator('#checkupStatus')).not.toContainText(SECRET_NOTE);
 
-  const disclosure = page.locator('#checkupSection + .dash-card details');
+  const disclosure = page.locator('#checkupSection details');
   await expect(disclosure).toContainText('Why am I seeing this?');
   await expect(disclosure).toContainText('generated on this device');
   await expect(disclosure).toContainText('review prompt');
@@ -304,7 +303,7 @@ test('check-up fits a 390px viewport without horizontal overflow', async ({ page
 
   await expect(page.locator('#checkupList .checkup-item').first()).toBeVisible();
   const fit = await page.evaluate(() => {
-    const card = document.querySelector('#checkupSection + .dash-card');
+    const card = document.querySelector('#checkupSection');
     const box = card.getBoundingClientRect();
     return {
       documentWidth: document.documentElement.scrollWidth,

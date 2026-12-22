@@ -2938,3 +2938,31 @@ button.danger.sm:hover { color: var(--negative); border-color: var(--negative); 
 .page-head-actions[hidden]{ display:none; }
 .investment-type-row[hidden]{ display:none; }
 .investment-type-more{ justify-self:start; }
+/* v111: each month is one compact row (month · income · expenses · net)
+   instead of a panel; the 6-month chart below already shows the shape. */
+.cashflow-health-months{ gap:0; border-top:1px solid var(--border); }
+.cashflow-health-month{
+  display:grid;
+  grid-template-columns:minmax(80px, 1fr) repeat(2, minmax(0, 1fr)) minmax(0, auto);
+  align-items:baseline;
+  gap:4px 16px;
+  padding:10px 2px;
+  border:0;
+  border-bottom:1px solid var(--border);
+  border-radius:0;
+  background:none;
+}
+.cashflow-health-month-head,
+.cashflow-health-month-values{ display:contents; }
+.cashflow-health-month .cashflow-health-bar{ display:none; }
+.cashflow-health-month-label{ order:1; }
+.cashflow-health-month-values > div{ order:2; display:flex; gap:6px; align-items:baseline; margin:0; }
+.cashflow-health-month-values dd{ margin:0; }
+.cashflow-health-month-net{ order:3; text-align:right; font-weight:600; }
+@media (max-width:520px){
+  .cashflow-health-month{ grid-template-columns:1fr 1fr auto; }
+  .cashflow-health-month-label{ grid-column:1 / 3; grid-row:1; }
+  .cashflow-health-month-net{ grid-column:3; grid-row:1; }
+  .cashflow-health-month-values > div{ grid-row:2; }
+  .cashflow-health-averages{ grid-template-columns:repeat(3, minmax(0, 1fr)); }
+}

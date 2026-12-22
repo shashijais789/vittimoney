@@ -532,19 +532,14 @@ window.DASHBOARD_SECTION_HTML = `
 
   <!-- Things needing attention: alerts, check-up and review questions in one block -->
   <div id="attentionSection">
-  <div class="section-label-row" style="margin-top:24px">
-    <h2 class="section-label">Things needing attention</h2>
-    <span class="dash-card-sub">On this device</span>
-  </div>
-
-  <!-- Local-only alerts derived from the records already saved on this device -->
-  <div class="section-label-row" id="alertsSection" style="margin-top:8px">
-    <h3 class="section-label">Alerts</h3>
+  <!-- One heading for the area; alerts and the check-up are its two cards -->
+  <div class="section-label-row" id="alertsSection" style="margin-top:24px">
+    <h2 class="section-label">Needs attention</h2>
     <span class="dash-card-sub" id="alertsUpdated">Based on your records</span>
   </div>
   <div class="dash-card" aria-labelledby="alertsTitle">
     <div class="dash-card-head">
-      <span class="dash-card-title" id="alertsTitle">Needs attention</span>
+      <span class="dash-card-title" id="alertsTitle">Alerts</span>
       <span class="alert-count dash-card-sub" id="alertsCount" role="status" aria-live="polite">Local only</span>
     </div>
     <div id="alertsList"><p class="dash-card-sub">Checking your records on this device…</p></div>
@@ -555,13 +550,9 @@ window.DASHBOARD_SECTION_HTML = `
   </div>
 
   <!-- Read-only, on-device review prompts from saved records (v59) -->
-  <div class="section-label-row" id="checkupSection" style="margin-top:16px">
-    <h3 class="section-label">Transaction check-up</h3>
-    <span class="dash-card-sub">On-device review only</span>
-  </div>
-  <div class="dash-card" aria-labelledby="checkupTitle">
+  <div class="dash-card" id="checkupSection" style="margin-top:12px" aria-labelledby="checkupTitle">
     <div class="dash-card-head">
-      <span class="dash-card-title" id="checkupTitle">Review prompts</span>
+      <span class="dash-card-title" id="checkupTitle">Transaction check-up</span>
       <span class="dash-card-sub" id="checkupStatus" role="status" aria-live="polite">Checking your records on this device…</span>
     </div>
     <div id="checkupList"><p class="dash-card-sub">Checking your records on this device…</p></div>

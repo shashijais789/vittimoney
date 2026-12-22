@@ -313,6 +313,10 @@ Decision details: `PLAN-mobile-sync.md`.
 - [x] Plan summary moved from Home to Plan; Calculators is a Plan action; the Vault's stray Calculators link removed; "Monthly review" on Money renamed "Cash flow & spending" (it clashed with Home's "Month in review").
 - [x] v110: "Income & tax" merged into the Money snapshot (one card: income, expenses, est. tax, left after tax & EMIs, DOB + one line for ruleset and savings rate); the FIRE plan card stands alone. Once anything is invested, empty investment types fold behind "Add another type (N)".
 
+## 💸 Money screen (v111)
+- [x] 3-month trend: each month is one compact row (month · income · expenses · net) instead of a 110px panel.
+- [x] Attention area: one heading ("Needs attention") over two cards (Alerts, Transaction check-up) instead of three stacked headings; `#checkupSection` is the card itself.
+
 ## 🔐 Sign-in (deferred by owner decision, 22 Dec 2026)
 - [ ] Owner plans to replace the passphrase with Google login. Recovery-phrase display, change-passphrase and delete-profile UI (B1/B2) wait for that design. Design chosen 22 Dec 2026, build later: **Google + device passkey** — Google is identity only; a passkey (Face ID / fingerprint / device PIN, WebAuthn PRF) unwraps the on-device data key; a recovery phrase shown once at signup is the backup. Keeps strategy §7 (Google is never the data key) and nothing leaves the browser.
 

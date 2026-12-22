@@ -117,9 +117,10 @@ test('alerts, check-up and review questions share one attention block', async ({
   await expect(page.locator('#attentionSection #alertsSection')).toBeVisible();
   await expect(page.locator('#attentionSection #checkupSection')).toBeVisible();
   await expect(page.locator('#attentionSection #decisionPrompts')).toHaveCount(1);
-  // The attention heading comes before the alerts sub-heading.
+  // One heading for the area; alerts and the check-up are cards under it.
+  await expect(page.locator('#attentionSection > .section-label-row')).toHaveCount(1);
   const heading = await page.locator('#attentionSection .section-label').first().textContent();
-  expect(heading.trim()).toBe('Things needing attention');
+  expect(heading.trim()).toBe('Needs attention');
   expect(errors).toEqual([]);
 });
 
