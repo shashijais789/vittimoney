@@ -283,6 +283,9 @@ Decision details: `PLAN-mobile-sync.md`.
 - [x] One write path (`VMTxWriter`) for the dashboard form and Quick add. Entry points: nav `+`, floating `+` on phones, `n`, Ctrl/Cmd+K, `#quick-add`, Add page, Transactions header, PWA shortcut. Gate: `quick-parse` unit suite + `tests/e2e/quick-add.spec.js`.
 - [ ] Later: Android share-target for SMS (needs a design that keeps shared text out of request URLs).
 
+## 🧭 Product direction (v101 · month in review)
+- [x] **Month in review** on Overview — the last complete month as a story from the user's own records: recorded income/spending and savings rate, net-worth change between two saved months with the unexplained residual labelled "other change" (never returns), spending vs the previous 1–3 months, top two categories, over-budget categories, and one next step (budget, spending, rules or goal pace). "Mark reviewed" collapses it until the next month and stores only the month, encrypted. Gate: `progress-narrative` unit suite + `tests/e2e/month-in-review.spec.js`.
+
 ## 🔐 Sign-in (deferred by owner decision, 22 Dec 2026)
 - [ ] Owner plans to replace the passphrase with Google login. Recovery-phrase display, change-passphrase and delete-profile UI (B1/B2) wait for that design. Open question: how a Google identity unlocks the on-device key (strategy §7 says Google must never be the data key).
 

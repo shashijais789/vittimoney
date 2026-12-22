@@ -2418,15 +2418,18 @@ button.danger.sm:hover { color: var(--negative); border-color: var(--negative); 
 .checkup-action:focus-visible,
 .checkup-disclosure summary:focus-visible,
 .alert-disclosure summary:focus-visible,
+.month-review-why summary:focus-visible,
 .checkup-item:focus-within {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
   border-radius: var(--radius-sm);
 }
 .checkup-disclosure,
-.alert-disclosure { margin-top: 14px; }
+.alert-disclosure,
+.month-review-why { margin-top: 14px; }
 .checkup-disclosure p,
-.alert-disclosure p { margin: 8px 0 0; }
+.alert-disclosure p,
+.month-review-why p { margin: 8px 0 0; }
 @media (max-width: 520px) {
   .checkup-item { flex-wrap: wrap; }
   .checkup-body { flex-basis: 100%; }
@@ -2930,3 +2933,16 @@ button.danger.sm:hover { color: var(--negative); border-color: var(--negative); 
   /* The floating + button is Quick add on phones. */
   #quickAddTxBtn{ display:none; }
 }
+
+/* ---- Month in review (Overview) ---------------------------------------- */
+.month-review{ margin-top:18px; }
+.month-review[hidden]{ display:none; }
+.month-review-card{ padding:18px 20px; }
+.month-review-headline{ margin:0 0 10px; font-size:20px; font-weight:600; letter-spacing:-0.01em; color:var(--text); }
+.month-review-lines{ margin:0 0 14px; padding-left:18px; display:grid; gap:6px; color:var(--text-muted); font-size:14px; line-height:1.5; }
+.month-review-actions{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:6px; }
+.month-review-actions [hidden]{ display:none; }
+.month-review-done{ margin:0 0 6px; }
+#monthReviewBody[hidden]{ display:none; }
+.quick-add textarea{ width:100%; box-sizing:border-box; min-height:120px; resize:vertical; font:inherit; font-size:14px; }
+.quick-add .opt-label{ font-size:13px; line-height:1.45; margin-top:6px; }

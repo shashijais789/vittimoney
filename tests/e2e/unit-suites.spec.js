@@ -5,7 +5,7 @@ const { attachDiagnostics, stubExternal } = require('./helpers');
 
 const SUITES = [
   'allocation-check', 'alerts', 'analytics', 'backup-check', 'budget', 'budget-baseline', 'calendar-day', 'cashflow', 'cashflow-health', 'category-rules', 'data-check', 'decision-prompts', 'document-reminders', 'debt-planner', 'finance',
-  'goal-pace', 'holdings', 'household-merge', 'insights', 'net-worth-trajectory', 'overview', 'overview-next', 'plan', 'quick-parse', 'records', 'report-builder', 'transaction-checkup',
+  'goal-pace', 'holdings', 'household-merge', 'insights', 'net-worth-trajectory', 'overview', 'overview-next', 'plan', 'progress-narrative', 'quick-parse', 'records', 'report-builder', 'transaction-checkup',
   'scenario-simulator',
   'session-guard',
   'statement-import',

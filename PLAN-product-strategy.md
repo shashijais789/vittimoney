@@ -271,7 +271,7 @@ only to that user.
   that median. Duplicate charges and stale recurring payments ship separately in the transaction
   check-up. Refund-to-spend matching remains open; there is no new detection engine, schema change,
   upload or analytics event, and the alerts card states the rule in its "why am I seeing this?" disclosure.
-- **Progress narrative** — "FiRE targetgap fell by ₹X this month because you saved ₹Y and markets added
+- ✅ **Progress narrative (v101 · shipped as Month in review)** — "FiRE targetgap fell by ₹X this month because you saved ₹Y and markets added
   ₹Z"; ties calculators to real records (the "save to plan" bridge already exists).
 - ✅ **Decision prompts (v98 · shipped)** — up to two question-shaped review prompts on Overview, chosen
   from the runway and tax plan already computed locally: a cash-buffer surplus or gap, and unused 80C

@@ -86,6 +86,28 @@ window.DASHBOARD_SECTION_HTML = `
       </div>
     </div>
 
+    <div class="month-review" id="monthReview" aria-labelledby="monthReviewTitle" hidden>
+      <div class="section-label-row">
+        <h2 class="section-label" id="monthReviewTitle">Month in review</h2>
+        <span class="dash-card-sub" id="monthReviewMonth"></span>
+      </div>
+      <div class="dash-card month-review-card">
+        <p class="month-review-headline" id="monthReviewHeadline"></p>
+        <div id="monthReviewBody">
+          <ul class="month-review-lines" id="monthReviewLines"></ul>
+          <div class="month-review-actions">
+            <a class="calc-btn inline" id="monthReviewNext" href="#paceSection">Check your goal pace</a>
+            <button class="outline" id="monthReviewDone" type="button">Mark reviewed</button>
+          </div>
+        </div>
+        <p class="dash-card-sub month-review-done" id="monthReviewDoneNote" hidden>Reviewed. The next story appears when this month ends. <button type="button" class="empty-state-action" id="monthReviewShow">Show again</button></p>
+        <details class="month-review-why">
+          <summary>Why am I seeing this?</summary>
+          <p class="dash-card-sub">Built on this device from your own records for the last complete month: recorded income and spending, and the net worth saved for that month and the month before. “Other change” is whatever recorded cash flow does not explain — investment values, loan balances and balance edits. It is not a return figure, a benchmark or advice. Marking a month reviewed saves only the month, encrypted.</p>
+        </details>
+      </div>
+    </div>
+
     <div class="overview-setup" id="overviewSetup" aria-labelledby="overviewSetupTitle" hidden>
       <div class="section-label-row">
         <h2 class="section-label" id="overviewSetupTitle">Get set up</h2>
