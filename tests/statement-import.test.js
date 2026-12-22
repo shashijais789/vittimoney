@@ -351,6 +351,29 @@
     return 'icici';
   });
 
+  await check('column mapping reads a layout detection does not know', function () {
+    const text = [
+      'My export,,,',
+      'When,What,Money out,Money in',
+      '13/11/2026,Swiggy order 634512345678,349,',
+      '14/11/2026,Refund from Myntra,,999',
+      '15/11/2026,Bad row,abc,'
+    ].join('\n');
+    ok(!P.detectType('x.csv', text).ok, 'should not be auto-detected');
+    const m = P.suggestMapping(text);
+    eq(m.headerIndex, 1);
+    eq(P.parseBankCsv(text, { headerIndex: 1, columns: { date: 0, desc: -1, debit: 2 } }).ok, false);
+    const r = P.parseBankCsv(text, { headerIndex: 1, columns: { date: 0, desc: 1, debit: 2, credit: 3, amount: -1, direction: -1, balance: -1 } });
+    ok(r.ok, r.error); eq(r.rows.length, 2); eq(r.parseErrors, 1);
+    eq(r.rows[0].type, 'expense'); eq(r.rows[0].amount, 349); eq(r.rows[0].category, 'food');
+    ok(P.isRedacted(r.rows[0].note), 'note not redacted');
+    eq(r.rows[1].type, 'income');
+    ok(r.confidence < 85, 'mapped layouts always need review');
+    const n = P.validateBatch(text, P.normalise('bank-csv', r, text, {}), {});
+    ok(n.ok, n.error); ok(n.warnings.some((w) => /Review required/.test(w)), 'no review warning');
+    return 'confidence ' + r.confidence;
+  });
+
   const passed = results.filter((r) => r.ok).length;
   document.getElementById('summary').textContent = passed + '/' + results.length + ' passed';
   document.getElementById('results').innerHTML = results.map((r) => (

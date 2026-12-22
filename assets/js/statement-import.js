@@ -133,6 +133,7 @@
   }
 
   function resetImport() {
+    hideMapping();
     clearBalanceFlag();
     parsed = null;
     undoArmed = false;
@@ -341,9 +342,94 @@
     if (error) await failReparse(error, { sourceKind: currentDetection.sourceKind });
   }
 
+  // ---- Column mapping for layouts detection does not recognise ----------
+  let mapping = null; // { text, name } while the mapping panel is open
+
+  function hideMapping() {
+    mapping = null;
+    const panel = $('importMapping');
+    if (panel) panel.hidden = true;
+    const err = $('importMappingError');
+    if (err) err.textContent = '';
+  }
+
+  function columnOptions(headers, selected) {
+    const none = '<option value="-1">— none —</option>';
+    return none + headers.map((h, i) => {
+      const label = 'Column ' + (i + 1) + (String(h || '').trim() ? ': ' + P().redact(String(h)).slice(0, 40) : '');
+      return '<option value="' + i + '"' + (i === selected ? ' selected' : '') + '>' + escapeHtml(label) + '</option>';
+    }).join('');
+  }
+
+  function fillColumnSelects(rows, headerIndex, guesses) {
+    const headers = rows[headerIndex] || [];
+    document.querySelectorAll('#importMapping select[data-map]').forEach((sel) => {
+      const key = sel.getAttribute('data-map');
+      const guess = guesses && Number.isInteger(guesses[key]) ? guesses[key] : -1;
+      sel.innerHTML = columnOptions(headers, guess);
+    });
+  }
+
+  function showMapping(text, name) {
+    const rows = P().parseCsv(text);
+    const suggestion = P().suggestMapping(text);
+    mapping = { text, name, rows };
+    const rowSel = $('mapHeaderRow');
+    rowSel.innerHTML = rows.slice(0, 30).map((row, i) => {
+      const preview = P().redact(row.filter((v) => String(v || '').trim()).join(' · ')).slice(0, 60);
+      return '<option value="' + i + '"' + (i === suggestion.headerIndex ? ' selected' : '') + '>'
+        + escapeHtml('Row ' + (i + 1) + ': ' + preview) + '</option>';
+    }).join('');
+    fillColumnSelects(rows, suggestion.headerIndex, suggestion.columns);
+    $('importMappingError').textContent = '';
+    $('importMapping').hidden = false;
+  }
+
+  async function applyMapping() {
+    if (!mapping) return;
+    const err = $('importMappingError');
+    err.textContent = '';
+    const columns = {};
+    document.querySelectorAll('#importMapping select[data-map]').forEach((sel) => {
+      columns[sel.getAttribute('data-map')] = Number(sel.value);
+    });
+    if (columns.date < 0 || columns.desc < 0) { err.textContent = 'Choose the Date and Description columns.'; return; }
+    if (columns.debit < 0 && columns.credit < 0 && columns.amount < 0) {
+      err.textContent = 'Choose Money out / Money in, or a single amount column.';
+      return;
+    }
+    const detection = {
+      ok: true, type: 'bank-csv', sourceKind: 'bank-csv',
+      headerIndex: Number($('mapHeaderRow').value) || 0,
+      columns, mapped: true,
+      filenameHint: /(bank|statement)/i.test(String(mapping.name || ''))
+    };
+    try {
+      currentFileHash = await P().sha256(mapping.text);
+    } catch (e) {
+      err.textContent = 'Secure context is required for import.';
+      return;
+    }
+    currentDetection = detection;
+    currentFileText = mapping.text;
+    currentFileIsPdf = false;
+    await loadRelated();
+    const error = prepareParsed();
+    if (error) {
+      parsed = null;
+      renderPreview();
+      err.textContent = error;
+      return;
+    }
+    const typeSel = $('statementType');
+    if (typeSel) { typeSel.value = 'bank-csv'; typeSel.disabled = true; }
+    hideMapping();
+  }
+
   async function handleFileChange(event) {
     const file = event.target.files && event.target.files[0];
     if (!file) return;
+    hideMapping();
     showStatus('');
     clearBalanceFlag();
     parsed = null;
@@ -384,6 +470,12 @@
     }
 
     const detection = P().detectType(file.name, text);
+    if (!detection.ok && !isPdf && allowedTypesForScope().includes('bank-csv') && P().parseCsv(text).length > 1) {
+      // Not a layout we know: offer to match the columns instead of failing.
+      await rejectFile('This layout was not recognised. Match its columns below, or choose a different file.', 0, { sourceKind: 'unknown' });
+      showMapping(text, file.name);
+      return;
+    }
     if (!detection.ok) {
       await rejectFile(detection.reason || 'Unrecognized statement layout.', 0, { sourceKind: isPdf ? 'bank-pdf' : 'unknown' });
       return;
@@ -1000,6 +1092,12 @@
     if (form) form.addEventListener('change', applyFormChange);
     if (fileInput) fileInput.addEventListener('change', handleFileChange);
     if (localeSel) localeSel.addEventListener('change', onLocaleChange);
+    const mapApply = $('mapApplyBtn');
+    if (mapApply) mapApply.addEventListener('click', applyMapping);
+    const mapRow = $('mapHeaderRow');
+    if (mapRow) mapRow.addEventListener('change', () => {
+      if (mapping) fillColumnSelects(mapping.rows, Number(mapRow.value) || 0, null);
+    });
     const saveBtn = $('saveImportBtn');
     if (saveBtn) saveBtn.addEventListener('click', commitImport);
     const undoBtn = $('undoImportBtn');

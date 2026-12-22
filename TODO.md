@@ -304,7 +304,7 @@ Decision details: `PLAN-mobile-sync.md`.
 - [x] Real Indian export layouts: `dd/mm/yy`, `2 Nov 2026`, `02-Nov-2026`, `02.11.2026`, `Nov 2, 2026`, trailing times; HDFC "Withdrawal Amt./Deposit Amt./Chq./Ref.No.", ICICI "(INR )" headers, SBI tab exports, `********` separator rows.
 - [x] Automatic date order is inferred per file only when its dates agree (a day above 12, none contradicting); an all-ambiguous file still asks.
 - [x] Files without a balance column are accepted at lower confidence (always "Review required"); a separate Dr/Cr column sets direction.
-- [ ] Next: a column-mapping step for layouts that still fail detection.
+- [x] v108: column-mapping step for CSV layouts detection does not recognise (header row + column pickers; always "Review required").
 
 ## 🔐 Sign-in (deferred by owner decision, 22 Dec 2026)
 - [ ] Owner plans to replace the passphrase with Google login. Recovery-phrase display, change-passphrase and delete-profile UI (B1/B2) wait for that design. Design chosen 22 Dec 2026, build later: **Google + device passkey** — Google is identity only; a passkey (Face ID / fingerprint / device PIN, WebAuthn PRF) unwraps the on-device data key; a recovery phrase shown once at signup is the backup. Keeps strategy §7 (Google is never the data key) and nothing leaves the browser.

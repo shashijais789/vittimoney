@@ -397,7 +397,8 @@
     const rows = parseCsv(text);
     let headerIndex = opts.headerIndex != null ? opts.headerIndex : locateHeader(rows, SIGNATURES[0]);
     if (headerIndex < 0 && opts.headerIndex == null) headerIndex = locateHeader(rows, BANK_LOOSE);
-    if (headerIndex < 0) return { ok: false, error: 'Missing required bank columns (date, description, debit/credit or amount).' };
+    if (headerIndex < 0 || headerIndex >= rows.length) return { ok: false, error: 'Missing required bank columns (date, description, debit/credit or amount).' };
+    if (opts.columns) return parseMappedRows(text, rows, headerIndex, opts);
     const headers = rows[headerIndex];
     const di = findCol(headers, HEADERS.bank.date);
     const dei = findCol(headers, HEADERS.bank.desc);
@@ -464,6 +465,93 @@
       filenameHint: opts.filenameHint
     });
     return { ok: true, type: 'bank-csv', rows: out, parseErrors, confidence, continuity };
+  }
+
+  // Columns the person chose for a layout detection did not recognise.
+  // columns = { date, desc, debit, credit, amount, direction, balance } as
+  // column indexes (-1 = none). Same conservative row rules as parseBankCsv.
+  function parseMappedRows(text, rows, headerIndex, opts) {
+    const c = opts.columns || {};
+    const col = (key) => (Number.isInteger(c[key]) && c[key] >= 0 ? c[key] : -1);
+    const di = col('date'), dei = col('desc'), dbi = col('debit'), cri = col('credit');
+    const ami = col('amount'), dci = col('direction'), bi = col('balance');
+    if (di < 0 || dei < 0 || (dbi < 0 && cri < 0 && ami < 0)) {
+      return { ok: false, error: 'Choose the date, description and at least one money column.' };
+    }
+    const out = [];
+    let parseErrors = 0, considered = 0;
+    for (let r = headerIndex + 1; r < rows.length; r++) {
+      const row = rows[r];
+      if (isSeparatorRow(row)) continue;
+      const cell = (i) => (i >= 0 ? String(row[i] || '').trim() : '');
+      if (!cell(dbi) && !cell(cri) && !cell(ami)) continue;
+      considered++;
+      const date = toIsoDate(cell(di), opts);
+      if (!date) { parseErrors++; continue; }
+      const debit = cell(dbi) ? parseMoney(cell(dbi)) : null;
+      const credit = cell(cri) ? parseMoney(cell(cri)) : null;
+      const signed = cell(ami) ? parseMoney(cell(ami)) : null;
+      if ((cell(dbi) && debit == null) || (cell(cri) && credit == null) || (cell(ami) && signed == null)) { parseErrors++; continue; }
+      const direction = cell(dci).toLowerCase();
+      let amount, type;
+      if (signed != null && Math.abs(signed) > 0) {
+        amount = Math.abs(signed);
+        if (/^(cr|credit|c)$/.test(direction)) type = 'income';
+        else if (/^(dr|debit|d)$/.test(direction)) type = 'expense';
+        else type = signed >= 0 ? 'income' : 'expense';
+      } else if (credit != null && Math.abs(credit) > 0) {
+        amount = Math.abs(credit); type = 'income';
+      } else if (debit != null && Math.abs(debit) > 0) {
+        amount = Math.abs(debit); type = 'expense';
+      } else {
+        continue; // all-zero row
+      }
+      const note = redact(cell(dei));
+      out.push({
+        date, note, amount, type,
+        balance: bi >= 0 ? parseMoney(cell(bi)) : null,
+        reference: '', category: categorise(note)
+      });
+    }
+    if (!out.length) return { ok: false, error: 'No rows could be read with those columns. Check the header row and the date column.' };
+    const continuity = balanceContinuity(out);
+    // Never above 84: a mapped layout always shows "Review required".
+    const confidence = Math.min(84, score('bank-csv', {
+      hasMetadata: false,
+      rowSuccessRate: considered ? out.length / considered : 0,
+      continuity,
+      filenameHint: opts.filenameHint
+    }));
+    return {
+      ok: true, type: 'bank-csv', rows: out, parseErrors, confidence, continuity,
+      note: 'You chose the columns for this file. Check the amounts and directions before saving.'
+    };
+  }
+
+  // For the mapping step: the likely header row (first of the first 30 rows
+  // with 3+ text cells) and best guesses for each column.
+  function suggestMapping(text) {
+    const rows = parseCsv(text);
+    const limit = Math.min(rows.length, 30);
+    let headerIndex = 0;
+    for (let i = 0; i < limit; i++) {
+      const texty = rows[i].filter((v) => /[a-z]/i.test(String(v || '')) && parseMoney(v) == null && !toIsoDate(v, { locale: 'DMY' }));
+      if (texty.length >= 3) { headerIndex = i; break; }
+    }
+    const headers = rows[headerIndex] || [];
+    return {
+      headerIndex,
+      rowCount: rows.length,
+      columns: {
+        date: findCol(headers, HEADERS.bank.date),
+        desc: findCol(headers, HEADERS.bank.desc),
+        debit: findCol(headers, ['debit', 'withdrawal', 'withdrawals', 'withdrawal amount', 'withdrawal amt', 'debit amount', 'dr']),
+        credit: findCol(headers, ['credit', 'deposit', 'deposits', 'deposit amount', 'deposit amt', 'credit amount', 'cr']),
+        amount: findCol(headers, ['amount', 'txn amount', 'transaction amount', 'inr amount', 'amount inr']),
+        direction: findCol(headers, ['dr cr', 'cr dr', 'debit credit', 'transaction type', 'txn type', 'type']),
+        balance: findCol(headers, HEADERS.bank.balance)
+      }
+    };
   }
 
   function parseCreditCardCsv(text, opts) {
@@ -734,6 +822,7 @@
     parseCsv,
     detectType,
     parseBankCsv,
+    suggestMapping,
     parseCreditCardCsv,
     parseHomeLoanCsv,
     parsePpfCsv,

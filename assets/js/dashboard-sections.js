@@ -1245,6 +1245,25 @@ window.DASHBOARD_SECTION_HTML = `
         <p class="import-summary" id="importFileHelp">Maximum 10 MB. Text-based PDFs only; scanned/image-only files are rejected. The file stays in this browser and is never uploaded.</p>
       </div>
       <div class="error" id="importStatusMsg" role="status" aria-live="polite" tabindex="-1"></div>
+      <div class="import-mapping" id="importMapping" hidden>
+        <p class="import-summary" id="importMappingIntro">Match this file's columns to read it. This happens in your browser; the file is not uploaded or kept.</p>
+        <div class="form-group">
+          <label for="mapHeaderRow">Row with the column names</label>
+          <select id="mapHeaderRow"></select>
+        </div>
+        <div class="import-map-grid">
+          <div class="form-group"><label for="mapDate">Date</label><select id="mapDate" data-map="date"></select></div>
+          <div class="form-group"><label for="mapDesc">Description</label><select id="mapDesc" data-map="desc"></select></div>
+          <div class="form-group"><label for="mapDebit">Money out (debit)</label><select id="mapDebit" data-map="debit"></select></div>
+          <div class="form-group"><label for="mapCredit">Money in (credit)</label><select id="mapCredit" data-map="credit"></select></div>
+          <div class="form-group"><label for="mapAmount">Single amount column</label><select id="mapAmount" data-map="amount" aria-describedby="mapAmountHelp"></select></div>
+          <div class="form-group"><label for="mapDirection">Dr/Cr column</label><select id="mapDirection" data-map="direction"></select></div>
+          <div class="form-group"><label for="mapBalance">Balance (optional)</label><select id="mapBalance" data-map="balance"></select></div>
+        </div>
+        <p class="import-summary" id="mapAmountHelp">Use Money out and Money in, or one amount column: negative amounts, or a Dr/Cr column, mark money out.</p>
+        <div class="error" id="importMappingError" role="alert"></div>
+        <button type="button" class="outline" id="mapApplyBtn">Read with these columns</button>
+      </div>
       <div class="form-group">
         <label for="statementLocale">Date format</label>
         <select id="statementLocale" aria-describedby="importLocaleHelp">

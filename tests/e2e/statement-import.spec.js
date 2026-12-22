@@ -206,13 +206,36 @@ test.describe('statement import', () => {
     expect(errors).toEqual([]);
   });
 
+  test('an unknown layout can be read by matching its columns', async ({ page }) => {
+    const errors = attachDiagnostics(page);
+    await addAccount(page, { name: 'Mapped Account', balance: '5000' });
+    await openImport(page);
+    await upload(page, 'export.csv', 'My export,,,\nWhen,What,Money out,Money in\n13/11/2026,Swiggy order,349,\n14/11/2026,Refund Myntra,,999\n');
+    await expect(page.locator('#importMapping')).toBeVisible();
+    await expect(page.locator('#mapHeaderRow')).toHaveValue('1');
+    await page.click('#mapApplyBtn');
+    await expect(page.locator('#importMappingError')).toContainText('Choose the Date and Description columns.');
+    await page.selectOption('#mapDate', '0');
+    await page.selectOption('#mapDesc', '1');
+    await page.selectOption('#mapDebit', '2');
+    await page.selectOption('#mapCredit', '3');
+    await page.click('#mapApplyBtn');
+    await expect(page.locator('#importMapping')).toBeHidden();
+    await expect(page.locator('#importStatusMsg')).toContainText('Parsed bank-csv');
+    await expect(page.locator('#importWarnings')).toContainText('Review required');
+    await page.click('#saveImportBtn');
+    await expect(page.locator('#importStatusMsg')).toContainText('Imported 2 transaction(s)');
+    expect(errors).toEqual([]);
+  });
+
   test('unknown layout is rejected before anything is saved', async ({ page }) => {
     const errors = attachDiagnostics(page);
     await addAccount(page, { name: 'Reject Account', balance: '5000' });
 
     await openImport(page);
     await upload(page, 'random.csv', 'foo,bar,baz\n1,2,3\n');
-    await expect(page.locator('#importStatusMsg')).toContainText('Unrecognized statement layout');
+    await expect(page.locator('#importStatusMsg')).toContainText('This layout was not recognised');
+    await expect(page.locator('#importMapping')).toBeVisible();
     await expect(page.locator('#importPreview')).toContainText('No parsed data yet');
     await page.click('#saveImportBtn');
     await expect(page.locator('#importStatusMsg')).toContainText('Nothing to import.');
@@ -547,7 +570,7 @@ test.describe('statement import', () => {
     await expect(page.locator('#statementType')).not.toBeDisabled();
     await page.selectOption('#statementType', 'credit-card-csv');
     await expect(page.locator('#importPreview')).toContainText('No parsed data yet');
-    await expect(page.locator('#importStatusMsg')).toContainText('Unrecognized statement layout');
+    await expect(page.locator('#importStatusMsg')).toContainText('This layout was not recognised');
   });
 
   test('undo is not offered for imports from a previous page session', async ({ page }) => {
