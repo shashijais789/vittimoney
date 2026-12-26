@@ -51,6 +51,59 @@ const Auth = {
     }
   },
 
+  // Sign-in is paused while the product is rebuilt. Signed-in pages open a
+  // local demo profile with sample data instead of sending people to a login
+  // page that no longer exists. Set to false when sign-in returns.
+  DEMO_MODE: true,
+  _DEMO_KEY: 'vm_demo',
+
+  // Opens (or reuses) the demo profile. Its key is random, not derived from a
+  // passphrase, and is kept in localStorage so the demo survives a new tab.
+  // That is acceptable only because the demo holds sample data; the banner
+  // asks people not to enter real finances. Returns { fresh } so the caller
+  // seeds sample data once.
+  async startDemo() {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(this._DEMO_KEY) || 'null'); } catch (e) { saved = null; }
+    let profile = null;
+    let key = null;
+    if (saved && typeof saved.profileId === 'string' && Array.isArray(saved.keyBytes) && saved.keyBytes.length === 32) {
+      profile = await Store.get('profiles', saved.profileId);
+      if (profile && profile.demo === true) {
+        try {
+          const candidate = await VMCrypto.importKey(saved.keyBytes);
+          if ((await VMCrypto.decrypt(candidate, profile.verify)) === 'vittimoney-verify') key = candidate;
+        } catch (e) {
+          key = null;
+        }
+      }
+    }
+    let fresh = false;
+    if (!key) {
+      const keyBytes = Array.from(crypto.getRandomValues(new Uint8Array(32)));
+      key = await VMCrypto.importKey(keyBytes);
+      profile = {
+        id: VMCrypto.generateId(),
+        name: 'Demo',
+        demo: true,
+        verify: await VMCrypto.encrypt(key, 'vittimoney-verify'),
+        createdAt: new Date().toISOString(),
+      };
+      await Store.put('profiles', profile);
+      try {
+        localStorage.setItem(this._DEMO_KEY, JSON.stringify({ profileId: profile.id, keyBytes }));
+      } catch (e) { /* storage unavailable: the demo lasts for this page only */ }
+      fresh = true;
+    }
+    await this._unlock(profile, key);
+    this._bindActivityWatchers();
+    return { fresh };
+  },
+
+  isDemo() {
+    return !!(this.currentProfile && this.currentProfile.demo === true);
+  },
+
   async listProfiles() {
     return Store.getAll('profiles');
   },

@@ -574,6 +574,11 @@
   .schedule-header-actions{ align-items:flex-start; }
   .schedule-header span{ font-size:12px; }
   .calc-btn{ width:100% !important; max-width:none; }
+  /* Save and Calculate share one row at equal width instead of a narrow
+     Save beside a stretched Calculate. Hidden Reset and the absolutely
+     positioned save message are not grid items. */
+  .form-top.split .form-actions{ width:100%; display:grid; grid-template-columns:repeat(auto-fit, minmax(0, 1fr)); gap:10px; }
+  .form-top.split .form-actions > button{ width:100%; justify-content:center; }
   .event-entry{ gap:6px; }
   .event-entry input[type="date"], .event-entry select.event-type{ width:100%; }
   .event-entry input[type="number"]{ flex:1 1 100%; width:100%; }

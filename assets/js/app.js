@@ -141,6 +141,57 @@ window.VMLoginUrl = function (target, reason) {
   });
 })();
 
+// Sample data for the demo profile (sign-in paused). Dates are relative to
+// today so the demo always shows the last three months. Figures are made up.
+window.VMSeedDemo = async function () {
+  const pad = (n) => String(n).padStart(2, '0');
+  const today = new Date();
+  const day = (monthsBack, d) => {
+    const dt = new Date(today.getFullYear(), today.getMonth() - monthsBack, 1);
+    const last = new Date(dt.getFullYear(), dt.getMonth() + 1, 0).getDate();
+    // In the current month, skip anything dated after today.
+    if (monthsBack === 0 && d > today.getDate()) return null;
+    return dt.getFullYear() + '-' + pad(dt.getMonth() + 1) + '-' + pad(Math.min(d, last));
+  };
+  const bank = await DataProvider.saveAccount({ name: 'Salary account', type: 'bank', balance: 186500 });
+  const card = await DataProvider.saveAccount({ name: 'Credit card', type: 'credit', balance: -23400 });
+  await DataProvider.saveAccount({ name: 'Cash', type: 'cash', balance: 4200 });
+  const tx = [];
+  for (let m = 2; m >= 0; m -= 1) {
+    tx.push({ accountId: bank.id, date: day(m, 1), type: 'income', amount: 120000, category: 'salary', note: 'Salary' });
+    tx.push({ accountId: bank.id, date: day(m, 3), type: 'expense', amount: 28000, category: 'bills', note: 'Rent' });
+    tx.push({ accountId: bank.id, date: day(m, 5), type: 'expense', amount: 3200, category: 'bills', note: 'Electricity' });
+    tx.push({ accountId: card.id, date: day(m, 7), type: 'expense', amount: 649, category: 'entertainment', note: 'Streaming' });
+    tx.push({ accountId: card.id, date: day(m, 7), type: 'expense', amount: 119, category: 'entertainment', note: 'Music' });
+    tx.push({ accountId: card.id, date: day(m, 9), type: 'expense', amount: 6800 + m * 900, category: 'food', note: 'Groceries' });
+    tx.push({ accountId: card.id, date: day(m, 14), type: 'expense', amount: 2400 + m * 300, category: 'food', note: 'Restaurants' });
+    tx.push({ accountId: bank.id, date: day(m, 12), type: 'expense', amount: 3100, category: 'transport', note: 'Fuel' });
+    tx.push({ accountId: card.id, date: day(m, 18), type: 'expense', amount: m === 1 ? 9800 : 2600, category: 'shopping', note: 'Shopping' });
+    tx.push({ accountId: bank.id, date: day(m, 21), type: 'expense', amount: 1500, category: 'health', note: 'Pharmacy' });
+  }
+  for (const t of tx) {
+    if (t.date) await DataProvider.saveTransaction(t);
+  }
+  const month = day(0, 1).slice(0, 7);
+  await DataProvider.saveBudget({ month, limits: { food: 9000, shopping: 4000, entertainment: 1000, transport: 4000, bills: 32000, health: 2000 } });
+  const target = new Date(today.getFullYear() + 3, today.getMonth(), 15);
+  await DataProvider.saveGoal({
+    name: 'House down payment', kind: 'target', targetAmount: 1500000, saved: 320000,
+    monthlyContribution: 20000, targetDate: target.getFullYear() + '-' + pad(target.getMonth() + 1) + '-15'
+  });
+  const emergency = new Date(today.getFullYear() + 1, today.getMonth(), 15);
+  await DataProvider.saveGoal({
+    name: 'Emergency fund', kind: 'savings', targetAmount: 300000, saved: 150000,
+    monthlyContribution: 8000, targetDate: emergency.getFullYear() + '-' + pad(emergency.getMonth() + 1) + '-15'
+  });
+  await DataProvider.saveLoan({
+    kind: 'loan', name: 'Home loan', principal: 4200000, outstanding: 3650000,
+    annualRate: 8.5, monthsRemaining: 216, monthlyEmi: 34500
+  });
+  await DataProvider.saveHolding({ name: 'Index fund SIP', type: 'equity', invested: 410000, currentValue: 468000 });
+  await DataProvider.saveHolding({ name: 'PPF', type: 'ppf', invested: 250000, currentValue: 292000 });
+};
+
 // AppReady resolves to false when the page is redirecting to the login screen,
 // so protected pages can stop before touching data that isn't unlocked yet.
 window.AppReady = (async function () {
@@ -150,6 +201,16 @@ window.AppReady = (async function () {
     await Store.open();
     DataProvider.setProvider(new LocalProvider(Store, Auth, VMCrypto));
     await Auth.init();
+    // Sign-in is paused: signed-in pages open the local demo profile instead
+    // of redirecting to a login page that can't be used.
+    const needsAuth = (document.body && document.body.dataset.requiresAuth === 'true') ||
+      (document.documentElement && document.documentElement.dataset.requiresAuth === 'true');
+    if (Auth.DEMO_MODE && needsAuth && !Auth.isLoggedIn()) {
+      const demo = await Auth.startDemo();
+      if (demo.fresh) {
+        try { await window.VMSeedDemo(); } catch (seedErr) { console.error('Demo data could not be added:', seedErr); }
+      }
+    }
   } catch (e) {
     console.error('App init failed:', e);
     window.AppInitError = e;
@@ -571,6 +632,18 @@ window.AppReady = (async function () {
     const elToFocus = nameEl || overlay.querySelector('#vmSetDark') ||
       overlay.querySelector('#vmSetCurrency') || overlay.querySelector('#vmSetDone');
     if (elToFocus) elToFocus.focus();
+  }
+
+  // Demo banner on signed-in pages while sign-in is paused.
+  if (typeof Auth !== 'undefined' && Auth.isDemo && Auth.isDemo()) {
+    const navEl = document.querySelector('nav');
+    if (navEl && !document.querySelector('.vm-demo-banner')) {
+      const banner = document.createElement('div');
+      banner.className = 'vm-demo-banner';
+      banner.setAttribute('role', 'note');
+      banner.innerHTML = '<div class="container"><strong>Demo mode.</strong> You\'re looking at sample numbers stored only in this browser. Please don\'t enter your real finances.</div>';
+      navEl.insertAdjacentElement('afterend', banner);
+    }
   }
 
   // Auth gate for protected pages
