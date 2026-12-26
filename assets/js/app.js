@@ -185,11 +185,34 @@ window.VMSeedDemo = async function () {
     monthlyContribution: 8000, targetDate: emergency.getFullYear() + '-' + pad(emergency.getMonth() + 1) + '-15'
   });
   await DataProvider.saveLoan({
-    kind: 'loan', name: 'Home loan', principal: 4200000, outstanding: 3650000,
+    kind: 'loan', name: 'Home loan', loanType: 'home', principal: 3650000,
     annualRate: 8.5, monthsRemaining: 216, monthlyEmi: 34500
   });
   await DataProvider.saveHolding({ name: 'Index fund SIP', type: 'equity', invested: 410000, currentValue: 468000 });
   await DataProvider.saveHolding({ name: 'PPF', type: 'ppf', invested: 250000, currentValue: 292000 });
+  await window.VMSeedDemoPlan();
+};
+
+// The money snapshot (income, expenses, date of birth) that unlocks the Plan
+// screen. Kept separate so demos seeded before it existed can be topped up.
+window.VMSeedDemoPlan = async function () {
+  if (!window.VMPlan || typeof window.VMPlan.saveBaseline !== 'function') return false;
+  const existing = await DataProvider.listBaselineSnapshots().catch(() => []);
+  if (existing && existing.length) return false;
+  const dob = (new Date().getFullYear() - 34) + '-06-15';
+  await window.VMPlan.saveBaseline({ income: 120000, period: 'monthly', dob, expenses: 52000 });
+  return true;
+};
+
+// Fixes for demo profiles seeded by an earlier version of the demo data.
+window.VMUpgradeDemo = async function () {
+  const loans = await DataProvider.listLoans().catch(() => []);
+  for (const loan of loans || []) {
+    if (loan && loan.name === 'Home loan' && Number(loan.principal) === 4200000 && !loan.loanType) {
+      await DataProvider.saveLoan(Object.assign({}, loan, { loanType: 'home', principal: 3650000 }));
+    }
+  }
+  await window.VMSeedDemoPlan();
 };
 
 // AppReady resolves to false when the page is redirecting to the login screen,
@@ -210,6 +233,9 @@ window.AppReady = (async function () {
       if (demo.fresh) {
         try { await window.VMSeedDemo(); } catch (seedErr) { console.error('Demo data could not be added:', seedErr); }
       }
+    }
+    if (Auth.DEMO_MODE && needsAuth && typeof Auth.isDemo === 'function' && Auth.isDemo()) {
+      try { await window.VMUpgradeDemo(); } catch (upErr) { console.error('Demo data could not be updated:', upErr); }
     }
   } catch (e) {
     console.error('App init failed:', e);

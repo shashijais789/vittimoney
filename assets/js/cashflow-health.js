@@ -143,12 +143,15 @@
       };
     });
 
-    const avgIncome = incomeTotal / MONTHS;
+    // Average over the months that have records. Dividing by three when only
+    // one or two months are recorded makes income look lower than it is.
+    const divisor = Math.max(1, coverage);
+    const avgIncome = incomeTotal / divisor;
     const noRecords = coverage === 0;
     const averages = {
       income: round(avgIncome, 2),
-      expenses: round(expenseTotal / MONTHS, 2),
-      net: round((incomeTotal - expenseTotal) / MONTHS, 2)
+      expenses: round(expenseTotal / divisor, 2),
+      net: round((incomeTotal - expenseTotal) / divisor, 2)
     };
 
     const savingsRate = avgIncome > 0
@@ -162,10 +165,11 @@
     else savingsBand = 'spending above income';
 
     let volatility = null;
-    if (avgIncome > 0 && averages.income > 0 && coverage > 0) {
+    // Volatility compares recorded months with each other, so it needs two.
+    if (avgIncome > 0 && averages.income > 0 && coverage >= 2) {
       let minNet = Infinity;
       let maxNet = -Infinity;
-      months.forEach(function (month) {
+      months.filter(function (month, i) { return buckets[i].hasRows; }).forEach(function (month) {
         if (month.net < minNet) minNet = month.net;
         if (month.net > maxNet) maxNet = month.net;
       });

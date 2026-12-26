@@ -723,7 +723,7 @@
         const hasAccount = (accounts || []).length > 0;
         const hasTxn = (transactions || []).some((t) => t && (t.type === 'income' || t.type === 'expense') && Number(t.amount) > 0 && typeof t.date === 'string');
         const hasSnapshot = !!(planSnapshot && planSnapshot.inputs && (planSnapshot.inputs.income != null || planSnapshot.inputs.expenses != null || planSnapshot.inputs.dob));
-        const hasGoal = !!(planGoal && planGoal.kind === 'fire');
+        const hasGoal = (goals || []).some((g) => g && (g.kind === 'fire' || Number(g.targetAmount) > 0));
         const steps = [
           { key: 'account', done: hasAccount },
           { key: 'transaction', done: hasTxn },

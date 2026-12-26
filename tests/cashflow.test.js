@@ -3,7 +3,7 @@
   'use strict';
 
   const results = [];
-  const EXPECTED_CHECKS = 20;
+  const EXPECTED_CHECKS = 22;
 
   function check(name, fn) {
     try {
@@ -253,6 +253,28 @@
     ok(M.hasProjectionInputs(values, gateOptions({ months: 5 })) === true, 'five-month window rejected in-window records');
     ok(M.hasProjectionInputs(values, gateOptions({ months: 1 })) === false, 'one-month window accepted old records');
     return '3 months rejects · 5 months accepts · 1 month rejects';
+  });
+
+  check('weekly safe-to-spend keeps card dues and goal savings aside until pay day', function () {
+    const f = M.forecast({ from: '2026-12-26', days: 30, openingBalance: 190000, monthlyIncome: 120000, incomeDay: 1, averageDailyVariable: 0 });
+    const r = M.weeklySafeToSpend({ forecast: f, cardDues: 20000, goalReserve: 30000 });
+    ok(r.payday === '2027-01-01', 'pay day wrong: ' + r.payday);
+    ok(r.daysToPayday === 6, 'days to pay day wrong: ' + r.daysToPayday);
+    ok(r.amount === 140000 && r.basis === 'cash', 'cash figure wrong: ' + r.amount + ' ' + r.basis);
+    const s = M.weeklySafeToSpend({ forecast: f, cardDues: 20000, goalReserve: 30000, monthlySurplus: 30440 });
+    ok(s.amount === 7000 && s.basis === 'surplus', 'surplus cap wrong: ' + s.amount + ' ' + s.basis);
+    return '₹1,40,000 spare before pay day · capped at ₹7,000 a week by the monthly surplus';
+  });
+
+  check('weekly safe-to-spend follows the budget when one is set, and never goes negative', function () {
+    const f = M.forecast({ from: '2026-12-01', days: 40, openingBalance: 50000, monthlyIncome: 90000, incomeDay: 1 });
+    const r = M.weeklySafeToSpend({ forecast: f, budgetRemaining: 28000, daysLeftInMonth: 28 });
+    ok(r.amount === 7000 && r.basis === 'budget', 'budget share wrong: ' + r.amount + ' ' + r.basis);
+    const over = M.weeklySafeToSpend({ forecast: f, budgetRemaining: -5000, daysLeftInMonth: 10 });
+    ok(over.amount === 0, 'over-budget should be zero: ' + over.amount);
+    const broke = M.weeklySafeToSpend({ forecast: M.forecast({ from: '2026-12-01', days: 10, openingBalance: 1000 }), cardDues: 5000 });
+    ok(broke.amount === 0, 'card dues above cash should be zero: ' + broke.amount);
+    return '₹28,000 over 4 weeks → ₹7,000 · over budget → ₹0';
   });
 
   check('projection gate does not mutate its inputs', function () {

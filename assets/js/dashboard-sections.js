@@ -433,7 +433,7 @@ window.DASHBOARD_SECTION_HTML = `
     <!-- Descriptive cash-flow health from three complete, recorded months only -->
     <div class="section-label-row" id="cashflowHealthSection" style="margin-top:16px">
       <h3 class="section-label">3-month trend</h3>
-      <span class="dash-card-sub">Three complete months · on-device</span>
+      <span class="dash-card-sub">Last three complete months · on-device</span>
     </div>
     <div class="dash-card cashflow-health-card" aria-labelledby="cashflowHealthTitle">
       <div class="dash-card-head">

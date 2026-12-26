@@ -363,10 +363,54 @@
     };
   }
 
+  // What can be spent this week without touching what is already committed.
+  // The projection already takes out income, EMIs, recurring bills and the
+  // usual daily spend, so the lowest balance before the next pay day is the
+  // true spare money for this pay cycle. Card dues and planned goal
+  // contributions are set aside first, and the rest is shared across the
+  // weeks left before pay day. When a monthly budget exists, the week's share
+  // of what is left in it is the cap, because that is the user's own plan.
+  function weeklySafeToSpend(options) {
+    const opts = options || {};
+    const series = (opts.forecast && opts.forecast.series) || [];
+    let payIndex = -1;
+    for (let i = 1; i < series.length; i += 1) {
+      if (series[i] && series[i].inflow > 0) { payIndex = i; break; }
+    }
+    const cycleDays = payIndex > 0 ? payIndex : Math.min(30, series.length || 30);
+    const cycle = series.slice(0, Math.max(1, cycleDays));
+    const opening = safeNumber(opts.forecast && opts.forecast.opening);
+    const low = cycle.length ? Math.min.apply(null, cycle.map((p) => p.balance)) : opening;
+    const reserve = Math.max(0, safeNumber(opts.cardDues)) + Math.max(0, safeNumber(opts.goalReserve));
+    const headroom = Math.max(0, low - reserve);
+    const weekShare = Math.min(7, cycleDays) / Math.max(1, cycleDays);
+    const cash = headroom * weekShare;
+    let amount = cash;
+    let basis = 'cash';
+    if (opts.budgetRemaining != null && Number.isFinite(Number(opts.budgetRemaining))) {
+      const daysLeft = Math.max(1, Number(opts.daysLeftInMonth) || 1);
+      const budgetWeek = Math.max(0, Number(opts.budgetRemaining)) * Math.min(7, daysLeft) / daysLeft;
+      if (budgetWeek <= cash) { amount = budgetWeek; basis = 'budget'; }
+    } else if (opts.monthlySurplus != null && Number.isFinite(Number(opts.monthlySurplus))) {
+      // No budget yet: a week's share of what a month leaves after fixed
+      // costs and goal savings, so savings sitting in the account are not
+      // shown as spending money.
+      const surplusWeek = Math.max(0, Number(opts.monthlySurplus)) * 7 / 30.44;
+      if (surplusWeek <= cash) { amount = surplusWeek; basis = 'surplus'; }
+    }
+    return {
+      amount: Math.round(amount),
+      basis,
+      payday: payIndex > 0 ? series[payIndex].date : null,
+      daysToPayday: payIndex > 0 ? payIndex : null,
+      reserve: Math.round(reserve)
+    };
+  }
+
   const API = {
     parseDate, iso, addDays, addMonths, daysInMonth, normaliseNote, groupKey, median,
     hasProjectionInputs, detectRecurring, averageDailyVariable, monthlyIncome,
-    loanOutflows, forecast, briefing
+    loanOutflows, forecast, briefing, weeklySafeToSpend
   };
 
   if (typeof window !== 'undefined') window.VMCashflow = API;

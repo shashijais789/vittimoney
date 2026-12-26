@@ -148,6 +148,12 @@
     setValue('cashflowHealthError', '');
     setValue('cashflowHealthSavingsRate', percent(result.savingsRate));
     setValue('cashflowHealthVolatility', percent(result.volatility));
+    const sub = document.querySelector('.cashflow-health-subtitle');
+    if (sub) {
+      const n = Number(result.coverage) || 0;
+      sub.textContent = n >= 3 ? 'Monthly averages · last three complete months'
+        : 'Monthly averages · ' + n + ' recorded month' + (n === 1 ? '' : 's') + ' so far';
+    }
     setValue('cashflowHealthAvgIncome', money(result.averages && result.averages.income));
     setValue('cashflowHealthAvgExpenses', money(result.averages && result.averages.expenses));
     setValue('cashflowHealthAvgNet', money(result.averages && result.averages.net));

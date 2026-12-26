@@ -133,10 +133,10 @@
     eq(r.months[2].income, 0);
     eq(r.months[2].expenses, 0);
     eq(r.months[2].net, 0);
-    eq(r.averages.income, 3000);
+    eq(r.averages.income, 9000);
     eq(r.savingsRate, 100);
-    eq(r.volatility, 300);
-    return '1 recorded month · two zero-filled months';
+    eq(r.volatility, null);
+    return '1 recorded month · averaged over recorded months only';
   });
 
   check('income-only history reports a 100% rate and steady cash flow', function () {
@@ -159,7 +159,7 @@
     eq(r.months[1].expenses, 5000);
     eq(r.months[1].net, -5000);
     eq(r.averages.income, 0);
-    eq(r.averages.expenses, 1666.67);
+    eq(r.averages.expenses, 5000);
     eq(r.savingsRate, null);
     eq(r.savingsBand, 'spending above income');
     eq(r.volatility, null);

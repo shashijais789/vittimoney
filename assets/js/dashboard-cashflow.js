@@ -157,7 +157,40 @@
 
     $('outlookUpdated').textContent = 'Updated ' + today.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
     $('forecastRunway').textContent = '90-day projection';
-    $('outlookSafe').textContent = money(forecast.safeToSpend);
+    // One figure for "safe to spend": the weekly share of this pay cycle's
+    // spare money after card dues and planned goal contributions, capped by
+    // what is left in this month's budget.
+    const cardDues = (accounts || []).reduce((sum, a) => (
+      String(a && a.type || '').toLowerCase() === 'credit' && Number(a.balance) < 0 ? sum + Math.abs(Number(a.balance)) : sum
+    ), 0);
+    const goalReserve = (goals || []).reduce((sum, g) => (
+      g && g.kind !== 'fire' ? sum + Math.max(0, Number(g.monthlyContribution) || 0) : sum
+    ), 0);
+    let budgetRemaining = null;
+    try {
+      const budget = await DataProvider.getBudget(currentMonth);
+      const limits = budget && budget.limits ? Object.values(budget.limits).map(Number).filter(Number.isFinite) : [];
+      if (limits.length) {
+        const planned = limits.reduce((a, b) => a + b, 0);
+        const spent = (transactions || []).reduce((sum, t) => (
+          t && t.type === 'expense' && typeof t.date === 'string' && t.date.slice(0, 7) === currentMonth ? sum + (Number(t.amount) || 0) : sum
+        ), 0);
+        budgetRemaining = planned - spent;
+      }
+    } catch (e) { budgetRemaining = null; }
+    const monthEnd = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
+    const safe = window.VMCashflow.weeklySafeToSpend({
+      forecast,
+      cardDues,
+      goalReserve,
+      budgetRemaining,
+      daysLeftInMonth: monthEnd - today.getDate() + 1,
+      monthlySurplus: income.monthly
+        - window.VMCashflow.loanOutflows(loans).reduce((sum, l) => sum + l.amount, 0)
+        - recurring.reduce((sum, item) => sum + (Number(item.annual) || 0), 0) / 12
+        - goalReserve
+    });
+    $('outlookSafe').textContent = money(safe.amount);
     $('outlookEnd').textContent = money(forecast.endingBalance);
     $('outlookLow').textContent = forecast.firstLowBalance
       ? new Date(forecast.firstLowBalance + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
@@ -173,7 +206,7 @@
     // read of the outlook above, not a second calculation.
     const thisWeekSafe = $('thisWeekSafe');
     const thisWeekRecurring = $('thisWeekRecurring');
-    if (thisWeekSafe) thisWeekSafe.textContent = money(forecast.safeToSpend);
+    if (thisWeekSafe) thisWeekSafe.textContent = money(safe.amount);
     if (thisWeekRecurring) {
       const monthlyRecurring = recurring.reduce((sum, item) => sum + (Number(item.annual) || 0), 0) / 12;
       thisWeekRecurring.textContent = recurring.length
@@ -182,9 +215,13 @@
     }
     const thisWeekNote = $('thisWeekNote');
     if (thisWeekNote) {
-      thisWeekNote.textContent = recurring.length
-        ? recurring.length + ' recurring series detected · same figure as the 90-day outlook below.'
-        : 'No recurring payments detected yet · same figure as the 90-day outlook below.';
+      const basis = safe.basis === 'budget'
+        ? 'Your share of what is left in this month\'s budget.'
+        : safe.basis === 'surplus'
+        ? 'A week\'s share of what your month leaves after bills, EMIs and goal savings.'
+        : 'Spare cash after bills, EMIs, card dues' + (goalReserve > 0 ? ', goal savings' : '') + ' and your usual spending' +
+          (safe.payday ? ', until pay day on ' + new Date(safe.payday + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '') + '.';
+      thisWeekNote.textContent = basis;
     }
     const thisWeekUpdated = $('thisWeekUpdated');
     if (thisWeekUpdated) thisWeekUpdated.textContent = 'Updated ' + today.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
