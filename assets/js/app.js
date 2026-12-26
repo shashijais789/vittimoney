@@ -293,14 +293,8 @@ window.AppReady = (async function () {
         '<span class="nav-settings-label">Settings</span>';
       settingsBtn.addEventListener('click', () => openSettingsModal());
       controls.appendChild(settingsBtn);
-      // Login link
-      const link = document.createElement('a');
-      link.href = base + 'login/index.html';
-      link.title = 'Log in or create a profile';
-      link.className = 'auth-nav';
-      link.setAttribute('aria-label', 'Login');
-      link.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg><span class="auth-nav-label">Login</span>';
-      controls.appendChild(link);
+      // Sign-in is currently disabled.
+
     } else {
       // Signed in: one profile menu; the destinations are plain links.
       const authLabel = (Auth.currentProfile && Auth.currentProfile.name) || 'Dashboard';
